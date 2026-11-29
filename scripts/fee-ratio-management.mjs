@@ -295,8 +295,19 @@ export function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
     const monthEnd=asset&&Object.hasOwn(asset,'monthEnd')?asset.monthEnd:null,monthGaps=monthEnd?targetGaps(monthEnd.totalCents,monthEnd.valueCents.map((valueCents,i)=>({valueCents,targetPct:asset.groups[i].targetPct}))):null;
     // month-end-returns:v1 — the same two lines the latest reading shows, as they stood at the month end.
     const monthReturns=monthEnd&&Object.hasOwn(monthEnd,'returns')?monthEnd.returns:null,monthPct=(v,annualised)=>v===null?'<strong>—</strong>':'<strong>'+v.toFixed(2)+'%</strong>'+(annualised?'*':'');
-    const monthReturn=i=>monthReturns?'<div class="ratio-return-compact"><span class="ratio-return-compact-line"><span>全部：</span>'+monthPct(monthReturns.classes[i].all,monthReturns.allAnnualised)+'</span><span class="ratio-return-compact-line"><span>近一年：</span>'+monthPct(monthReturns.classes[i].oneYear,monthReturns.oneYearAnnualised)+'</span></div>':'';
-    const monthNote=monthReturns?'<p class="ratio-month-end ratio-overview-units">上月末读数的收益率取自 Sharesight 截至该日的同一份报表，“全部”自 '+esc(monthReturns.allStart)+' 起；带 * 的为年化。现金防御类不含现金账户。基金补录该日以前的净值后，这些数字会随之修正。它们是累计收益除以累计投入，后来追加的资金会把它拉低，不能直接与指数涨幅比较。</p>':'';
+    // The mark follows the latest reading's own rule: a figure is called annualised only where the latest reading, on the
+    // evidence it requires, calls the same class and window annualised. The provider's flag alone is not enough.
+    const monthMarked=(i,key)=>{
+      if(!performance)return false;
+      try{
+        const name=asset.groups[i].name,shown=item=>Object.values(item.periods).some(p=>Number.isFinite(p?.nativePct));
+        let item=returnsCore.select(performance,{type:'classification',name,parent:null});
+        if(name==='现金类'&&!shown(item))item=returnsCore.select(performance,{type:'classification',name:'防御资产',parent:null});
+        return item.periods[key]?.status==='annualised';
+      }catch{return false;}
+    };
+    const monthReturn=i=>monthReturns?'<div class="ratio-return-compact"><span class="ratio-return-compact-line"><span>全部：</span>'+monthPct(monthReturns.classes[i].all,monthReturns.allAnnualised&&monthMarked(i,'all'))+'</span><span class="ratio-return-compact-line"><span>近一年：</span>'+monthPct(monthReturns.classes[i].oneYear,monthReturns.oneYearAnnualised&&monthMarked(i,'oneYear'))+'</span></div>':'';
+    const monthNote=monthReturns?'<p class="ratio-month-end ratio-overview-units">上月末读数的收益率取自 Sharesight 截至该日的同一份报表，“全部”自 '+esc(monthReturns.allStart)+' 起；带 * 的为年化，标注规则与最新读数相同，未带 * 的原报表未注明是否年化。现金防御类不含现金账户。基金补录该日以前的净值后，这些数字会随之修正。它们是累计收益除以累计投入，后来追加的资金会把它拉低，不能直接与指数涨幅比较。</p>':'';
     const monthRows=monthEnd?'<tbody class="ratio-month-end">'+asset.groups.map((g,i)=>'<tr><td>'+esc(assetLabel(g.name))+'<small class="ratio-overview-weights">'+(monthEnd.valueCents[i]/monthEnd.totalCents*100).toFixed(2)+'%／'+g.targetPct+'%</small></td><td>'+preciseUsd(monthEnd.valueCents[i],g.name==='现金类')+targetGap(monthGaps?.[i],'All Together 六类资产总额')+'</td><td>'+monthReturn(i)+'</td></tr>').join('')+'</tbody>':'';
     const monthSwitch=monthEnd?'<div class="ratio-month-switch" role="group" aria-label="显示哪一天的数字"><button type="button" data-ratio-month="1">上月末 '+esc(monthEnd.asOf)+'</button><button type="button" data-ratio-month="0">最新 '+esc(classification.asOf)+'</button></div>':'';
     const monthTotal=monthEnd?'<div class="ratio-total-summary ratio-month-end"><div class="ratio-total-heading"><h3>总资产（USD）· 截至 '+esc(monthEnd.asOf)+'</h3><div class="ratio-total-value">'+preciseUsd(monthEnd.totalCents)+'</div></div></div>':'';
