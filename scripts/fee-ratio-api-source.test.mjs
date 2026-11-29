@@ -480,3 +480,22 @@ test('with the planned mix beside it, the shadow table shows each fund against b
   // Refused: the plan without the benchmark reading beside it, or not a whole number of cents.
   for(const edit of [x=>{delete x[0].shadowCents;},x=>{x[0].planCents=0.5;},x=>{x[0].planCents=1e15;},x=>{x[0].planCents=null;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
+
+// plan-track:v1 (owner question 2026-11-29). Synthetic figures only.
+test('the stock card may set the account\'s own time-weighted growth beside the planned mix and the benchmark',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),before=f.ratio.render(result.model);
+  assert.doesNotMatch(before,/ratio-track/);
+  const build=edit=>{const m=structuredClone(result.model);m.classificationSummary.assetAllocation.planTrack={account:'IB-HK',windows:[{from:'2022-05-02',accountPpm:1291500,benchmarkPpm:1844300,planPpm:1500000},{from:'2025-11-10',accountPpm:1029400,benchmarkPpm:990000,planPpm:1029400}]};edit?.(m.classificationSummary.assetAllocation.planTrack);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  // It sits at the end of the stock card and nowhere else; without it the page is byte for byte what it was.
+  assert.equal(html.split('<details class="ratio-track">').length,2);assert.equal(html.replace(/<details class="ratio-track">.*?<\/details>/,''),before);
+  const card=html.slice(html.indexOf('<section class="card ratio-stock-allocation">'));assert.ok(card.slice(0,card.indexOf('</section>')).includes('<details class="ratio-track"><summary>对照计划组合 · 时间加权</summary>'));
+  assert.ok(html.includes('<thead><tr><th>区间</th><th>IB-HK</th><th>计划组合</th><th>标普 500</th></tr></thead>'));
+  // Growth of each column, and the account's lead or lag in points under each yardstick; a tie counts as not behind.
+  assert.ok(html.includes('<tr><td>自 2022-05-02</td><td>+29.15%</td><td>+50.00%<small class="risk-bad">落后 20.85</small></td><td>+84.43%<small class="risk-bad">落后 55.28</small></td></tr>'));
+  assert.ok(html.includes('<tr><td>自 2025-11-10</td><td>+2.94%</td><td>+2.94%<small class="risk-ok">领先 0.00</small></td><td>−1.00%<small class="risk-ok">领先 3.94</small></td></tr>'));
+  const note=html.slice(html.indexOf('<p class="ratio-track-note">'));assert.match(note,/按时间加权/);assert.match(note,/QQQ 代替 EQAC、EFA 代替 EXUS/);assert.match(note,/不构成买卖建议。/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  // Refused: another account, no window or three, windows out of order, a start on or after the report date, a figure that is not a whole positive number, an extra key.
+  for(const edit of [t=>{t.account='Schwab-HK';},t=>{t.windows=[];},t=>{t.windows.push({...t.windows[1],from:'2026-01-01'});},t=>{t.windows.reverse();},t=>{t.windows[1].from='2026-11-10';},t=>{t.windows[0].planPpm=0;},t=>{t.windows[0].accountPpm=1.5;},t=>{t.windows[0].extra=1;},t=>{t.through='2026-11-10';}])
+    await assert.rejects(f.ratio.validateModel(build(edit)));
+});

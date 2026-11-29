@@ -35,6 +35,8 @@ export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze
 // shadow-plan:v1 — the owner's planned stock mix as a second yardstick, in basis points. QQQ stands in for EQAC and EFA for
 // EXUS: the provider has no usable benchmark line for the first and none before 2024 for the second.
 export const RATIO_SHADOW_PLAN=Object.freeze([['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]].map(Object.freeze));
+// plan-track:v1 — the account whose own index line is set beside the planned mix.
+export const RATIO_TRACK_ACCOUNT='IB-HK';
 export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:520,cashAccounts:24,overallMs:270000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
 export const RATIO_CAPTURE_VIEW='All Together';
 export const RATIO_CAPTURE_GROUPS=Object.freeze({asset:'资产类别',income:'小程序收益分类',top:'小程序前五收益',stock:'小程序股票市场收益'});
@@ -187,7 +189,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
     // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
-    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null};state.shadow=shadowNote;
+    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,track:null};state.shadow=shadowNote;
     try{
       const fundRows=new Map();
       projection.positions.forEach((p,i)=>{if(['对冲基金','常青基金'].includes(p.sharesightCategory)){const hid=id(report.holdings[i]?.id);if(hid)fundRows.set(hid,p.sourceRow);}});
@@ -254,6 +256,43 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
       if(error instanceof BoundedJsonError&&shadowNote.reason==='BENCHMARK')shadowNote.reason=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
+    }
+    // plan-track:v1 (owner question 2026-11-29) — what the account's own choices cost or earned against simply holding the
+    // planned mix: the provider's index line of the account itself, time-weighted, beside its benchmark lines over the same
+    // window, since the account's first holding and over the last year. Nothing is simulated. It only ever adds.
+    try{
+      shadowNote.track='SHAPE';
+      const tracked=accounts.find(a=>a.name===RATIO_TRACK_ACCOUNT),first=tracked?holdingRows.filter(r=>r.portfolioId===tracked.id).map(r=>r.holding.inception_date).filter(date).sort()[0]:null;
+      if(!tracked||!first||first>=d)fail('SHAPE');
+      const year=oneYearBefore(d),codes=[RATIO_SHADOW_BENCHMARK,...RATIO_SHADOW_PLAN.map(p=>p[0])],windows=[];
+      const apart=(a,b)=>(Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000;
+      // A line that does not move over its first month has no figures for that stretch; it is refused, never read as no change.
+      const grown=(line,at)=>{
+        const v=line.length===1&&Array.isArray(line[0].values)?line[0].values:[];
+        if(v.length<2||v.length!==at.length||!v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0))fail('SHAPE');
+        const moved=v.findIndex(n=>n!==v[0]);if(moved<0||apart(at[0],at[moved-1])>30)fail('SHAPE');
+        const ppm=Math.round(v.at(-1)/v[0]*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000)fail('SHAPE');
+        return ppm;
+      };
+      for(const from of [...new Set([first,year>first?year:first])]){
+        if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote.track='TIME';fail('SHAPE');}
+        if(result.requests+codes.length>RATIO_CAPTURE_BUDGET.requests-4){shadowNote.track='BUDGET';fail('SHAPE');}
+        shadowNote.track='BENCHMARK';
+        const got=await Promise.all(codes.map(code=>get(`/api/v3/portfolios/${tracked.id}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`,RATIO_CAPTURE_BUDGET.reportBytes)));
+        shadowNote.track='SHAPE';
+        const read=got.map(g=>{const at=Array.isArray(g?.dates)&&g.dates.every(date)?g.dates:[],lines=Array.isArray(g?.lines)?g.lines.filter(object):[];
+          return {own:grown(lines.filter(l=>l.type==='PORTFOLIO'),at),other:grown(lines.filter(l=>l.type==='BENCHMARK'),at)};});
+        // Every response carries the same account line; a disagreement means they are not the same window.
+        if(read.some(r=>r.own!==read[0].own))fail('SHAPE');
+        windows.push({from,accountPpm:read[0].own,lines:codes.map((code,i)=>({code,ppm:read[i].other}))});
+      }
+      const tracking={...allocationRaw,planTrack:{account:RATIO_TRACK_ACCOUNT,through:d,windows}};
+      shadowNote.track='BUILD';
+      createOfficialRatioSourceCore().build(tracking,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+      allocationRaw=tracking;shadowNote.track='KEPT';
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+      if(error instanceof BoundedJsonError&&shadowNote.track==='BENCHMARK')shadowNote.track=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
     }
     token=null;
 
