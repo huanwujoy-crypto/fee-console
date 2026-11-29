@@ -454,3 +454,39 @@ test('the fund hurdle table compares each annualised fund return with an assumed
   // Display only: the block reaches no ledger, draft, publication or network, and never touches a status label.
   assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);
 });
+
+// monthly-view:v1 (owner request 2026-11-29). Synthetic figures only.
+test('the monthly view stops the overview at the last completed month end and never puts the margin-call warning away',()=>{
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* monthly-view:start */'),html.indexOf('/* monthly-view:end */')),box={};vm.createContext(box);
+  const memory=new Map(),handlers=[];let renders=0;
+  box.store={getItem:k=>memory.has(k)?memory.get(k):null,setItem:(k,v)=>memory.set(k,String(v))};box.document={addEventListener:(type,fn)=>handlers.push([type,fn])};box.render=()=>{renders++;};
+  vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');"+block+';globalThis.On=monthlyViewOn;globalThis.M=monthlyViewModel;globalThis.B=monthlyViewBar;',box);
+  const plain=v=>JSON.parse(JSON.stringify(v));
+  // Off unless the reader turned it on; a broken or foreign value is off.
+  assert.equal(box.On(),false);memory.set('fee-monthly-view-v1','yes');assert.equal(box.On(),false);memory.set('fee-monthly-view-v1','1');assert.equal(box.On(),true);memory.delete('fee-monthly-view-v1');
+  const row=(ym,to,closeT,cum,netCum,inProgress=false)=>({ym,to,closeT,cum,netCum,inProgress});
+  const done=[row('2026-09','2026-09-30',1000,50,40),row('2026-10','2026-10-31',1100,120,95)],live=row('2026-11','2026-11-27',900,-80,-110,true);
+  const m=plain(box.M({done,live,rows:[...done,live]}));
+  assert.deepEqual({asOf:m.asOf,nav:m.nav,gross:m.gross,net:m.net,fees:m.fees},{asOf:'2026-10-31',nav:1100,gross:120,net:95,fees:25});
+  assert.deepEqual(m.rows.map(r=>r.ym),['2026-09','2026-10']);
+  // The running month never leaks in, even when it is handed over among the completed ones.
+  assert.equal(plain(box.M({done:[...done,live]})).asOf,'2026-10-31');
+  // No completed month, or a month without its figures: no monthly reading at all, the page stays daily.
+  for(const st of [null,{},{done:[]},{done:[live]},{done:[row('2026-10','2026-10-31',NaN,1,1)]},{done:[row('2026-10','bad',1,1,1)]}])assert.equal(box.M(st),null);
+  const off=box.B(false,null),on=box.B(true,m),early=box.B(true,null);
+  assert.match(off,/aria-pressed="false">按月度看<\/button>$/);
+  assert.match(on,/aria-pressed="true">按月度看 · 已开<\/button><span class="monthly-note">数字停在 2026-10-31 月末，本月进行中的部分已收起；追缴预警照常显示。<\/span>$/);
+  assert.match(early,/还没有完整的月份，暂按每日显示。/);
+  assert.equal(box.B(true,{asOf:'<b>'}).includes('<b>'),false);
+  // One tap flips it, remembers it and redraws; a tap elsewhere does nothing.
+  assert.deepEqual(handlers.map(h=>h[0]),['click']);const tap=hit=>handlers[0][1]({target:{closest:sel=>hit&&sel==='#monthlyToggle'?{}:null}});
+  tap(false);assert.equal(renders,0);tap(true);assert.equal(box.On(),true);assert.equal(memory.get('fee-monthly-view-v1'),'1');assert.equal(renders,1);
+  tap(true);assert.equal(box.On(),false);assert.equal(memory.get('fee-monthly-view-v1'),'0');assert.equal(renders,2);
+  // Storage refused: the choice still holds for this visit.
+  box.store={getItem(){throw new Error('x');},setItem(){throw new Error('x');}};tap(true);assert.equal(box.On(),true);tap(true);assert.equal(box.On(),false);
+  // Wiring on the page: the margin-call line stays, the risk card comes back with it, and nothing in the block computes or sends.
+  assert.match(html,/items=monthly\?all\.filter\(i=>i\.alert\):all;/);assert.match(html,/classList\.toggle\("monthly-alert",monthly&&items\.length>0\)/);
+  assert.match(html,/#p-home\.monthly-view:not\(\.monthly-alert\) #riskDesk,#p-home\.monthly-view #returnsCard,#p-home\.monthly-view #balForecast\{display:none\}/);
+  assert.match(html,/<div class="monthly-bar" id="monthlyBar" hidden><\/div>/);
+  assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);
+});
