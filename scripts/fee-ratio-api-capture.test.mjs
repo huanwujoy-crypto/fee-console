@@ -66,7 +66,7 @@ function routes(edit=()=>{}){
   edit(r,b);return r;
 }
 const UPLOAD='https://storage.googleapis.com/upload/storage/v1/b/'+RATIO_BUCKET+'/o?uploadType=media&name=';
-function stub(map,{exists=false,refuse=null}={}){
+function stub(map,{exists=false,refuse=null,busy=null}={}){
   const calls=[],objects=new Map();let generation=100;
   const reply=(url,value,status=200)=>{const body=new TextEncoder().encode(JSON.stringify(value));let sent=false;
     return {url,status,redirected:false,ok:status===200,headers:{get:k=>k.toLowerCase()==='content-type'?'application/json':null},body:{getReader(){return {read:async()=>sent?{done:true}:(sent=true,{done:false,value:body}),cancel:async()=>{},releaseLock(){}};}}};};
@@ -80,14 +80,16 @@ function stub(map,{exists=false,refuse=null}={}){
       objects.set(name,Buffer.from(init.body));return reply(url,{bucket:RATIO_BUCKET,name,generation:String(++generation),size:String(init.body.length)});
     }
     if(!map.has(url))throw new TypeError('unexpected synthetic route');
+    // A route listed as busy answers 429 that many times before it answers.
+    if(busy?.get(url)>0){busy.set(url,busy.get(url)-1);return reply(url,{error:'Invented busy text'},429);}
     return reply(url,map.get(url));
   };
   return {fetchImpl,calls,objects};
 }
 const run=async(map=routes(),{plan,env,stubOptions,scope=scopeSha}={})=>{
-  const s=stub(map,stubOptions),d=dispatch(plan,env);let shadow=null;
-  const result=await runRatioApiCapture({env:d.env,event:d.event,now:NOW,clock:()=>NOW.getTime(),fetchImpl:s.fetchImpl,onShadow:n=>{shadow=n;},...(scope===null?{}:{expectedScopeSha256:scope})});
-  return {result,shadow,...s,...d};
+  const s=stub(map,stubOptions),d=dispatch(plan,env),pauses=[];let shadow=null;
+  const result=await runRatioApiCapture({env:d.env,event:d.event,now:NOW,clock:()=>NOW.getTime(),fetchImpl:s.fetchImpl,onShadow:n=>{shadow=n;},sleep:async ms=>{pauses.push(ms);},...(scope===null?{}:{expectedScopeSha256:scope})});
+  return {result,shadow,pauses,...s,...d};
 };
 const leakFree=result=>{const text=JSON.stringify(result);for(const secret of [SECRET,CLIENT,TOKEN,STORAGE,'Synthetic','IB-HK','TQQQ','39000','2020-03-04'])assert.equal(text.includes(secret),false,secret);};
 
@@ -96,8 +98,8 @@ test('one capture reads fixed routes, builds an API original with performance an
   assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);
   // token + 3 discovery + classification + 10 holdings + 10 trades + 10 cash lists + one ledger per cash account + 8 reports + 2 combined reports + 2 uploads
   // …and, since month-end:v1, the classification once more at the previous month end
-  // …and, since plan-track:v1, six index lines asked at once for the tracked account's first window (refused here: this fixture has none)
-  const expected=1+3+1+1+10+10+10+base().report.cash_accounts.length+8+2+6+2;assert.equal(result.requests,expected);assert.equal(calls.length,expected);
+  // …and, since plan-track:v1, the first index line of the tracked account's first window (refused here: this fixture has none)
+  const expected=1+3+1+1+10+10+10+base().report.cash_accounts.length+8+2+1+2;assert.equal(result.requests,expected);assert.equal(calls.length,expected);
   assert.deepEqual(calls.filter(c=>c.method!=='GET').map(c=>[c.method,c.url.split('?')[0]]),[['POST',API+'/oauth2/token'],['POST',UPLOAD.split('?')[0]],['POST',UPLOAD.split('?')[0]]]);
   assert.equal(calls.every(c=>c.redirect==='error'),true);
   // The Sharesight token never goes to storage, and the storage token never goes to Sharesight.
@@ -331,7 +333,7 @@ test('the tracked account\'s own index line is read beside the benchmark and the
   const withTrack=(extra=()=>{})=>routes((r,b)=>{for(const code of codes){r.set(chart(FIRST,code),lineOf(FIRST,13000,ends[code]));r.set(chart(YEAR,code),lineOf(YEAR,10500,ends[code]/2+5000));}extra(r,b);});
   const plain=await run();
   const {result,objects,shadow,calls}=await run(withTrack());
-  assert.deepEqual([result.status,result.code,shadow.track],['CAPTURED',null,'KEPT']);assert.equal(result.requests,plain.result.requests+6);
+  assert.deepEqual([result.status,result.code,shadow.track],['CAPTURED',null,'KEPT']);assert.equal(result.requests,plain.result.requests+11);
   assert.equal(calls.filter(c=>c.url.includes('/'+tracked.id+'/performance_index_chart')).length,12);
   const raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
   assert.deepEqual(Object.keys(raw.allocation.planTrack).sort(),['account','through','windows']);assert.deepEqual([raw.allocation.planTrack.account,raw.allocation.planTrack.through],['IB-HK',D]);
@@ -348,4 +350,23 @@ test('the tracked account\'s own index line is read beside the benchmark and the
     assert.deepEqual([got.result.status,got.result.code],['CAPTURED',null]);assert.notEqual(got.shadow.track,'KEPT');assert.match(String(got.shadow.track),/^(SHAPE|BENCHMARK|BUILD|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);
     assert.equal(Object.hasOwn(original.allocation,'planTrack'),false);assert.equal(Object.hasOwn(input.classification.assetAllocation,'planTrack'),false);assert.equal(Object.hasOwn(original.allocation,'monthEnd'),true);
   }
+});
+
+// Follow-up to plan-track:v1 after its first real run (2026-11-29): the provider refused a request late in a long run.
+test('an optional chart request the provider refuses is asked once more after a pause, one line at a time, and never twice',async()=>{
+  const tracked=accounts.find(a=>a.name===RATIO_TRACK_ACCOUNT),codes=['SPY.NYSE',...RATIO_SHADOW_PLAN.map(p=>p[0])];
+  const chart=(from,code)=>`${API}/api/v3/portfolios/${tracked.id}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${D}&grouping=ungrouped&start_date=${from}`;
+  const lineOf=from=>({dates:[from,'2026-06-01',D],lines:[{label:'x',type:'PORTFOLIO',values:[10000,10400,13000]},{label:'y',type:'BENCHMARK',values:[10000,11000,12000]}]});
+  const map=()=>routes(r=>{for(const from of ['2020-03-04','2025-11-10'])for(const code of codes)r.set(chart(from,code),lineOf(from));});
+  const plain=await run(map());assert.equal(plain.shadow.track,'KEPT');assert.deepEqual(plain.pauses,[]);
+  // The lines of a window are asked in their fixed order, one after another.
+  assert.deepEqual(plain.calls.filter(c=>c.url.includes('/'+tracked.id+'/performance_index_chart')).map(c=>c.url),['2020-03-04','2025-11-10'].flatMap(from=>codes.map(code=>chart(from,code))));
+  // Refused once: one pause, one more request, the reading is kept and is what it was.
+  {const got=await run(map(),{stubOptions:{busy:new Map([[chart('2025-11-10','EFA.NYSE'),1]])}});
+    assert.deepEqual([got.result.status,got.shadow.track,got.pauses.length],['CAPTURED','KEPT',1]);assert.ok(got.pauses[0]>=5000&&got.pauses[0]<=30000);assert.equal(got.result.requests,plain.result.requests+1);
+    assert.deepEqual(JSON.parse(got.objects.get(got.result.input.name)).classification.assetAllocation.planTrack,JSON.parse(plain.objects.get(plain.result.input.name)).classification.assetAllocation.planTrack);}
+  // Refused twice: not asked a third time; the reading is dropped with its reason and the capture is otherwise whole.
+  {const got=await run(map(),{stubOptions:{busy:new Map([[chart('2025-11-10','EFA.NYSE'),2]])}});
+    assert.deepEqual([got.result.status,got.result.code,got.shadow.track,got.pauses.length],['CAPTURED',null,'HTTP',1]);
+    assert.equal(Object.hasOwn(JSON.parse(got.objects.get(got.result.input.name)).classification.assetAllocation,'planTrack'),false);}
 });

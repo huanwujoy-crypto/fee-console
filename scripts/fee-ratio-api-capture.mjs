@@ -31,7 +31,7 @@ import {ALL_TOGETHER_SCOPE_SHA256} from './xuan-ib-sharesight-exposure.mjs';
 export {RATIO_CAPTURE_FILE,RATIO_CAPTURE_SCHEMA};
 export const RATIO_CAPTURE_STAGES=Object.freeze(['ADMISSION','TOKEN','VIEWS','PORTFOLIOS','GROUPS','CLASSIFICATION','HOLDINGS','TRADES','CASH','PERFORMANCE','BUILD','VERIFY','UPLOAD','COMPLETE']);
 // shadow:v1 — the benchmark is fixed in advance; the reading stops early rather than touch the capture's own limits.
-export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze({days:100,parallel:5,latestStartMs:200000});
+export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze({days:100,parallel:5,latestStartMs:200000,retryPauseMs:12000});
 // shadow-plan:v1 — the owner's planned stock mix as a second yardstick, in basis points. QQQ stands in for EQAC and EFA for
 // EXUS: the provider has no usable benchmark line for the first and none before 2024 for the second.
 export const RATIO_SHADOW_PLAN=Object.freeze([['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]].map(Object.freeze));
@@ -80,7 +80,7 @@ export async function runRatioApiCapture(options={}){
   }finally{clearTimeout(timer);}
 }
 // `expectedScopeSha256` exists for offline tests with invented account names; the entry point never sets it.
-async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,clock=()=>Date.now(),expectedScopeSha256=ALL_TOGETHER_SCOPE_SHA256}={},result,state,deadlineSignal){
+async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,clock=()=>Date.now(),sleep=null,expectedScopeSha256=ALL_TOGETHER_SCOPE_SHA256}={},result,state,deadlineSignal){
   const started=clock();
   try{
     // ---- admission: the same owner dispatch, exact main and plan the publication step requires ----
@@ -190,6 +190,17 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
     // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
     const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,track:null};state.shadow=shadowNote;
+    // The first real run of the account reading was refused by the provider after some four hundred requests in a row.
+    // An optional chart request the provider refuses is therefore asked once more after a pause, while there is still time.
+    const pause=typeof sleep==='function'?sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const chart=async route=>{
+      try{return await get(route,RATIO_CAPTURE_BUDGET.reportBytes);}
+      catch(error){
+        if(!(error instanceof BoundedJsonError)||error.code!=='HTTP'||state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted||clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests>=RATIO_CAPTURE_BUDGET.requests-4)throw error;
+        await pause(RATIO_SHADOW_BUDGET.retryPauseMs);
+        return get(route,RATIO_CAPTURE_BUDGET.reportBytes);
+      }
+    };
     try{
       const fundRows=new Map();
       projection.positions.forEach((p,i)=>{if(['对冲基金','常青基金'].includes(p.sharesightCategory)){const hid=id(report.holdings[i]?.id);if(hid)fundRows.set(hid,p.sourceRow);}});
@@ -215,7 +226,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       shadowNote.reason='BENCHMARK';
       const one=async(from,code)=>{
         if(from===d)return {from,ppm:1000000};
-        const got=await get(`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`,RATIO_CAPTURE_BUDGET.reportBytes);
+        const got=await chart(`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`);
         const line=(Array.isArray(got?.lines)?got.lines:[]).filter(l=>object(l)&&l.type==='BENCHMARK'),v=line.length===1&&Array.isArray(line[0].values)?line[0].values:[],at=Array.isArray(got?.dates)?got.dates:[];
         if(!v.length||!v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0)||at.length!==v.length||!at.every(date))fail('SHAPE');
         // A line that does not move for its first month, or at all over more than ten days, is a benchmark without prices
@@ -278,7 +289,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote.track='TIME';fail('SHAPE');}
         if(result.requests+codes.length>RATIO_CAPTURE_BUDGET.requests-4){shadowNote.track='BUDGET';fail('SHAPE');}
         shadowNote.track='BENCHMARK';
-        const got=await Promise.all(codes.map(code=>get(`/api/v3/portfolios/${tracked.id}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`,RATIO_CAPTURE_BUDGET.reportBytes)));
+        const got=[];for(const code of codes)got.push(await chart(`/api/v3/portfolios/${tracked.id}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`));
         shadowNote.track='SHAPE';
         const read=got.map(g=>{const at=Array.isArray(g?.dates)&&g.dates.every(date)?g.dates:[],lines=Array.isArray(g?.lines)?g.lines.filter(object):[];
           return {own:grown(lines.filter(l=>l.type==='PORTFOLIO'),at),other:grown(lines.filter(l=>l.type==='BENCHMARK'),at)};});
