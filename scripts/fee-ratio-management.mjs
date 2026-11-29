@@ -320,7 +320,9 @@ export function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
     const allocation='<section class="card ratio-stock-allocation"><h2>股票四类配置</h2><p class="ratio-stock-asof">数据截至 '+(a?esc(b.asOf):'未取得')+'</p><p>仅 IB-HK 四类股票市值为基数；不含现金、防御及主题投资，与总览分母不同。括号为目标差额。</p>'+alloc+'</section>';
     // plan-track:v1 — the account's own time-weighted growth beside what the planned mix and the benchmark did over the
     // same window: each yardstick's growth, and under it the account's lead or lag in percentage points.
-    const planTrack=asset&&Object.hasOwn(asset,'planTrack')?asset.planTrack:null,trackPct=n=>{const v=n/10000-100;return (v>=0?'+':'−')+Math.abs(v).toFixed(2)+'%';};
+    // Withdrawn 2026-11-29: the provider's index line of an account is diluted by later deposits, so this comparison was not
+    // one. A snapshot that still carries the reading validates, and nothing of it is shown.
+    const planTrack=null,trackPct=n=>{const v=n/10000-100;return (v>=0?'+':'−')+Math.abs(v).toFixed(2)+'%';};
     const trackCell=(own,other)=>{const gap=(own-other)/10000;return '<td>'+trackPct(other)+'<small class="'+(gap>=0?'risk-ok':'risk-bad')+'">'+(gap>=0?'领先 ':'落后 ')+Math.abs(gap).toFixed(2)+'</small></td>';};
     const track=planTrack?'<details class="ratio-track"><summary>对照计划组合 · 时间加权</summary><table class="ratio-track-table"><thead><tr><th>区间</th><th>'+esc(planTrack.account)+'</th><th>计划组合</th><th>标普 500</th></tr></thead><tbody>'+planTrack.windows.map(w=>'<tr><td>自 '+esc(w.from)+'</td><td>'+trackPct(w.accountPpm)+'</td>'+trackCell(w.accountPpm,w.planPpm)+trackCell(w.accountPpm,w.benchmarkPpm)+'</tr>').join('')+'</tbody></table><p class="ratio-track-note">三列都是 Sharesight 自己的指数线从区间起点到 '+esc(classification.asOf)+' 的涨跌幅，按时间加权，不受存入、取出时点和金额的影响；小字是 '+esc(planTrack.account)+' 比该列领先或落后的百分点。'+esc(planTrack.account)+' 一列反映的是实际选了什么、什么时候买卖。计划组合＝MXUS 39.6%、USSC 5.4%、QQQ 20%、EFA 23%、EIMI 12%，区间起点按此比例买入并一直持有，不再平衡；QQQ 代替 EQAC、EFA 代替 EXUS。只有计划组合这一列是按比例合成的。仅供比较，不构成买卖建议。</p></details>':'';
     const trackedAllocation=track?allocation.replace(/<\/section>$/,track+'</section>'):allocation;
