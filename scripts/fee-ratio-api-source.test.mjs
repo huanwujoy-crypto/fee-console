@@ -543,10 +543,12 @@ test('the month-end body shows each class\'s two returns as they stood that day,
   assert.ok(rows[0].endsWith(cell('<strong>7.40%</strong>','<strong>19.81%</strong>')));assert.ok(rows[3].endsWith(cell('<strong>12.98%</strong>','<strong>-2.05%</strong>')));
   assert.ok(rows[4].endsWith(cell('<strong>3.09%</strong>','<strong>—</strong>')));assert.ok(rows[5].includes(cell('<strong>—</strong>','<strong>—</strong>')));assert.doesNotMatch(body,/%<\/strong>\*/);
   // The note belongs to the month-end reading, sits right under the table, and says what the figures are and are not.
-  assert.ok(html.includes('</tbody></table><p class="ratio-month-end ratio-overview-units">上月末读数的收益率取自 Sharesight 截至该日的同一份报表，“全部”自 2017-12-15 起；带 * 的为年化，标注规则与最新读数相同，未带 * 的原报表未注明是否年化。'));
-  assert.match(html,/基金补录该日以前的净值后，这些数字会随之修正。/);assert.match(html,/不能直接与指数涨幅比较。<\/p>/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  // The note belongs to the month-end reading and sits right under the table, folded: five short numbered points.
+  const note=html.slice(html.indexOf('</tbody></table><details class="ratio-month-end ratio-month-note">'));assert.ok(note.startsWith('</tbody></table><details class="ratio-month-end ratio-month-note"><summary>收益率怎么读（5 条）</summary><ol><li>取自 Sharesight 截至 '+prior+' 的报表；“全部”自 2017-12-15 起。</li>'));
+  const points=note.slice(0,note.indexOf('</ol>')).split('<li>').slice(1);assert.equal(points.length,5);assert.equal(points.every(p=>p.endsWith('</li>')&&p.length<=60),true);
+  assert.match(points[1],/带 \* 的是年化；不带 \* 的，报表未注明是否年化。/);assert.match(points[3],/基金补录净值后，数字会修正。/);assert.match(points[4],/不能和指数涨幅直接比。/);assert.equal(html.split('<details class="ratio-month-end ratio-month-note">').length,2);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
   // The latest body is untouched, and without the returns the month-end cells are empty as before.
-  {const m=build((r,e)=>{delete e.returns;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/上月末读数的收益率/);assert.equal(plain.slice(plain.indexOf('<tbody class="ratio-month-end">'),plain.indexOf('</table>')).split('<td></td></tr>').length,7);
+  {const m=build((r,e)=>{delete e.returns;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/ratio-month-note|收益率怎么读/);assert.equal(plain.slice(plain.indexOf('<tbody class="ratio-month-end">'),plain.indexOf('</table>')).split('<td></td></tr>').length,7);
     assert.equal(html.slice(0,html.indexOf('<tbody class="ratio-month-end">')),plain.slice(0,plain.indexOf('<tbody class="ratio-month-end">')));}
   // Refused: five classes, a figure that is not a number, a start after the month end, a missing flag, an extra key.
   for(const edit of [r=>{r.classes.pop();},r=>{r.classes[0].all='7.4';},r=>{r.classes[1].oneYear=Infinity;},r=>{r.allStart=asOf;},r=>{delete r.allAnnualised;},r=>{r.oneYearAnnualised='no';},r=>{r.classes[2].month=1;},r=>{r.extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
