@@ -46,6 +46,7 @@ function combinedReport(start,annualised){
   r.report_combined=true;r.combined_holdings=[...merged.values()];return r;
 }
 const MONTH_END='2026-10-31';
+const monthRoute=(group,start)=>route(group,start,true).replace('&end_date='+D+'&','&end_date='+MONTH_END+'&');
 // benchmark-name:v1 — what the provider calls each benchmark; a line under another name is refused.
 const LABEL={'SPY.NYSE':'Synthetic Trust - S&P 500 ETF','MXUS.LSE':'Synthetic plc - MSCI USA UCITS ETF','USSC.LSE':'Synthetic - MSCI USA Small Cap Value Weighted UCITS ETF','QQQ.NASDAQ':'Synthetic QQQ Trust','EFA.NYSE':'Synthetic - MSCI EAFE ETF','EIMI.LSE':'Synthetic - Core MSCI EM IMI UCITS ETF'};
 function monthEndReport(report){const r=structuredClone(report);for(const k of ['start_date','end_date'])if(Object.hasOwn(r,k))r[k]=MONTH_END;r.holdings[0].value=Math.round(r.holdings[0].value*100+100)/100;r.value=Math.round(r.value*100+100)/100;return r;}
@@ -59,6 +60,8 @@ function routes(edit=()=>{}){
     [route('asset',D,false),{report:b.report}],
     // month-end:v1 — the same report at the last day of the previous month, with one holding worth 1.00 more than today.
     [route('asset',MONTH_END,false).replace('&end_date='+D+'&','&end_date='+MONTH_END+'&'),{report:monthEndReport(b.report)}],
+    // month-end-returns:v1 — the asset and stock reports once more, ending at the month end.
+    ...['asset','stock'].flatMap(g=>[[monthRoute(g,'2019-05-06'),{report:performanceReport(g,'2019-05-06',true)}],[monthRoute(g,'2025-10-31'),{report:performanceReport(g,'2025-10-31',false)}]]),
     ...accounts.map(a=>[`${API}/api/v3/portfolios/${a.id}/holdings?consolidated=false`,{holdings:holdingsOf(a).map(h=>({id:h.id,inception_date:'2020-03-04'}))}]),
     ...accounts.map(a=>[`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`,{trades:holdingsOf(a).map((h,i)=>({id:h.id*10,holding_id:h.id,transaction_date:'2020-03-04',description_code:i===0?'OPENING_BALANCE':'BUY',state:'confirmed'}))}]),
     ...accounts.map(a=>[`${API}/api/v2/portfolios/${a.id}/cash_accounts.json`,{cash_accounts:cashOf(a).map(c=>({id:c.id,name:c.name}))}]),
@@ -100,7 +103,8 @@ test('one capture reads fixed routes, builds an API original with performance an
   assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);
   // token + 3 discovery + classification + 10 holdings + 10 trades + 10 cash lists + one ledger per cash account + 8 reports + 2 combined reports + 2 uploads
   // …and, since month-end:v1, the classification once more at the previous month end
-  const expected=1+3+1+1+10+10+10+base().report.cash_accounts.length+8+2+2;assert.equal(result.requests,expected);assert.equal(calls.length,expected);
+  // …and, since month-end-returns:v1, four more reports ending at the month end
+  const expected=1+3+1+1+10+10+10+base().report.cash_accounts.length+8+2+4+2;assert.equal(result.requests,expected);assert.equal(calls.length,expected);
   assert.deepEqual(calls.filter(c=>c.method!=='GET').map(c=>[c.method,c.url.split('?')[0]]),[['POST',API+'/oauth2/token'],['POST',UPLOAD.split('?')[0]],['POST',UPLOAD.split('?')[0]]]);
   assert.equal(calls.every(c=>c.redirect==='error'),true);
   // The Sharesight token never goes to storage, and the storage token never goes to Sharesight.
@@ -115,8 +119,8 @@ test('one capture reads fixed routes, builds an API original with performance an
   assert.equal(prepared.book.sourceSha256,sha(original));
   // month-end:v1 — the second reading is in the original as its own rows and in the input as six totals only.
   {const now=prepared.classification.assetAllocation,then=now.monthEnd;
-    assert.deepEqual(Object.keys(raw.allocation.monthEnd).sort(),['classification','reportSha256']);assert.equal(raw.allocation.monthEnd.classification.asOf,MONTH_END);
-    assert.deepEqual(Object.keys(then).sort(),['asOf','totalCents','valueCents']);assert.equal(then.asOf,MONTH_END);assert.equal(then.totalCents,now.totalCents+100);
+    assert.deepEqual(Object.keys(raw.allocation.monthEnd).sort(),['classification','reportSha256','returns']);assert.equal(raw.allocation.monthEnd.classification.asOf,MONTH_END);
+    assert.deepEqual(Object.keys(then).sort(),['asOf','returns','totalCents','valueCents']);assert.equal(then.asOf,MONTH_END);assert.equal(then.totalCents,now.totalCents+100);
     assert.equal(then.valueCents.length,6);assert.equal(then.valueCents.reduce((n,v)=>n+v,0),then.totalCents);assert.equal(then.valueCents.filter((v,i)=>v!==now.groups[i].valueCents).length,1);}
   // What it pinned passes the same association check the publication step repeats.
   const facts=createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
@@ -242,7 +246,7 @@ test('the month-end reading only ever adds: refused, absent or unusable, the cap
   const whole=await run();assert.equal(Object.hasOwn(JSON.parse(whole.objects.get(whole.result.original.name)).allocation,'monthEnd'),true);
   for(const edit of [r=>r.delete(monthRoute),r=>r.set(monthRoute,{report:null}),r=>{r.get(monthRoute).report.holdings=[];},r=>{r.get(monthRoute).report.holdings[0].value='x';}]){
     const {result,objects}=await run(routes(edit));
-    assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);assert.equal(result.requests,whole.result.requests);
+    assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);assert.equal(result.requests,whole.result.requests-4);
     const raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
     assert.equal(Object.hasOwn(raw.allocation,'monthEnd'),false);assert.equal(Object.hasOwn(prepared.classification.assetAllocation,'monthEnd'),false);
     createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
@@ -477,5 +481,36 @@ test('a compared fund says when it was last priced; a prepayment and a fund not 
     const got=await run(map(more)),p=JSON.parse(got.objects.get(got.result.input.name)),o=JSON.parse(got.objects.get(got.result.original.name));
     assert.deepEqual([got.result.status,got.shadow.status],['CAPTURED','KEPT']);assert.equal(held(p).every(h=>h.shadowCents===15000),true);
     assert.equal(held(p).filter(h=>Object.hasOwn(h,'pricedOn')).length,Object.hasOwn(o.allocation.shadow,'prices')?o.allocation.shadow.prices.length:0);
+  }
+});
+
+// month-end-returns:v1 (owner request 2026-11-29). Synthetic figures only.
+test('the month-end reading carries each class\'s two returns as they stood that day, and a class that cannot be read shows nothing',async()=>{
+  const whole=await run(),raw=JSON.parse(whole.objects.get(whole.result.original.name)),prepared=JSON.parse(whole.objects.get(whole.result.input.name));
+  // Four reports in a fixed order, each with its own hash, group names and members; nothing else is kept from them.
+  const R=raw.allocation.monthEnd.returns.reports;assert.deepEqual(R.map(r=>[r.group,r.period,r.start,r.annualised]),[['asset','all','2019-05-06',true],['stock','all','2019-05-06',true],['asset','oneYear','2025-10-31',false],['stock','oneYear','2025-10-31',false]]);
+  assert.equal(R.every(r=>/^[a-f0-9]{64}$/.test(r.sha256)&&Object.keys(r).sort().join()==='annualised,group,members,period,sha256,start,subTotals'),true);
+  assert.equal(whole.calls.filter(c=>c.url.includes('end_date='+MONTH_END)&&c.url.includes('include_sales=true')).length,4);
+  const kept=prepared.classification.assetAllocation.monthEnd.returns,of=(r,name)=>{const hit=r.subTotals.filter(s=>s.name===name);return hit.length===1?hit[0].pct:null;};
+  assert.deepEqual(Object.keys(kept).sort(),['allAnnualised','allStart','classes','oneYearAnnualised']);assert.deepEqual([kept.allStart,kept.allAnnualised,kept.oneYearAnnualised,kept.classes.length],['2019-05-06',true,false,6]);
+  // Three fund classes, the defensive part of cash and the theme class by the asset report's group name; the stock class
+  // from the one group of the stock report whose members are exactly the four stock groups.
+  assert.deepEqual(kept.classes.map(c=>c.all),[of(R[0],'VC/PE'),of(R[0],'对冲基金'),of(R[0],'常青基金'),of(R[1],'Bucket equities'),of(R[0],'防御资产'),of(R[0],'主题投资')]);
+  assert.deepEqual(kept.classes.map(c=>c.oneYear),[of(R[2],'VC/PE'),of(R[2],'对冲基金'),of(R[2],'常青基金'),of(R[3],'Bucket equities'),of(R[2],'防御资产'),of(R[2],'主题投资')]);
+  // A class with no holding in this fixture has no group to read and shows nothing.
+  assert.equal(kept.classes.slice(0,4).every(c=>typeof c.all==='number'&&typeof c.oneYear==='number'),true);
+  createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
+  const classes=p=>JSON.parse(p.objects.get(p.result.input.name)).classification.assetAllocation.monthEnd.returns.classes;
+  // A stock group that also holds something else, or a group name that appears twice: that class alone shows nothing.
+  {const got=await run(routes(r=>{const rep=r.get(monthRoute('stock','2019-05-06')).report,other=rep.holdings.find(h=>h.group_name==='Bucket rest');other.group_name='Bucket equities';}));assert.equal(classes(got)[3].all,null);assert.equal(typeof classes(got)[3].oneYear,'number');assert.equal(typeof classes(got)[0].all,'number');}
+  {const got=await run(routes(r=>{const rep=r.get(monthRoute('asset','2025-10-31')).report;rep.sub_totals.push({...rep.sub_totals.find(s=>s.group_name==='对冲基金')});}));assert.equal(classes(got)[1].oneYear,null);assert.equal(typeof classes(got)[1].all,'number');}
+  // A return the provider leaves empty stays empty.
+  {const got=await run(routes(r=>{r.get(monthRoute('asset','2019-05-06')).report.sub_totals.find(s=>s.group_name==='常青基金').total_gain_percent=null;}));assert.equal(classes(got)[2].all,null);assert.equal(typeof classes(got)[2].oneYear,'number');}
+  // It only ever adds: one of the four reports missing, refused in shape or without the provider's own word on
+  // annualising, and the month-end reading is what it was without any return.
+  for(const edit of [r=>r.delete(monthRoute('stock','2025-10-31')),r=>{r.get(monthRoute('asset','2019-05-06')).report.sub_totals='x';},r=>{delete r.get(monthRoute('stock','2019-05-06')).report.percentages_annualised;}]){
+    const got=await run(routes(edit)),o=JSON.parse(got.objects.get(got.result.original.name)),p=JSON.parse(got.objects.get(got.result.input.name));
+    assert.deepEqual([got.result.status,got.result.code],['CAPTURED',null]);assert.equal(Object.hasOwn(o.allocation.monthEnd,'returns'),false);
+    assert.deepEqual(Object.keys(p.classification.assetAllocation.monthEnd).sort(),['asOf','totalCents','valueCents']);assert.equal(p.classification.assetAllocation.monthEnd.asOf,MONTH_END);
   }
 });

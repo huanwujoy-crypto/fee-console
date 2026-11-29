@@ -192,6 +192,24 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
       for(const period of performanceCore.PERIODS)delete reports['topCombined.'+period];
     }
+    // month-end-returns:v1 (owner request 2026-11-29) — the month-end reading also shows each class's two returns as they
+    // stood at that day: the same two reports the latest reading uses, asked once more with the month end as their last
+    // day. Four requests. Like the reading it belongs to, it only ever adds.
+    if(Object.hasOwn(allocationRaw,'monthEnd'))try{
+      const monthEnd=allocationRaw.monthEnd.classification.asOf,list=[];
+      for(const [period,start]of [['all',allStartDate<monthEnd?allStartDate:monthEnd],['oneYear',oneYearBefore(monthEnd)]])for(const group of ['asset','stock']){
+        const got=await getExact(performanceRoute(group,start,true).replace('&end_date='+d+'&','&end_date='+monthEnd+'&')),r=got.json.report;
+        if(!object(r)||!Array.isArray(r.sub_totals)||!Array.isArray(r.holdings)||typeof r.percentages_annualised!=='boolean')fail('SHAPE');
+        list.push({group,period,start,annualised:r.percentages_annualised,sha256:got.sha256,
+          subTotals:r.sub_totals.map(s=>({name:s?.group_name,pct:typeof s?.total_gain_percent==='number'&&Number.isFinite(s.total_gain_percent)?s.total_gain_percent:null})),
+          members:r.holdings.map(h=>({holdingId:id(h?.id),name:h?.group_name}))});
+      }
+      const withReturns={...allocationRaw,monthEnd:{...allocationRaw.monthEnd,returns:{reports:list}}};
+      createOfficialRatioSourceCore().build(withReturns,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+      allocationRaw=withReturns;
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+    }
     // shadow:v1 (owner request 2026-11-29) — for each hedge or evergreen fund still held, its own confirmed buys and sells,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
