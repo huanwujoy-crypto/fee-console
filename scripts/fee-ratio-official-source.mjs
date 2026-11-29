@@ -124,7 +124,7 @@ export function createOfficialRatioSourceCore(){
     // it can only ever produce the direct secondary ranking.
     const api=raw?.schemaVersion===RAW_API;let c,e,sources;
     if(api){
-      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(raw||{},'shadow')?['shadow']:[]),...(Object.hasOwn(raw||{},'planTrack')?['planTrack']:[])])
+      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(raw||{},'shadow')?['shadow']:[]),...(Object.hasOwn(raw||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(raw||{},'accountShadow')?['accountShadow']:[])])
         ||!exact(raw.source,['provider','view','transport'])||raw.source.provider!=='Sharesight'||raw.source.view!=='All Together'||raw.source.transport!=='official-api'
         ||!hex(sourceSha256)||!Number.isSafeInteger(sourceBytes)||sourceBytes<1||sourceBytes>5*1024*1024||directSecondary!==true
         ||!Array.isArray(raw.accounts)||raw.accounts.length!==10||!raw.accounts.every(text)||new Set(raw.accounts).size!==10
@@ -190,6 +190,24 @@ export function createOfficialRatioSourceCore(){
       for(const [row,value]of sums){const n=Math.round(value);if(!Number.isSafeInteger(n)||Math.abs(n)>1e14)fail();held.get(row).shadowCents=n;}
       for(const [row,value]of planSums){const n=Math.round(value);if(!Number.isSafeInteger(n)||Math.abs(n)>1e14)fail();held.get(row).planCents=n;}
     }
+    // account-shadow:v1 (owner request 2026-11-29) — a simulation, like the fund one, for one whole account: its net trade
+    // flow of each day carried to the report date by the benchmark's line and by each part of the planned mix. What is kept
+    // is four amounts: what the account's holdings are worth, the net money put into them, and that money's two shadows.
+    if(api&&Object.hasOwn(raw,'accountShadow')){
+      const a=raw.accountShadow,PARTS=[['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]],ppm=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
+      if(!includeAssetAllocation||!exact(a,['account','through','flows','lines'])||a.account!=='IB-HK'||!raw.accounts.includes(a.account)||a.through!==c.asOf||!Array.isArray(a.flows)||a.flows.length<1||a.flows.length>1500
+        ||!Array.isArray(a.lines)||a.lines.length!==PARTS.length+1)fail();
+      for(const [i,f]of a.flows.entries())if(!exact(f,['date','cents'])||!date(f.date)||f.date>c.asOf||i>0&&f.date<=a.flows[i-1].date||!Number.isSafeInteger(f.cents)||f.cents===0||Math.abs(f.cents)>1e14)fail();
+      for(const [k,l]of a.lines.entries()){
+        if(!exact(l,['code','growth'])||l.code!==(k?PARTS[k-1][0]:'SPY.NYSE')||!Array.isArray(l.growth)||l.growth.length!==a.flows.length)fail();
+        for(const [i,g]of l.growth.entries())if(!exact(g,['from','ppm'])||g.from!==a.flows[i].date||!ppm(g.ppm)||g.from===c.asOf&&g.ppm!==1000000)fail();
+      }
+      let net=0,shadow=0,plan=0,value=0;
+      for(const [i,f]of a.flows.entries()){net+=f.cents;shadow+=f.cents*a.lines[0].growth[i].ppm/1000000;plan+=f.cents*PARTS.reduce((n,p,k)=>n+p[1]*a.lines[k+1].growth[i].ppm,0)/10000000000;}
+      for(const r of positions)if(r.account===a.account)value+=cents(r.valueUSD);
+      const whole=n=>{const v=Math.round(n);if(!Number.isSafeInteger(v)||Math.abs(v)>1e14)fail();return v;};
+      classification.assetAllocation.accountShadow={account:a.account,valueCents:whole(value),netCents:whole(net),shadowCents:whole(shadow),planCents:whole(plan)};
+    }
     // plan-track:v1 (owner question 2026-11-29) — one account's own index line, time-weighted, beside the benchmark and the
     // planned mix over the same window. The provider's lines are kept as growth figures; only the mix is combined here.
     if(api&&Object.hasOwn(raw,'planTrack')){
@@ -208,7 +226,7 @@ export function createOfficialRatioSourceCore(){
     if(api&&Object.hasOwn(raw,'monthEnd')){
       const m=raw.monthEnd,next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
       if(!includeAssetAllocation||!exact(m,['reportSha256','classification'])||!hex(m.reportSha256)||!date(m.classification?.asOf)||m.classification.asOf>=c.asOf||next(m.classification.asOf)!==c.asOf.slice(0,7)+'-01')fail();
-      const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,...rest}=raw;
+      const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,accountShadow:_accountShadow,...rest}=raw;
       const prior=build({...rest,sources:[{...raw.sources[0],sha256:m.reportSha256}],classification:m.classification},{sourceSha256,sourceBytes,includeFundDistributions:false,includeAssetAllocation:true,excludeBenchmarkOnly,includeFundHoldings:false,directSecondary}).classificationSummary.assetAllocation;
       classification.assetAllocation.monthEnd={asOf:m.classification.asOf,totalCents:prior.totalCents,valueCents:prior.groups.map(g=>g.valueCents)};
     }

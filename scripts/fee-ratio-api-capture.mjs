@@ -38,7 +38,10 @@ export const RATIO_SHADOW_PLAN=Object.freeze([['MXUS.LSE',3960],['USSC.LSE',540]
 // benchmark-name:v1 — the provider answers a large account's chart from a cache that ignores which benchmark was asked,
 // so a line is only accepted when the provider's own name for it is the asked benchmark's. Seen on the first real run.
 export const RATIO_BENCHMARK_NAMES=Object.freeze({'SPY.NYSE':'S&P 500','MXUS.LSE':'MSCI USA UCITS','USSC.LSE':'MSCI USA Small Cap','QQQ.NASDAQ':'QQQ','EFA.NYSE':'MSCI EAFE','EIMI.LSE':'MSCI EM IMI'});
-export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:520,cashAccounts:24,overallMs:270000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
+// account-shadow:v1 — the one account whose every trade is carried into the benchmark and the planned mix. A window of
+// `tileDays` days answers with one figure per day, so a busy stretch is read as overlapping windows rather than day by day.
+export const RATIO_ACCOUNT_SHADOW='IB-HK',RATIO_ACCOUNT_BUDGET=Object.freeze({days:1500,tileDays:18});
+export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:1100,cashAccounts:24,overallMs:270000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
 export const RATIO_CAPTURE_VIEW='All Together';
 export const RATIO_CAPTURE_GROUPS=Object.freeze({asset:'资产类别',income:'小程序收益分类',top:'小程序前五收益',stock:'小程序股票市场收益'});
 const API='https://api.sharesight.com';
@@ -153,7 +156,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     const holdingsCapturedAt=new Date(clock()).toISOString();
     result.stage='TRADES';
     const tradeRows=[],shadowTrades=[];
-    for(const a of accounts)for(const t of listed(await get(`/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${d}`,RATIO_CAPTURE_BUDGET.reportBytes),'trades')){tradeRows.push({portfolioId:a.id,trade:{holding_id:t?.holding_id,transaction_date:t?.transaction_date,description_code:t?.description_code,state:t?.state}});shadowTrades.push({holdingId:id(t?.holding_id),date:t?.transaction_date,kind:t?.description_code,state:t?.state,value:t?.value});}
+    for(const a of accounts)for(const t of listed(await get(`/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${d}`,RATIO_CAPTURE_BUDGET.reportBytes),'trades')){tradeRows.push({portfolioId:a.id,trade:{holding_id:t?.holding_id,transaction_date:t?.transaction_date,description_code:t?.description_code,state:t?.state}});shadowTrades.push({portfolioId:a.id,holdingId:id(t?.holding_id),date:t?.transaction_date,kind:t?.description_code,state:t?.state,value:t?.value});}
     result.stage='CASH';
     const cashAccounts=[];
     for(const a of accounts)for(const c of listed(await get(`/api/v2/portfolios/${a.id}/cash_accounts.json`),'cash_accounts')){const cid=object(c)?id(c.id):null;if(!cid)fail('SHAPE');cashAccounts.push({portfolioId:a.id,cashAccountId:cid});}
@@ -190,7 +193,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
     // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
-    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,track:null};state.shadow=shadowNote;
+    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,track:null,account:null,accountDays:0,accountRequests:0};state.shadow=shadowNote;
     // The first real run of the account reading was refused by the provider after some four hundred requests in a row.
     // An optional chart request the provider refuses is therefore asked once more after a pause, while there is still time.
     const pause=typeof sleep==='function'?sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -271,6 +274,87 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
       if(error instanceof BoundedJsonError&&shadowNote.reason==='BENCHMARK')shadowNote.reason=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
+    }
+    // account-shadow:v1 (owner request 2026-11-29) — the fund simulation for one whole account, which answers what its money
+    // would be worth elsewhere and is not diluted by later deposits: every confirmed buy, sale and transfer out of the
+    // account, netted per day, carried into the benchmark and into each part of the planned mix. It only ever adds.
+    //
+    // How a line is read. A window answers with its first figure labelled with the start day but standing for the close of
+    // the day before, and every later figure for the close of its own day (checked read-only against the provider). Growth
+    // from a trade day is therefore the report date's close over the close of the day before the trade. Old, sparse days
+    // are asked one window each; the busy recent stretch is read as daily windows, each starting on the last day of the one
+    // before, so the close a window cannot give for its own start day is the last figure of the window before it.
+    try{
+      shadowNote.account='SHAPE';
+      const tracked=accounts.find(a=>a.name===RATIO_ACCOUNT_SHADOW);if(!tracked)fail('SHAPE');
+      const net=new Map();
+      for(const t of shadowTrades)if(t.portfolioId===tracked.id){
+        // A split moves no money. Any other kind of record, an unconfirmed one or a wrongly signed amount drops the reading.
+        if(t.kind==='SPLIT'&&t.state==='confirmed')continue;
+        const cents=typeof t.value==='number'&&Number.isFinite(t.value)?Math.round(t.value*100):null;
+        if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!(['BUY','OPENING_BALANCE'].includes(t.kind)&&cents>0||['SELL','TRANSFER_OUT'].includes(t.kind)&&cents<0))fail('SHAPE');
+        net.set(t.date,(net.get(t.date)||0)+cents);
+      }
+      const flows=[...net].filter(([,cents])=>cents!==0).map(([day,cents])=>({date:day,cents})).sort((a,b)=>a.date.localeCompare(b.date));
+      shadowNote.accountDays=flows.length;
+      if(!flows.length||flows.length>RATIO_ACCOUNT_BUDGET.days||flows.some(f=>!Number.isSafeInteger(f.cents)))fail('SHAPE');
+      const shift=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString().slice(0,10),apart=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000);
+      // A flow on the report date itself grows by nothing and needs no line.
+      const wanted=flows.map(f=>f.date).filter(x=>x!==d),L=RATIO_ACCOUNT_BUDGET.tileDays;
+      // The cheapest split: the first `index` days one window each, the rest as daily windows up to the report date.
+      let split={cost:wanted.length,index:wanted.length};
+      for(let i=0;i<wanted.length;i++){const cost=i+Math.ceil((apart(wanted[i],d)+2)/L);if(cost<split.cost)split={cost,index:i};}
+      const single=wanted.slice(0,split.index),tiled=wanted.slice(split.index),tiles=[];
+      if(tiled.length)for(let s=shift(tiled[0],-2);s<d;){const e=shift(s,L)<d?shift(s,L):d;tiles.push([s,e]);s=e;}
+      const codes=[RATIO_SHADOW_BENCHMARK,...RATIO_SHADOW_PLAN.map(p=>p[0])];
+      const room=n=>{
+        if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote.account='TIME';fail('SHAPE');}
+        if(result.requests+n>RATIO_CAPTURE_BUDGET.requests-4){shadowNote.account='BUDGET';fail('SHAPE');}
+      };
+      const window=async(code,from,to)=>{
+        shadowNote.account='BENCHMARK';
+        const got=await chart(`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${to}&grouping=ungrouped&start_date=${from}`);
+        shadowNote.account='SHAPE';shadowNote.accountRequests++;
+        const line=(Array.isArray(got?.lines)?got.lines:[]).filter(l=>object(l)&&l.type==='BENCHMARK'),v=line.length===1&&Array.isArray(line[0].values)?line[0].values:[],at=Array.isArray(got?.dates)?got.dates:[];
+        if(!named(line,code)||v.length<2||at.length!==v.length||!at.every(date)||at[0]!==from||at.at(-1)!==to||!v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0))fail('SHAPE');
+        // A line that does not move at all over more than ten days, or over its first month, has no prices there.
+        const moved=v.findIndex(n=>n!==v[0]);if(moved<0?apart(from,to)>10:apart(at[0],at[moved-1])>30)fail('SHAPE');
+        return {at,v};
+      };
+      const P=RATIO_SHADOW_BUDGET.parallel,ppmOf=n=>{const ppm=Math.round(n*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000)fail('SHAPE');return ppm;},lines=[];
+      for(const code of codes){
+        const growth=new Map();
+        for(let i=0;i<single.length;i+=P){
+          const batch=single.slice(i,i+P);room(batch.length);
+          for(const [from,w]of await Promise.all(batch.map(async from=>[from,await window(code,from,d)])))growth.set(from,ppmOf(w.v.at(-1)/w.v[0]));
+        }
+        if(tiles.length){
+          const read=[];
+          for(let i=0;i<tiles.length;i+=P){const batch=tiles.slice(i,i+P);room(batch.length);read.push(...await Promise.all(batch.map(([s,e])=>window(code,s,e))));}
+          // Every close from the day before the first window to the report date, in the first window's own units.
+          const close=new Map();let scale=null;
+          for(const [k,w]of read.entries()){
+            const [s,e]=tiles[k];
+            // One figure per day, or the window is not the daily one this arithmetic needs.
+            if(w.at.length!==apart(s,e)+1||w.at.some((x,i)=>x!==shift(s,i)))fail('SHAPE');
+            const base=shift(s,-1);
+            if(scale===null){close.set(base,1);scale=1/w.v[0];}
+            else{if(!close.has(base))fail('SHAPE');scale=close.get(base)/w.v[0];}
+            for(let i=1;i<w.v.length;i++)close.set(w.at[i],w.v[i]*scale);
+          }
+          if(!close.has(d))fail('SHAPE');
+          for(const x of tiled){const before=shift(x,-1);if(!close.has(before))fail('SHAPE');growth.set(x,ppmOf(close.get(d)/close.get(before)));}
+        }
+        lines.push({code,growth:flows.map(f=>({from:f.date,ppm:f.date===d?1000000:growth.get(f.date)}))});
+        if(lines.at(-1).growth.some(g=>!Number.isSafeInteger(g.ppm)))fail('SHAPE');
+      }
+      const carried={...allocationRaw,accountShadow:{account:RATIO_ACCOUNT_SHADOW,through:d,flows,lines}};
+      shadowNote.account='BUILD';
+      createOfficialRatioSourceCore().build(carried,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+      allocationRaw=carried;shadowNote.account='KEPT';
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+      if(error instanceof BoundedJsonError&&shadowNote.account==='BENCHMARK')shadowNote.account=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
     }
     // plan-track:v1 was withdrawn on 2026-11-29, the day it was added. The provider's index line of an account is not
     // time-weighted: it is the gain so far over the money put in so far, so later deposits dilute it, and setting it

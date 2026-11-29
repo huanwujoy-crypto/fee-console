@@ -491,3 +491,24 @@ test('a snapshot that still carries the withdrawn account reading validates, and
   // Its shape is still checked, so a malformed one is refused rather than carried.
   for(const edit of [t=>{t.account='Schwab-HK';},t=>{t.windows=[];},t=>{t.windows.reverse();},t=>{t.windows[0].planPpm=0;},t=>{t.windows[0].extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
+
+// account-shadow:v1 (owner request 2026-11-29). Synthetic figures only.
+test('the stock card may show one account\'s holdings against what the same money would be worth in the benchmark and the planned mix',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),before=f.ratio.render(result.model);
+  assert.doesNotMatch(before,/ratio-account-shadow/);
+  const build=edit=>{const m=structuredClone(result.model);m.classificationSummary.assetAllocation.accountShadow={account:'IB-HK',valueCents:431500000,netCents:396500000,shadowCents:473000000,planCents:428000000};edit?.(m.classificationSummary.assetAllocation.accountShadow);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  // It closes the stock card and nothing else changes.
+  assert.equal(html.split('<details class="ratio-shadow ratio-account-shadow">').length,2);assert.equal(html.replace(/<details class="ratio-shadow ratio-account-shadow">.*?<\/details>/,''),before);
+  const card=html.slice(html.indexOf('<section class="card ratio-stock-allocation">'));assert.ok(card.slice(0,card.indexOf('</section>')).includes('<summary>影子账户 · IB-HK（模拟）</summary>'));
+  assert.ok(html.includes('净投入证券 USD 3,965,000，现值 USD 4,315,000；同样的钱放在标普 500 为 USD 4,730,000，放在计划组合为 USD 4,280,000。'));
+  // Behind one yardstick, ahead of the other: each cell says which, with the yardstick's own amount underneath.
+  assert.ok(html.includes('<tbody><tr><td>IB-HK</td><td>4,315,000</td><td class="risk-bad">−415,000<small>4,730,000</small></td><td class="risk-ok">+35,000<small>4,280,000</small></td></tr></tbody>'));
+  const note=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));
+  assert.match(note,/这是模拟，不是 Sharesight 的原值。/);assert.match(note,/含已清仓的持仓/);assert.match(note,/QQQ 代替 EQAC、EFA 代替 EXUS/);assert.match(note,/现金派息/);assert.match(note,/不构成买卖建议。/);
+  assert.doesNotMatch(html,/NaN|undefined|Infinity|时间加权/);
+  // A negative net or shadow is a legitimate reading and is shown as such.
+  {const m=build(s=>{s.netCents=-100000;s.shadowCents=-250000;});await f.ratio.validateModel(m);assert.ok(f.ratio.render(m).includes('<td class="risk-ok">+4,317,500<small>−2,500</small></td>'));}
+  // Refused: another account, an account outside the ten, a value below zero, an amount that is not whole cents, a missing or extra key.
+  for(const edit of [s=>{s.account='Schwab-HK';},s=>{s.account='Invented';},s=>{s.valueCents=-1;},s=>{s.shadowCents=0.5;},s=>{s.planCents=1e15;},s=>{delete s.netCents;},s=>{s.through='2026-11-10';}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});
