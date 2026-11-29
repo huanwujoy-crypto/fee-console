@@ -437,3 +437,27 @@ test('a snapshot may carry the six totals of the previous month end, shown as a 
     e=>{e.valueCents=e.valueCents.slice(0,5);e.totalCents=90000;},e=>{e.valueCents[1]=20000.5;},e=>{e.extra=1;},e=>{delete e.asOf;},(e,m)=>{m.classificationSummary.assetAllocation.monthEnd=null;}])
     await assert.rejects(f.ratio.validateModel(withMonth(edit)));
 });
+
+// shadow:v1 (owner request 2026-11-29). Synthetic figures only.
+test('a fund may carry a simulated benchmark value, shown as its own folded table and plainly called a simulation',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),before=f.ratio.render(result.model);
+  assert.doesNotMatch(before,/ratio-shadow|影子/);
+  const withShadow=edit=>{const m=structuredClone(result.model),hedge=m.classificationSummary.fundDistributions[1].groups[0].holdings;hedge[0].shadowCents=9000;hedge[1].shadowCents=12000;hedge[2].shadowCents=-500;edit?.(hedge,m);return m;};
+  const model=withShadow();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  const hedge=model.classificationSummary.fundDistributions[1].groups[0].holdings,cards=html.split('<section class="card ratio-fund-distribution">');
+  // Only the hedge card has it; the evergreen card and everything outside the folded block are byte for byte what they were.
+  assert.equal(html.split('<details class="ratio-shadow">').length,2);assert.doesNotMatch(cards[1],/ratio-shadow/);assert.match(cards[2],/<details class="ratio-shadow"><summary>影子账户 · 标普 500（模拟）<\/summary>/);
+  assert.equal(html.replace(/<details class="ratio-shadow">.*?<\/details>/,''),before);
+  const block=html.slice(html.indexOf('<details class="ratio-shadow">')),money=n=>Math.round(n/100).toLocaleString('en-US');
+  const actual=hedge[0].valueCents+hedge[1].valueCents+hedge[2].valueCents;
+  assert.ok(block.includes('已比较 3 笔：实际合计 USD '+money(actual)+'，影子合计 USD 205；另有 '+(hedge.length-3)+' 笔未比较。'));
+  // Largest difference first; a fund ahead of its shadow is marked one way, a fund behind it the other; a negative shadow is shown as such.
+  const rows=block.slice(block.indexOf('<tbody>'),block.indexOf('</tbody>')).split('<tr>').slice(1),gaps=[hedge[2],hedge[0],hedge[1]].map(h=>h.valueCents-h.shadowCents);
+  assert.equal(rows.length,3);assert.deepEqual(gaps,[...gaps].sort((a,b)=>b-a));
+  assert.ok(rows[0].includes('<td>−5</td><td class="risk-ok">+'+money(gaps[0])+'</td>'));assert.ok(rows[1].includes('<td>'+money(hedge[0].valueCents)+'</td><td>90</td><td class="risk-ok">+'+money(gaps[1])+'</td>'));
+  assert.ok(rows[2].includes('<td>120</td><td class="risk-bad">−'+money(-gaps[2])+'</td>'));
+  assert.ok(block.includes('<tfoot><tr><td>合计</td><td>'+money(actual)+'</td><td>205</td><td class="risk-ok">+'+money(actual-20500)+'</td></tr></tfoot>'));
+  assert.match(block,/这是模拟，不是 Sharesight 的原值。/);assert.match(block,/未计入分红派息、税费和交易成本/);assert.match(block,/仅供比较，不构成买卖建议。/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  // Refused: not a whole number of cents, out of range, or not a number.
+  for(const edit of [h=>{h[0].shadowCents=1.5;},h=>{h[0].shadowCents=1e15;},h=>{h[0].shadowCents='9000';},h=>{h[0].shadowCents=null;},h=>{h[0].shadowFlows=1;}])await assert.rejects(f.ratio.validateModel(withShadow(edit)));
+});
