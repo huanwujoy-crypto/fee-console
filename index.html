@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.73">
+<meta name="fee-console-build" content="4.10.74">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -24,7 +24,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:10p
 header.top>.row{flex-shrink:0}#btnRefresh{white-space:nowrap}
 /* overview-shell:v1 — the subtitle gets the full width; a sticky row of chips jumps between the sections. */
 header.top{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:2px}header.top>div:first-child{display:contents}header.top h1{grid-column:1;grid-row:1}header.top>.row{grid-column:2;grid-row:1;justify-content:flex-end}header.top .sub{grid-column:1/-1;grid-row:2}
-.home-jump{position:sticky;top:env(safe-area-inset-top);z-index:40;display:flex;gap:6px;padding:6px 0 8px;margin:-4px 0 6px;background:var(--plane);box-shadow:0 calc(-1*env(safe-area-inset-top)) 0 var(--plane)}.home-jump button{flex:1 1 0;border:1px solid var(--border);background:var(--surface-1);color:var(--ink-2);border-radius:999px;padding:7px 4px;font-size:13px;font-family:inherit;cursor:pointer;white-space:nowrap}.home-jump button:active{background:var(--chip);color:var(--ink-1)}.home-jump{overflow-x:auto;scrollbar-width:none}.home-jump::-webkit-scrollbar{display:none}.home-jump button{flex:1 0 auto;transition:background .15s,color .15s}.home-jump button[aria-current="true"]{background:var(--series-1);border-color:transparent;color:#fff;font-weight:600}.monthly-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}.monthly-toggle[aria-pressed="true"]{background:var(--series-1);border-color:transparent;color:#fff;font-weight:600}.monthly-note{flex:1 1 180px;font-size:12px;line-height:1.5;color:var(--ink-2)}#p-home.monthly-view:not(.monthly-alert) #riskDesk,#p-home.monthly-view #returnsCard,#p-home.monthly-view #balForecast{display:none}#p-home.monthly-view:not(.monthly-alert)>.home-jump [data-jump="riskDesk"],#p-home.monthly-view>.home-jump [data-jump="returnsCard"]{display:none}
+.home-jump{position:sticky;top:env(safe-area-inset-top);z-index:40;display:flex;gap:6px;padding:6px 0 8px;margin:-4px 0 6px;background:var(--plane);box-shadow:0 calc(-1*env(safe-area-inset-top)) 0 var(--plane)}.home-jump button{flex:1 1 0;border:1px solid var(--border);background:var(--surface-1);color:var(--ink-2);border-radius:999px;padding:7px 4px;font-size:13px;font-family:inherit;cursor:pointer;white-space:nowrap}.home-jump button:active{background:var(--chip);color:var(--ink-1)}.home-jump{overflow-x:auto;scrollbar-width:none}.home-jump::-webkit-scrollbar{display:none}.home-jump button{flex:1 0 auto;transition:background .15s,color .15s}.home-jump button[aria-current="true"]{background:var(--series-1);border-color:transparent;color:#fff;font-weight:600}
 /* jump-spy:v1 — a jumped-to section lands just below the sticky chips. */
 #kpis,#returnsCard,#p-home>.card,#p-set>.card,.ratio-report>section.card{scroll-margin-top:calc(54px + env(safe-area-inset-top))}.ratio-report>.home-jump button{font-size:12.5px;padding:7px 6px}
 .return-windows{display:flex;gap:6px;margin:6px 0 4px}.return-windows button{flex:1 1 0;border:1px solid var(--border);background:var(--surface-1);color:var(--ink-2);border-radius:9px;padding:8px 4px;font-size:13px;font-family:inherit;cursor:pointer;white-space:nowrap}.return-windows button[aria-selected="true"]{background:var(--chip);border-color:var(--series-1);color:var(--ink-1);font-weight:600}.ratio-return-compact-line small.ratio-return-annual{margin-left:1px;font-size:11px}.return-window-note{margin:2px 0 6px}
@@ -310,7 +310,7 @@ code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:12px}
 .ratio-return-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ratio-return-period{display:flex;flex-direction:column;gap:5px;min-width:0}.ratio-return-period small{font-size:12px;line-height:1.4;overflow-wrap:anywhere}.ratio-return-badge{display:inline-block;color:var(--muted,#555)}.ratio-return-part-note{display:block;margin-top:4px;font-size:11px;line-height:1.4;color:var(--ink-muted);overflow-wrap:anywhere}.ratio-returns{margin:6px 0 10px}.ratio-returns p{font-size:12px;line-height:1.4;overflow-wrap:anywhere}.ratio-performance-class{margin:12px 0}@media(max-width:420px){.ratio-return-pair{grid-template-columns:1fr}}
 
 .ratio-overview-disclosures{position:relative;padding-top:44px;margin-top:8px;min-width:0}#p-ratio .ratio-overview-disclosures>details{margin-top:0}#p-ratio .ratio-overview-disclosures>details>summary{position:absolute;top:0;left:0;box-sizing:border-box;width:calc(50% - 6px);min-height:44px;white-space:nowrap}#p-ratio .ratio-overview-disclosures>.ratio-asset-notes>summary{left:calc(50% + 6px)}#p-ratio .ratio-overview-disclosures>details:only-child>summary{left:0}.ratio-overview-disclosures>details[open]{padding-bottom:8px}.ratio-return-note-list{margin:6px 0;padding-left:22px}.ratio-return-note-list li{margin:6px 0;overflow-wrap:anywhere}.ratio-returns-inline{margin:8px 0;min-width:0}.ratio-return-inline-label{font-size:11px;color:var(--ink-2);margin:0 0 4px}.ratio-returns-inline .ratio-return-compact{font-variant-numeric:tabular-nums}.ratio-returns-inline .ratio-return-compact-line{overflow-wrap:anywhere}.ratio-returns-inline>.ratio-returns{margin-bottom:0}
-.ratio-overview-table{width:100%;table-layout:fixed}#p-ratio .ratio-overview-table th:first-child,#p-ratio .ratio-overview-table td:first-child{width:24%}#p-ratio .ratio-overview-table th:nth-child(2),#p-ratio .ratio-overview-table td:nth-child(2){width:39%}#p-ratio .ratio-overview-table th:nth-child(3),#p-ratio .ratio-overview-table td:nth-child(3){width:37%}.ratio-overview-table td,.ratio-overview-table th{padding:7px 4px;vertical-align:top}.ratio-overview-weights{display:block;font-size:10px;color:var(--ink-2);white-space:nowrap}#p-ratio .ratio-overview-table tr:has(+tr.ratio-adjust-row)>td{border-bottom:0;padding-bottom:3px}#p-ratio .ratio-overview-table tr.ratio-adjust-row>td{width:auto;padding:0 3px 8px}.ratio-adjust{display:flex;align-items:baseline;gap:12px;padding:5px 8px;border-radius:6px;background:var(--plane);font-size:11px;line-height:1.4;color:var(--ink-2);font-variant-numeric:tabular-nums}.ratio-adjust>span{flex:1 1 auto;min-width:0;text-align:left}.ratio-adjust>b{font-weight:600;color:var(--ink-1);white-space:nowrap}.ratio-overview-units{font-size:11px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}.ratio-money-precise{font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.ratio-return-compact{display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.4}.ratio-return-compact-line{display:block}.ratio-return-compact-line>span:first-child,.ratio-return-compact-line>strong{white-space:nowrap}
+.ratio-overview-table{width:100%;table-layout:fixed}#p-ratio .ratio-overview-table th:first-child,#p-ratio .ratio-overview-table td:first-child{width:24%}#p-ratio .ratio-overview-table th:nth-child(2),#p-ratio .ratio-overview-table td:nth-child(2){width:39%}#p-ratio .ratio-overview-table th:nth-child(3),#p-ratio .ratio-overview-table td:nth-child(3){width:37%}.ratio-overview-table td,.ratio-overview-table th{padding:7px 4px;vertical-align:top}.ratio-overview-weights{display:block;font-size:10px;color:var(--ink-2);white-space:nowrap}#p-ratio .ratio-overview-table tr:has(+tr.ratio-adjust-row)>td{border-bottom:0;padding-bottom:3px}#p-ratio .ratio-overview-table tr.ratio-adjust-row>td{width:auto;padding:0 3px 8px}.ratio-adjust{display:flex;align-items:baseline;gap:12px;padding:5px 8px;border-radius:6px;background:var(--plane);font-size:11px;line-height:1.4;color:var(--ink-2);font-variant-numeric:tabular-nums}.ratio-adjust>span{flex:1 1 auto;min-width:0;text-align:left}.ratio-adjust>b{font-weight:600;color:var(--ink-1);white-space:nowrap}.ratio-month-switch{display:flex;gap:6px;margin:8px 0 6px}.ratio-month-switch button{flex:1 1 0;min-width:0;border:1px solid var(--border);background:var(--surface-1);color:var(--ink-1);border-radius:999px;padding:7px 6px;font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums;cursor:pointer}.ratio-month-switch button[aria-pressed="true"]{background:var(--series-1);border-color:transparent;color:#fff;font-weight:600}.ratio-month-alert{margin:6px 0;font-size:12.5px}.ratio-report:not(.ratio-monthly) .ratio-month-end,.ratio-report.ratio-monthly .ratio-overview-table tbody:not(.ratio-month-end),.ratio-report.ratio-monthly .ratio-total-summary:not(.ratio-month-end),.ratio-report.ratio-monthly .ratio-alloc-bar,.ratio-report.ratio-monthly .ratio-alloc-cap,.ratio-report.ratio-monthly .ratio-month-stock,.ratio-report.ratio-monthly .ratio-exit-plan,.ratio-report.ratio-monthly>.ratio-stock-allocation{display:none}.ratio-overview-units{font-size:11px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}.ratio-money-precise{font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.ratio-return-compact{display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.4}.ratio-return-compact-line{display:block}.ratio-return-compact-line>span:first-child,.ratio-return-compact-line>strong{white-space:nowrap}
 /* Compact fund and ranked returns retain one column per period at narrow widths. */
 .ratio-fund-distribution .ratio-returns-inline>.ratio-return-compact,.ratio-holding-row .ratio-returns-inline>.ratio-return-compact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:4px}
 .ratio-fund-distribution .ratio-return-compact-line,.ratio-holding-row .ratio-return-compact-line{min-width:0;overflow-wrap:anywhere}
@@ -411,7 +411,6 @@ code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:12px}
 <section class="pane on" id="p-home">
   <nav class="home-jump" aria-label="本页快速跳转"><button type="button" data-jump="kpis" aria-current="true">总览</button><button type="button" data-jump="returnsCard">收益</button><button type="button" data-jump="trendDetails">走势</button><button type="button" data-jump="monthsBox">月度</button><button type="button" data-jump="balBox">应付</button></nav>
   <div id="gateBox"></div>
-  <div class="monthly-bar" id="monthlyBar" hidden></div>
   <div class="card brief" id="briefBox" hidden></div>
   <div class="kpis" id="kpis"></div>
   <div class="card" id="riskDesk" hidden></div>
@@ -1212,7 +1211,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.73";
+const UI_VERSION_LABEL=" · v4.10.74";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -2371,7 +2370,7 @@ function createOfficialRatioSourceCore(){
     // it can only ever produce the direct secondary ranking.
     const api=raw?.schemaVersion===RAW_API;let c,e,sources;
     if(api){
-      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations'])
+      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[])])
         ||!exact(raw.source,['provider','view','transport'])||raw.source.provider!=='Sharesight'||raw.source.view!=='All Together'||raw.source.transport!=='official-api'
         ||!hex(sourceSha256)||!Number.isSafeInteger(sourceBytes)||sourceBytes<1||sourceBytes>5*1024*1024||directSecondary!==true
         ||!Array.isArray(raw.accounts)||raw.accounts.length!==10||!raw.accounts.every(text)||new Set(raw.accounts).size!==10
@@ -2416,6 +2415,15 @@ function createOfficialRatioSourceCore(){
       const k=key(r.account,r.name,'cash');if(cashByKey.has(k))fail();const p={...r,fourClass:'二级市场'};cashByKey.set(k,p);cash.push(p);
     }
     const sourceDates={classification:c.asOf,exposure:e.asOf},assetPositions=excludeBenchmarkOnly?positions.filter(r=>!benchmarkOnly(r)):positions,classification=overview(assetPositions,cash,c.asOf,includeFundDistributions,includeAssetAllocation,excludeBenchmarkOnly,includeFundHoldings),allRows=[],cash30=[],direct30=new Map(),parents=new Map(),ids=new Set(),benchmarkRows=new Set();
+    // month-end:v1 (owner request 2026-11-29) — the same report read once more at the last day of the previous month, so the
+    // six classes can also be shown as they stood then. It goes through this same builder; only its six totals are kept.
+    if(api&&Object.hasOwn(raw,'monthEnd')){
+      const m=raw.monthEnd,next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+      if(!includeAssetAllocation||!exact(m,['reportSha256','classification'])||!hex(m.reportSha256)||!date(m.classification?.asOf)||m.classification.asOf>=c.asOf||next(m.classification.asOf)!==c.asOf.slice(0,7)+'-01')fail();
+      const {monthEnd:_monthEnd,...rest}=raw;
+      const prior=build({...rest,sources:[{...raw.sources[0],sha256:m.reportSha256}],classification:m.classification},{sourceSha256,sourceBytes,includeFundDistributions:false,includeAssetAllocation:true,excludeBenchmarkOnly,includeFundHoldings:false,directSecondary}).classificationSummary.assetAllocation;
+      classification.assetAllocation.monthEnd={asOf:m.classification.asOf,totalCents:prior.totalCents,valueCents:prior.groups.map(g=>g.valueCents)};
+    }
     for(const r of e.rows){
       if(!exact(r,['sourceRow','account','securityCode','market','name','withinETF','ownership','valueUSD','sourcePercentage'])||!accounts.has(r.account)||!text(r.name)||!Number.isSafeInteger(r.sourceRow)||r.sourceRow<1||ids.has(r.sourceRow)||!(r.sourcePercentage===null||typeof r.sourcePercentage==='number'&&Number.isFinite(r.sourcePercentage)))fail();ids.add(r.sourceRow);cents(r.valueUSD);
       let owner;
@@ -2953,7 +2961,13 @@ function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
       if(!exact(c,['schema','asOf','currency','basis','totalValueUSD','classes','gold',...(Object.hasOwn(c,'fundDistributions')?['fundDistributions']:[]),...(Object.hasOwn(c,'assetAllocation')?['assetAllocation']:[])])||c.schema!=='fee-console.classification-overview.v1'||c.asOf!==d.classification||c.currency!=='USD'||!['complete-official-classification-row-sum','complete-official-classification-excluding-benchmark-only.v1'].includes(c.basis)||!Number.isFinite(c.totalValueUSD)||c.totalValueUSD<=0||!Array.isArray(c.classes)||c.classes.length!==4||c.classes.some((g,i)=>!exact(g,['name','totalValueUSD'])||g.name!==labels[i]||!Number.isFinite(g.totalValueUSD)||g.totalValueUSD<0)||Math.round(c.classes.reduce((s,g)=>s+g.totalValueUSD,0)*100)!==Math.round(c.totalValueUSD*100)||!exact(c.gold,['rule','valueUSD',...(Object.hasOwn(c.gold,'secondaryIncluded')?['secondaryIncluded']:[])])||c.gold.rule!=='physical-gold-etf.GLD.NYSE.v1'||!Number.isFinite(c.gold.valueUSD)||c.gold.valueUSD<0||c.gold.valueUSD>c.totalValueUSD||Object.hasOwn(c.gold,'secondaryIncluded')&&(typeof c.gold.secondaryIncluded!=='boolean'||c.gold.secondaryIncluded&&c.gold.valueUSD>c.classes[3].totalValueUSD))fail();
       if(Object.hasOwn(c,'assetAllocation')){
         const a=c.assetAllocation,labels=['PE/VC','对冲基金','常青基金','股票市场','现金类','主题投资'],targets=[0,15,35,40,8,2],accounts=new Set(m.exposure.summary.accounts);
-        if(!exact(a,['totalCents','groups'])||!cents(a.totalCents)||a.totalCents!==Math.round(c.totalValueUSD*100)||!Array.isArray(a.groups)||a.groups.length!==6)fail();
+        if(!exact(a,['totalCents','groups',...(Object.hasOwn(a||{},'monthEnd')?['monthEnd']:[])])||!cents(a.totalCents)||a.totalCents!==Math.round(c.totalValueUSD*100)||!Array.isArray(a.groups)||a.groups.length!==6)fail();
+        // month-end:v1 — the six totals as they stood at the last day of the previous month. Optional: an earlier snapshot has none.
+        if(Object.hasOwn(a,'monthEnd')){
+          const e=a.monthEnd,next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+          if(!exact(e,['asOf','totalCents','valueCents'])||!date(e.asOf)||e.asOf>=c.asOf||next(e.asOf)!==c.asOf.slice(0,7)+'-01'||!cents(e.totalCents)||e.totalCents<=0||!Array.isArray(e.valueCents)||e.valueCents.length!==6
+            ||e.valueCents.some((v,i)=>!cents(i===4?Math.abs(v):v))||e.valueCents.reduce((n,v)=>n+v,0)!==e.totalCents)fail();
+        }
         for(const [i,g]of a.groups.entries()){
           const loan=i===4&&g!==null&&typeof g==='object'&&Object.hasOwn(g,'borrowedCents');
           if(loan&&!(Number.isSafeInteger(g.borrowedCents)&&g.borrowedCents<0&&cents(g.valueCents-g.borrowedCents)))fail();
@@ -3155,12 +3169,18 @@ function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
     // adjust-row:v1 (owner request 2026-11-29) — each of the two adjusted readings is one full-width line under its class, label once, share and amount together.
     const adjustRow=(label,cents)=>cents===null?'':'<tr class="ratio-adjust-row"><td colspan="3"><span class="ratio-adjust"><span>'+label+'</span>'+(asset.totalCents>0?'<b>'+(cents/asset.totalCents*100).toFixed(2)+'%</b>':'')+'<b>'+(cents/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'</b></span></td></tr>';
     const assetRows=asset?.groups.map((g,i)=>'<tr><td>'+esc(assetLabel(g.name))+'<small class="ratio-overview-weights">'+(asset.totalCents>0?(g.valueCents/asset.totalCents*100).toFixed(2)+'%':'—')+'／'+g.targetPct+'%</small></td><td>'+preciseUsd(g.valueCents,g.name==='现金类')+targetGap(assetGaps?.[i],'All Together 六类资产总额')+'</td><td>'+compactReturns(g.name)+'</td></tr>'+adjustRow('不含借款',beforeLoan(g))+adjustRow('杠杆折算',withLeverage(g))).join('');
+    // month-end:v1 — a second body with the six totals of the previous month end, and a two-way switch the page drives.
+    // The latest body stays first, so a reader without the page's script or style still sees the latest figures.
+    const monthEnd=asset&&Object.hasOwn(asset,'monthEnd')?asset.monthEnd:null,monthGaps=monthEnd?targetGaps(monthEnd.totalCents,monthEnd.valueCents.map((valueCents,i)=>({valueCents,targetPct:asset.groups[i].targetPct}))):null;
+    const monthRows=monthEnd?'<tbody class="ratio-month-end">'+asset.groups.map((g,i)=>'<tr><td>'+esc(assetLabel(g.name))+'<small class="ratio-overview-weights">'+(monthEnd.valueCents[i]/monthEnd.totalCents*100).toFixed(2)+'%／'+g.targetPct+'%</small></td><td>'+preciseUsd(monthEnd.valueCents[i],g.name==='现金类')+targetGap(monthGaps?.[i],'All Together 六类资产总额')+'</td><td></td></tr>').join('')+'</tbody>':'';
+    const monthSwitch=monthEnd?'<div class="ratio-month-switch" role="group" aria-label="显示哪一天的数字"><button type="button" data-ratio-month="1">上月末 '+esc(monthEnd.asOf)+'</button><button type="button" data-ratio-month="0">最新 '+esc(classification.asOf)+'</button></div>':'';
+    const monthTotal=monthEnd?'<div class="ratio-total-summary ratio-month-end"><div class="ratio-total-heading"><h3>总资产（USD）· 截至 '+esc(monthEnd.asOf)+'</h3><div class="ratio-total-value">'+preciseUsd(monthEnd.totalCents)+'</div></div></div>':'';
     const assetAccounts=asset?.groups.map(g=>'<section><h3>'+esc(assetLabel(g.name))+'</h3><ul>'+g.accounts.map(r=>'<li><span>'+esc(r.name)+'</span><span>'+money(r.valueCents)+'</span></li>').join('')+'</ul>'+(g.accounts.length?'':'<p>本类暂无持仓。</p>')+'</section>').join('');
     const totalSummary=asset?'<div class="ratio-total-summary"><div class="ratio-total-heading"><h3>总资产（USD）</h3><div class="ratio-total-value">'+preciseUsd(asset.totalCents)+'</div></div>'+(performance?'<div class="ratio-total-returns"><p class="ratio-total-returns-label">收益率 / 收益金额（USD）</p>'+compactReturns('All Together')+'</div>':'')+'</div>':'';
     // pe-exit:v1 (owner request 2026-11-27) — the six classes' own values and reference targets, handed to the page's
     // small calculator of where a PE/VC exit would go. Nothing here is computed; the calculator is display only.
     const exitPlanData=asset&&assetGaps&&asset.groups.some(g=>g.name==='PE/VC'&&g.valueCents>0)?'<div class="ratio-exit-plan" data-exit-rows="'+esc(JSON.stringify(asset.groups.map(g=>[assetLabel(g.name),g.valueCents,g.targetPct])))+'"></div>':'';
-    const overview=asset?'<section class="card ratio-asset-overview ratio-six-allocation"><h2>资产配置总览</h2><p>All Together · 10账户 · USD · 资产分类截至 '+esc(classification.asOf)+'</p><p class="ratio-overview-units">分类下方为当前占比／参考目标；市值下方括号为目标差额。</p><table class="ratio-overview-table"><thead><tr><th>分类</th><th>市值（USD）</th><th>收益率</th></tr></thead><tbody>'+assetRows+'</tbody></table>'+totalSummary+exitPlanData+'<div class="ratio-overview-disclosures">'+commonReturnNotes+'<details class="ratio-asset-notes"><summary>分类、账户与参考目标</summary><p>六类互斥，按同日直接资产市值归类。股票市场仅含美国底仓、美国科技、非美发达、新兴市场；现金防御类为 Cash Accounts 加全部防御资产，主题投资单列。穿透和杠杆敞口不另加总。</p><p>“杠杆折算”把杠杆产品按其每日目标倍数计入后的敞口，仅在持有杠杆产品时显示；它不是资产，不计入六类合计与占比分母，倍数为产品的每日目标，长期持有的实际结果会偏离。</p>'+(benchmarkExcluded?'<p>Citi-HK &amp; 地产四期中的 QQQ／SPY 仅作基准取值，已从投资资产、占比分母及穿透中排除；其他账户的真实持仓保留。</p>':'')+'<p>参考目标合计100%。目标差额＝本模块基数×目标比例−当前市值；尾数美分按最大余数分配。正号表示低于目标，负号表示高于目标；仅作配置比较，未计预算、资本承诺或交易限制。PE/VC目标0%不代表卖出指令。</p><p>黄金（GLD）：'+money(Math.round(classification.gold.valueUSD*100))+'；已计入所属分类，不另加总。</p>'+assetAccounts+(performance?'<section class="ratio-secondary-return-supplement"><h3>二级市场整体收益</h3><p>此范围含股票、防御和主题投资，不等于上方股票市场子集；现金收益沿用原报表设置。</p>'+returns('二级市场')+'</section><p class="ratio-return-date">收益截至 '+esc(performance.asOf)+'；收益口径见本页统一说明。</p>':'')+'</details></div></section>':legacyOverview;
+    const overview=asset?'<section class="card ratio-asset-overview ratio-six-allocation"><h2>资产配置总览</h2><p>All Together · 10账户 · USD · 资产分类截至 '+esc(classification.asOf)+'</p><p class="ratio-overview-units">分类下方为当前占比／参考目标；市值下方括号为目标差额。</p>'+monthSwitch+'<table class="ratio-overview-table"><thead><tr><th>分类</th><th>市值（USD）</th><th>收益率</th></tr></thead><tbody>'+assetRows+'</tbody>'+monthRows+'</table>'+totalSummary+monthTotal+exitPlanData+'<div class="ratio-overview-disclosures">'+commonReturnNotes+'<details class="ratio-asset-notes"><summary>分类、账户与参考目标</summary><p>六类互斥，按同日直接资产市值归类。股票市场仅含美国底仓、美国科技、非美发达、新兴市场；现金防御类为 Cash Accounts 加全部防御资产，主题投资单列。穿透和杠杆敞口不另加总。</p><p>“杠杆折算”把杠杆产品按其每日目标倍数计入后的敞口，仅在持有杠杆产品时显示；它不是资产，不计入六类合计与占比分母，倍数为产品的每日目标，长期持有的实际结果会偏离。</p>'+(benchmarkExcluded?'<p>Citi-HK &amp; 地产四期中的 QQQ／SPY 仅作基准取值，已从投资资产、占比分母及穿透中排除；其他账户的真实持仓保留。</p>':'')+'<p>参考目标合计100%。目标差额＝本模块基数×目标比例−当前市值；尾数美分按最大余数分配。正号表示低于目标，负号表示高于目标；仅作配置比较，未计预算、资本承诺或交易限制。PE/VC目标0%不代表卖出指令。</p><p>黄金（GLD）：'+money(Math.round(classification.gold.valueUSD*100))+'；已计入所属分类，不另加总。</p>'+assetAccounts+(performance?'<section class="ratio-secondary-return-supplement"><h3>二级市场整体收益</h3><p>此范围含股票、防御和主题投资，不等于上方股票市场子集；现金收益沿用原报表设置。</p>'+returns('二级市场')+'</section><p class="ratio-return-date">收益截至 '+esc(performance.asOf)+'；收益口径见本页统一说明。</p>':'')+'</details></div></section>':legacyOverview;
     // Owner request 2026-11-15: the stock and ETF rankings show the security code, not the company name. The name stays
     // as the hover title and remains the key of the row's return. Two rows with one code are told apart by market.
     const shown=(r,rows,byCode)=>{if(!(byCode&&r.securityCode))return r.name;if(r.label)return r.label;
@@ -4549,6 +4569,37 @@ function fundHurdleMount(report){
   }
 }
 /* fund-hurdle:end */
+/* ratio-month:start */
+// ratio-month:v1 (owner request 2026-11-29) — the asset page is read once a month. When the snapshot carries the previous
+// month end, that reading is shown first and the latest is one tap away; the choice is remembered on the device. A
+// margin-call warning is shown in either reading. Display only: both readings are already in the rendered report.
+const RATIO_MONTH_KEY="fee-ratio-month-v1";let _ratioMonth=null;
+function ratioMonthOn(){if(_ratioMonth!==null)return _ratioMonth;try{return store?.getItem(RATIO_MONTH_KEY)!=="0";}catch(_){return true;}}
+function ratioMonthAlert(){
+  try{
+    const p=riskDeskParams(),risk=_riskPoint?riskDeskModel(_riskPoint,DB.accounts,{maint:p.maint,levMaint:p.levMaint,rate:p.rate,scope:"spx",shock:0}):null;
+    const item=dayBriefItems({risk}).find(i=>i.alert);return item?`追缴预警：${item.head}${item.tail?"，"+item.tail:""}`:"";
+  }catch(_){return "";}
+}
+function ratioMonthApply(report){
+  const bar=report?.querySelector?.(".ratio-month-switch");if(!bar)return false;
+  const on=ratioMonthOn();report.classList.toggle("ratio-monthly",on);
+  for(const b of bar.querySelectorAll("[data-ratio-month]"))b.setAttribute("aria-pressed",String((b.getAttribute("data-ratio-month")==="1")===on));
+  const text=on?ratioMonthAlert():"";let note=report.querySelector(".ratio-month-alert");
+  if(text){if(!note){note=document.createElement("p");note.className="ratio-month-alert risk-warn";bar.after(note);}if(note.textContent!==text)note.textContent=text;}else note?.remove();
+  // The stock ranking moves every day: its tab and list are put away with the rest, and a reader left on it is moved to the first tab.
+  const stock=n=>String(n.textContent||"").trim().startsWith("二级市场");
+  for(const n of report.querySelectorAll(".ratio-rank-chip,.ratio-exposure-grid>section"))n.classList.toggle("ratio-month-stock",stock(n.tagName==="SECTION"?n.querySelector("h3")||n:n));
+  if(on&&report.querySelector('.ratio-rank-chip.ratio-month-stock[aria-selected="true"]'))report.querySelector(".ratio-rank-chip:not(.ratio-month-stock)")?.click();
+  try{syncJumpChips();}catch(_){}
+  return on;
+}
+document.addEventListener("click",event=>{
+  const b=event.target?.closest?.("[data-ratio-month]"),report=b?.closest?.(".ratio-report");if(!report)return;
+  _ratioMonth=b.getAttribute("data-ratio-month")==="1";try{store?.setItem(RATIO_MONTH_KEY,_ratioMonth?"1":"0");}catch(_){}
+  ratioMonthApply(report);
+});
+/* ratio-month:end */
 function ratioHoldingDisplayName(raw,securityCode=''){
   if(typeof raw!=='string')return '';
   const original=raw.trim();
@@ -4583,6 +4634,7 @@ function styleRatioReport(root){
   try{renderEvergreenDesk(root);}catch{}
   if(typeof peExitMount==='function')peExitMount(root);
   const report=root?.querySelector?.('.ratio-report');
+  try{ratioMonthApply(report);}catch(_){}
   if(!report||report.classList.contains('ratio-styled'))return;
   for(const label of report.querySelectorAll('.ratio-fund-holding-name')){const original=label.textContent;label.textContent=ratioHoldingDisplayName(original,label.dataset.securityCode)||original;}
   const overview=report.querySelector('.ratio-asset-overview'),exposure=report.querySelector('.sharesight-exposure');
@@ -4597,7 +4649,7 @@ function styleRatioReport(root){
   for(const status of direct(report,'P'))if(status.classList.contains('ratio-key-status')&&cashNote)cashNote.insertBefore(status,cashNote.children[1]||null);
   for(const status of direct(exposure,'P'))if(methodNote&&status.textContent.includes('公司经济敞口含显式杠杆'))methodNote.append(status);
   const assets=make('div','ratio-asset-grid');
-  for(const item of direct(overview,'DIV').filter(n=>!n.classList.contains('ratio-overview-disclosures')&&!n.classList.contains('ratio-total-summary')&&!n.classList.contains('ratio-exit-plan'))){
+  for(const item of direct(overview,'DIV').filter(n=>!n.classList.contains('ratio-overview-disclosures')&&!n.classList.contains('ratio-total-summary')&&!n.classList.contains('ratio-exit-plan')&&!n.classList.contains('ratio-month-switch'))){
     item.classList.add('kpi');
     const label=item.querySelector('strong'),value=label?.nextSibling;
     if(label)label.classList.add('lab');
@@ -4683,7 +4735,7 @@ function styleRatioReport(root){
     groups.classList.add('ratio-rank-switch');groups.insertBefore(chips,groups.firstChild);
   }
   // A bar of the six classes from the percentages already shown in the table; nothing is recalculated.
-  const allocation=overview.querySelector('.ratio-overview-table'),allocationRows=Array.from(allocation?.tBodies?.[0]?.rows||[]);
+  const allocation=overview.querySelector('.ratio-overview-table'),allocationRows=Array.from(allocation?.tBodies?.[0]?.rows||[]).filter(row=>!row.classList.contains('ratio-adjust-row'));
   const shares=allocationRows.map(row=>Number.parseFloat(row.cells[0]?.querySelector('.ratio-overview-weights')?.textContent));
   if(allocationRows.length>1&&allocationRows.length<=6&&shares.every(n=>Number.isFinite(n)&&n>=0)&&shares.some(n=>n>0)){
     const bar=make('div','ratio-alloc-bar');bar.setAttribute('role','img');bar.setAttribute('aria-label','各类资产当前占比');
@@ -4730,7 +4782,7 @@ function styleRatioReport(root){
   // Display only; the rendered report keeps its own titles underneath, so nothing published changes.
   // The first module's chip stays 总览; its card is titled by what it shows, so the two do not repeat each other.
   const shortTitles={'资产配置总览':'总览','股票四类配置':'IB 投资','常青基金分布':'常青基金','对冲基金分布':'对冲基金','All Together · 四类前五':'四类前五'},cardTitles={'资产配置总览':'六类资产'};
-  const jump=make('nav','home-jump');jump.setAttribute('aria-label','本页快速跳转');
+  const jump=make('nav','home-jump');jump.setAttribute('aria-label','本页快速跳转');jump.setAttribute('data-jump-auto','');
   for(const section of direct(report,'SECTION')){
     const title=direct(section,'H2')[0],label=title&&shortTitles[title.textContent];if(!label)continue;
     const id='ratioModule'+jump.children.length,chip=make('button');
@@ -4738,6 +4790,7 @@ function styleRatioReport(root){
     chip.setAttribute('type','button');chip.setAttribute('data-jump',id);chip.setAttribute('aria-current',String(!jump.children.length));chip.textContent=label;jump.append(chip);
   }
   if(jump.children.length>1)report.insertBefore(jump,report.firstChild);
+  try{ratioMonthApply(report);}catch(_){}
   if(typeof tidyRatioNotes==='function')tidyRatioNotes(report);
   report.classList.add('ratio-styled');
   // Again now that names and strategy titles are in their displayed form.
@@ -5903,9 +5956,7 @@ async function render(){
   {const settling=isMgr()&&!ratioAuthorized()&&(!_navigationReady||source.state==="loading"),appName=ratioAuthorized()?"资产管理":"投资管理费",appTitle=document.getElementById("appTitle");if(!settling){if(appTitle)appTitle.textContent=appName;if(document.title==="资产管理"||document.title==="投资管理费")document.title=appName;}}
   // The report card waits for a verified source: a read in flight is not a report awaiting an update.
   if(source.state==="verified")renderReportPublication(reportView);else{const reportBox=document.getElementById("reportPublicationBox");if(reportBox)reportBox.hidden=true;}
-  const monthly=feeView.state==="verified"&&monthlyViewOn()?monthlyViewModel(st):null,stShown=monthly?{...st,rows:monthly.rows}:st;
-  {const bar=document.getElementById("monthlyBar"),html=feeView.state==="verified"?monthlyViewBar(monthlyViewOn(),monthly):"";if(bar){if(bar.innerHTML!==html)bar.innerHTML=html;bar.hidden=!html;}document.getElementById("p-home")?.classList.toggle("monthly-view",!!monthly);}
-  renderKPIs(feeView,st,B,G,monthly);renderChart1(feeView,stShown);renderChart2(feeView,stShown);renderChart3(feeView,stShown);renderMonths(feeView,stShown,monthly?.asOf);renderBal(feeView,st,B,G);renderBalForecast(feeView,st,B,G);renderRiskDesk(st,feeView);renderDayBrief();if(isMgr()){renderFees(feeView,st,B,G);renderSettings();renderFlows();}
+  renderKPIs(feeView,st,B,G);renderChart1(feeView,st);renderChart2(feeView,st);renderChart3(feeView,st);renderMonths(feeView,st);renderBal(feeView,st,B,G);renderBalForecast(feeView,st,B,G);renderRiskDesk(st,feeView);renderDayBrief();if(isMgr()){renderFees(feeView,st,B,G);renderSettings();renderFlows();}
   renderGiftRegistryStatus(documentsAuthorized,feeView.state==='verified',feeView.asOf);
   renderRatioManagement();renderInvestors(fundProfile,feeView);renderInvestorFundArchive(fundProfile,fundArchive);if(documentsAuthorized)renderFundDocuments(fundDocuments);renderSetup();renderA2hs();renderLedgerControls();renderStyleRegistryDiagnostic(documentsAuthorized);
 }
@@ -6281,29 +6332,7 @@ function assetMixView(lp,nav){
   return `<div class="mix two">${cells}</div>${note?`<div class="note">${note}</div>`:""}${Math.abs(mixSum-nav)>1?`<div class="note">拆分合计 ${usd(mixSum,0)}，与总资产相差 ${usd(mixSum-nav,0)}</div>`:""}`;
 }
 /* asset-allocation-view:end */
-/* monthly-view:start */
-// monthly-view:v1 (owner request 2026-11-29) — an opt-in way to read the overview once a month: the figures stop at the last
-// completed month end and the running month is put away. The margin-call warning is never put away. Display only: every
-// figure shown is one the month rows already carry, nothing is recalculated.
-const MONTHLY_VIEW_KEY="fee-monthly-view-v1";let _monthlyView=null;
-function monthlyViewOn(){if(_monthlyView!==null)return _monthlyView;try{return store?.getItem(MONTHLY_VIEW_KEY)==="1";}catch(_){return false;}}
-function monthlyViewModel(st){
-  const done=(st?.done||[]).filter(r=>r&&!r.inProgress&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.to))&&[r.closeT,r.cum,r.netCum].every(Number.isFinite));
-  if(!done.length)return null;
-  const last=done.at(-1);
-  return {asOf:last.to,nav:last.closeT,gross:last.cum,net:last.netCum,fees:last.cum-last.netCum,rows:done};
-}
-function monthlyViewBar(on,m){
-  return `<button type="button" class="btn sm monthly-toggle" id="monthlyToggle" aria-pressed="${on?"true":"false"}">${on?"按月度看 · 已开":"按月度看"}</button>`
-    +(on?`<span class="monthly-note">${m?`数字停在 ${esc(m.asOf)} 月末，本月进行中的部分已收起；追缴预警照常显示。`:"还没有完整的月份，暂按每日显示。"}</span>`:"");
-}
-document.addEventListener("click",event=>{
-  if(!event.target?.closest?.("#monthlyToggle"))return;
-  _monthlyView=!monthlyViewOn();try{store?.setItem(MONTHLY_VIEW_KEY,_monthlyView?"1":"0");}catch(_){}
-  render();
-});
-/* monthly-view:end */
-function renderKPIs(feeView,st,B,G,monthly){
+function renderKPIs(feeView,st,B,G){
   G=G||{hold:false,holdReasons:[]};_returnState=st;
   const lp=st.lastPt;const showAnn=st.spanDays>365;
   const benchExplainOpen=document.getElementById("benchExplain")?.open===true;
@@ -6328,14 +6357,14 @@ function renderKPIs(feeView,st,B,G,monthly){
     <li><b>金额与费用：</b>金额差＝实际资产－模拟余额。实际资产未扣尚未支付的应计费用；模拟沿用含息基准（股息税后），除股息预扣税外不计其它个人税费、交易成本或管理费。短期 1–3 天的 benchmark 缺口会显示最近已验证余额作为参考估算，不假设未知市场收益，并只与基准覆盖日的同日基金资产比较；缺口内有资金流或超过 3 天时不显示估算金额。Modified Dietz 与所有费用仍只读取计算回执；本表不是第二套费用计算，也不是投资建议。</li>
     <li><b>最大回撤：</b>${DRAWDOWN_METHOD_NOTE}</li>
   </ol><div class="note">${st.benchAsOf?`基准收益截至 ${st.benchAsOf}${st.benchPriceAsOf&&st.benchPriceAsOf!==st.benchAsOf?`；最近收盘日 ${st.benchPriceAsOf}`:""}。${benchmarkPendingLabel?` ${benchmarkPendingLabel}。`:""}${verifiedClosureLabel?`<br>${verifiedClosureLabel}`:""}<br>`:""}${showAnn?`年化：管理方 TWR ${pct(ann(st.twrG,st.spanDays))}${st.bench.map(b=>` · ${b.name} ${pct(ann(b.twr,benchmarkDayDiff(feeView.start,st.benchAsOf)+1))}`).join("")}`:"满一年后仅对 TWR 与基准显示年化"}${st.bench.some(b=>b.k==="cspx"||b.k==="eqac")?`<br>⚠ SPY / QQQ 数据尚未完整覆盖，暂回放旧欧洲收盘口径；这一过渡值不用于判断跑赢跑输。`:""}</div></div></details>`;
-  const assetCard=monthly?`<div class="kpi wide"><div class="lab">月末总资产 <span class="small">· 截至 ${esc(monthly.asOf)}</span></div><div class="val">${usd(monthly.nav,0)}</div>`:`<div class="kpi wide"><div class="lab">当前总资产 <span class="small">${lp?("· 数据日 "+lp.d):"· 尚无数据"}</span></div><div class="val">${lp?usd(st.nav,0):"—"}</div>${acctLine}${topHoldingsView(lp,st.nav)}${mix}`;
+  const assetCard=`<div class="kpi wide"><div class="lab">当前总资产 <span class="small">${lp?("· 数据日 "+lp.d):"· 尚无数据"}</span></div><div class="val">${lp?usd(st.nav,0):"—"}</div>${acctLine}${topHoldingsView(lp,st.nav)}${mix}`;
   if(feeView.state!=="verified"){
     document.getElementById("kpis").innerHTML=`${assetCard}<div class="note">${feeView.message}</div></div><div class="kpi"><div class="lab">出资方 · 累计净收益</div><div class="receipt-pending">${feeView.message}</div></div><div class="kpi"><div class="lab">管理方 · 应付费用</div><div class="receipt-pending">${feeView.message}</div></div><div class="kpi wide" id="returnsCard"><div class="bench-title">收益率对比</div><div class="receipt-pending">${feeView.message}</div>${renderDrawdowns(feeView,st?.ibDrawdown)}${benchmarkMethod}</div>`;return;
   }
   document.getElementById("kpis").innerHTML=`
   ${assetCard}
-    <div class="note">${monthly?"本月进行中的数字已收起，月底结算后更新。":st.live?`本月毛收益 <b class="${sgn(st.live.pnl)}">${usd(st.live.pnl,0)}</b> · ${feeView.status.provisional?"暂计":"本月"}费用 <b class="amt">${usd(st.live.fees,0)}</b>（管理费 ${fmt(st.live.mgmt,0)} + Carry ${fmt(st.live.carry,0)}）`:"本月暂无数据（美股收盘后自动更新）"}${feeView.status.provisional?`<br>含暂估数据，费用非最终结算。${feeView.status.provisionalCodes?.includes("owner-estimated-cash-date")?"现金记账日采用用户推定，待正式结单／Fund Records 核对。":""}${feeView.status.provisionalCodes?.includes("owner-notification-cash-date")?"按用户选择的到账通知日记账；券商实际入账日待核。扣减栏含预扣税及代收费，属于投资跟踪口径。":""}`:""}</div></div>  <div class="kpi"><div class="lab">出资方 · 累计净收益</div><div class="val ${sgn(monthly?monthly.net:st.net)}">${usd(monthly?monthly.net:st.net,0)}</div>
-    <div class="note">毛收益 ${usd(monthly?monthly.gross:st.gross,0)} − 费用 ${usd(monthly?monthly.fees:st.feesAll,0)}${monthly?` · 截至 ${esc(monthly.asOf)}`:""}</div></div>
+    <div class="note">${st.live?`本月毛收益 <b class="${sgn(st.live.pnl)}">${usd(st.live.pnl,0)}</b> · ${feeView.status.provisional?"暂计":"本月"}费用 <b class="amt">${usd(st.live.fees,0)}</b>（管理费 ${fmt(st.live.mgmt,0)} + Carry ${fmt(st.live.carry,0)}）`:"本月暂无数据（美股收盘后自动更新）"}${feeView.status.provisional?`<br>含暂估数据，费用非最终结算。${feeView.status.provisionalCodes?.includes("owner-estimated-cash-date")?"现金记账日采用用户推定，待正式结单／Fund Records 核对。":""}${feeView.status.provisionalCodes?.includes("owner-notification-cash-date")?"按用户选择的到账通知日记账；券商实际入账日待核。扣减栏含预扣税及代收费，属于投资跟踪口径。":""}`:""}</div></div>  <div class="kpi"><div class="lab">出资方 · 累计净收益</div><div class="val ${sgn(st.net)}">${usd(st.net,0)}</div>
+    <div class="note">毛收益 ${usd(st.gross,0)} − 费用 ${usd(st.feesAll,0)}</div></div>
   <div class="kpi"><div class="lab">管理方 · 应付费用</div><div class="val${G.hold?" hold":""}">${G.hold?"暂不可用":usd(B.due,0)}</div>
     <div class="note">${G.hold?"见上方警告，解决后才会给出金额":`累计费用 ${usd(B.accrued,0)} − 已付 ${usd(B.paid,0)}`}</div></div>  <div class="kpi wide" id="returnsCard"><div class="lab">统计期间：${returnPeriodLabel(feeView.start,feeView.asOf)||"未核实"}</div>
     ${renderReturnComparison(st)}
@@ -6430,10 +6459,10 @@ function monthStripView(months,selectedYm){
   }).join("")+`</div><div class="month-strip-key"><span>柱：当月毛收益（绿涨红跌）</span><span><i></i>当月计提了 Carry</span></div>`;
 }
 /* month-strip:end */
-function renderMonths(feeView,st,asOf){
+function renderMonths(feeView,st){
   const box=document.getElementById("monthsBox");
   if(feeView.state!=="verified"){box.innerHTML=`<div class="receipt-pending">${feeView.message}</div>`;return;}
-  let model;try{model=monthHistoryViewModel({rows:st.rows,publicAsOf:asOf||feeView.asOf,selectedYm:_monthHistoryYm});}catch(_){box.innerHTML='<div class="receipt-pending">计算回执待更新</div>';return;}_monthHistoryYm=model.selectedYm;
+  let model;try{model=monthHistoryViewModel({rows:st.rows,publicAsOf:feeView.asOf,selectedYm:_monthHistoryYm});}catch(_){box.innerHTML='<div class="receipt-pending">计算回执待更新</div>';return;}_monthHistoryYm=model.selectedYm;
   const r=model.selected,previous=document.getElementById("monthCalculation"),open=previous?.dataset.ym===r.ym&&previous.open===true;
   const net=r.pnl-r.fees,status=r.inProgress?"进行中":r.excess>0?"超高水位":r.cum<r.hwm?"补亏中":"完整月";
   const monthVerifiedClosures=(st.verifiedClosures||[]).filter(date=>date.slice(0,7)===r.ym);
@@ -6566,9 +6595,7 @@ function dayBriefView(items,day){
 function renderDayBrief(){
   const box=document.getElementById("briefBox");if(!box)return;
   const p=riskDeskParams(),risk=_riskPoint?riskDeskModel(_riskPoint,DB.accounts,{maint:p.maint,levMaint:p.levMaint,rate:p.rate,scope:"spx",shock:0}):null;
-  const home=document.getElementById("p-home"),monthly=!!home?.classList.contains("monthly-view"),all=dayBriefItems({risk,carry:risk?riskDeskCarry(_riskPoint,DB.accounts,risk,_riskFee):null,pay:payableForecastModel(_balForecast,0)}),items=monthly?all.filter(i=>i.alert):all;
-  home?.classList.toggle("monthly-alert",monthly&&items.length>0);
-  const html=dayBriefView(items,_riskPoint?.d||_balForecast?.asOf);
+  const html=dayBriefView(dayBriefItems({risk,carry:risk?riskDeskCarry(_riskPoint,DB.accounts,risk,_riskFee):null,pay:payableForecastModel(_balForecast,0)}),_riskPoint?.d||_balForecast?.asOf);
   box.hidden=!html;if(box.innerHTML!==html)box.innerHTML=html;
 }
 /* investor-scenario:start */

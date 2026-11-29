@@ -45,6 +45,8 @@ function combinedReport(start,annualised){
     old.portfolios.push({id:h.portfolio.id,name:h.portfolio.name});old.value+=h.value;merged.set(k,old);}
   r.report_combined=true;r.combined_holdings=[...merged.values()];return r;
 }
+const MONTH_END='2026-10-31';
+function monthEndReport(report){const r=structuredClone(report);for(const k of ['start_date','end_date'])if(Object.hasOwn(r,k))r[k]=MONTH_END;r.holdings[0].value=Math.round(r.holdings[0].value*100+100)/100;r.value=Math.round(r.value*100+100)/100;return r;}
 function routes(edit=()=>{}){
   const b=base(),holdingsOf=a=>b.report.holdings.filter(h=>h.portfolio.id===a.id),cashOf=a=>b.report.cash_accounts.filter(c=>c.portfolio.id===a.id);
   const r=new Map([
@@ -53,6 +55,8 @@ function routes(edit=()=>{}){
     [API+'/api/v2/portfolios.json',{portfolios:[...accounts,{id:777,name:'Invented outsider'}]}],
     [API+'/api/v2/groups.json',{groups:Object.entries(RATIO_CAPTURE_GROUPS).map(([k,name])=>({id:GROUP_IDS[k],name}))}],
     [route('asset',D,false),{report:b.report}],
+    // month-end:v1 — the same report at the last day of the previous month, with one holding worth 1.00 more than today.
+    [route('asset',MONTH_END,false).replace('&end_date='+D+'&','&end_date='+MONTH_END+'&'),{report:monthEndReport(b.report)}],
     ...accounts.map(a=>[`${API}/api/v3/portfolios/${a.id}/holdings?consolidated=false`,{holdings:holdingsOf(a).map(h=>({id:h.id,inception_date:'2020-03-04'}))}]),
     ...accounts.map(a=>[`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`,{trades:holdingsOf(a).map((h,i)=>({id:h.id*10,holding_id:h.id,transaction_date:'2020-03-04',description_code:i===0?'OPENING_BALANCE':'BUY',state:'confirmed'}))}]),
     ...accounts.map(a=>[`${API}/api/v2/portfolios/${a.id}/cash_accounts.json`,{cash_accounts:cashOf(a).map(c=>({id:c.id,name:c.name}))}]),
@@ -91,7 +95,8 @@ test('one capture reads fixed routes, builds an API original with performance an
   const {result,calls,objects}=await run();
   assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);
   // token + 3 discovery + classification + 10 holdings + 10 trades + 10 cash lists + one ledger per cash account + 8 reports + 2 combined reports + 2 uploads
-  const expected=1+3+1+10+10+10+base().report.cash_accounts.length+8+2+2;assert.equal(result.requests,expected);assert.equal(calls.length,expected);
+  // …and, since month-end:v1, the classification once more at the previous month end
+  const expected=1+3+1+1+10+10+10+base().report.cash_accounts.length+8+2+2;assert.equal(result.requests,expected);assert.equal(calls.length,expected);
   assert.deepEqual(calls.filter(c=>c.method!=='GET').map(c=>[c.method,c.url.split('?')[0]]),[['POST',API+'/oauth2/token'],['POST',UPLOAD.split('?')[0]],['POST',UPLOAD.split('?')[0]]]);
   assert.equal(calls.every(c=>c.redirect==='error'),true);
   // The Sharesight token never goes to storage, and the storage token never goes to Sharesight.
@@ -104,6 +109,11 @@ test('one capture reads fixed routes, builds an API original with performance an
   assert.deepEqual(raw.performance.reports.map(r=>[r.period,r.startDate,r.endDate]),[['all','2019-05-06',D],['oneYear','2025-11-10',D]]);
   assert.equal(raw.performance.topHoldings.targets.length,21);assert.deepEqual(raw.performance.topHoldings.targets.filter(t=>t.category==='二级市场ETF').map(t=>[t.name.includes('TQQQ')||t.members[0].securityCode==='TQQQ',t.basis]),[[true,'direct-holdings-only']]);assert.equal(raw.performance.inceptionEvidence.members.some(m=>m.dateKind==='holding-opening-balance'),true);
   assert.equal(prepared.book.sourceSha256,sha(original));
+  // month-end:v1 — the second reading is in the original as its own rows and in the input as six totals only.
+  {const now=prepared.classification.assetAllocation,then=now.monthEnd;
+    assert.deepEqual(Object.keys(raw.allocation.monthEnd).sort(),['classification','reportSha256']);assert.equal(raw.allocation.monthEnd.classification.asOf,MONTH_END);
+    assert.deepEqual(Object.keys(then).sort(),['asOf','totalCents','valueCents']);assert.equal(then.asOf,MONTH_END);assert.equal(then.totalCents,now.totalCents+100);
+    assert.equal(then.valueCents.length,6);assert.equal(then.valueCents.reduce((n,v)=>n+v,0),then.totalCents);assert.equal(then.valueCents.filter((v,i)=>v!==now.groups[i].valueCents).length,1);}
   // What it pinned passes the same association check the publication step repeats.
   const facts=createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
   assert.deepEqual(facts.sourceDates,{classification:D,exposure:D,performance:D});
@@ -220,4 +230,17 @@ test('the publication step completes a publish-api plan only from the same run\'
   // The preflight needs neither the capture nor any financial credential.
   const pre=await executeRatioCloud({env:{...d.env,GITHUB_TOKEN:'synthetic-repository-token-not-real-123'},event:d.event,fetchImpl,saveReceipt:async()=>{},preflight:true});
   assert.deepEqual(pre,{preflight:true,mode:'publish-api',due:true});
+});
+
+// month-end:v1 (owner request 2026-11-29). Synthetic figures only.
+test('the month-end reading only ever adds: refused, absent or unusable, the capture is what it was without it',async()=>{
+  const monthRoute=route('asset',MONTH_END,false).replace('&end_date='+D+'&','&end_date='+MONTH_END+'&');
+  const whole=await run();assert.equal(Object.hasOwn(JSON.parse(whole.objects.get(whole.result.original.name)).allocation,'monthEnd'),true);
+  for(const edit of [r=>r.delete(monthRoute),r=>r.set(monthRoute,{report:null}),r=>{r.get(monthRoute).report.holdings=[];},r=>{r.get(monthRoute).report.holdings[0].value='x';}]){
+    const {result,objects}=await run(routes(edit));
+    assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);assert.equal(result.requests,whole.result.requests);
+    const raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
+    assert.equal(Object.hasOwn(raw.allocation,'monthEnd'),false);assert.equal(Object.hasOwn(prepared.classification.assetAllocation,'monthEnd'),false);
+    createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
+  }
 });

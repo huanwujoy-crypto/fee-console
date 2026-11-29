@@ -412,3 +412,28 @@ test('a stock class with a leveraged product also shows its exposure at the prod
   // The stock class may carry it too.
   {const ok=structuredClone(result.model);ok.classificationSummary.assetAllocation.groups[3].leveragedExtraCents=100;await f.ratio.validateModel(ok);}
 });
+
+// month-end:v1 (owner request 2026-11-29). Synthetic figures only.
+test('a snapshot may carry the six totals of the previous month end, shown as a second body beside a two-way switch',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),asset=result.model.classificationSummary.assetAllocation,asOf=result.model.classificationSummary.asOf;
+  // Without it nothing of the kind is rendered: an earlier snapshot reads exactly as before.
+  {const html=f.ratio.render(result.model);assert.doesNotMatch(html,/ratio-month-switch|ratio-month-end/);}
+  const prior=new Date(Date.UTC(Number(asOf.slice(0,4)),Number(asOf.slice(5,7))-1,0)).toISOString().slice(0,10);
+  const withMonth=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.monthEnd={asOf:prior,totalCents:100000,valueCents:[30000,20000,25000,20000,-5000,10000]};edit?.(a.monthEnd,m);return m;};
+  const model=withMonth();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  assert.ok(html.includes('<div class="ratio-month-switch" role="group" aria-label="显示哪一天的数字"><button type="button" data-ratio-month="1">上月末 '+prior+'</button><button type="button" data-ratio-month="0">最新 '+asOf+'</button></div><table class="ratio-overview-table">'));
+  // The latest body stays first and untouched; the month-end body follows with its own shares, signed cash and target gaps, and no returns.
+  const table=html.slice(html.indexOf('<table class="ratio-overview-table">'),html.indexOf('</table>')),bodies=table.split('<tbody');
+  assert.equal(bodies.length,3);assert.ok(bodies[1].startsWith('>'));assert.ok(bodies[2].startsWith(' class="ratio-month-end">'));
+  assert.equal(bodies[2].split('<tr>').length,7);assert.doesNotMatch(bodies[2],/ratio-adjust-row|ratio-return-compact/);
+  assert.match(bodies[2],/PE\/VC<small class="ratio-overview-weights">30\.00%／0%<\/small><\/td><td><span class="ratio-money-precise">300\.00<\/span><small class="ratio-target-gap"[^>]*>\(-300\.00\)<\/small><\/td><td><\/td><\/tr>/);
+  assert.match(bodies[2],/-5\.00%／8%<\/small><\/td><td><span class="ratio-money-precise">-50\.00<\/span><small class="ratio-target-gap"[^>]*>\(\+130\.00\)<\/small>/);
+  assert.ok(html.includes('<div class="ratio-total-summary ratio-month-end"><div class="ratio-total-heading"><h3>总资产（USD）· 截至 '+prior+'</h3><div class="ratio-total-value"><span class="ratio-money-precise">1,000.00</span></div></div></div>'));
+  assert.equal(f.ratio.render(result.model),html.replace(/<div class="ratio-month-switch".*?<\/div>/,'').replace(/<tbody class="ratio-month-end">.*?<\/tbody>/,'').replace(/<div class="ratio-total-summary ratio-month-end">.*?<\/div><\/div><\/div>/,''));
+  assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  // Refused shapes: any other day, a total that is not the sum, a negative class other than cash, a wrong count, an extra key.
+  const day=n=>new Date(Date.parse(prior+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+  for(const edit of [e=>{e.asOf=day(-1);},e=>{e.asOf=day(1);},e=>{e.asOf=asOf;},e=>{e.asOf=day(-31);},e=>{e.asOf='2026-13-01';},e=>{e.totalCents=100001;},e=>{e.totalCents=0;e.valueCents=[0,0,0,0,0,0];},e=>{e.valueCents[0]=-30000;e.totalCents=40000;},
+    e=>{e.valueCents=e.valueCents.slice(0,5);e.totalCents=90000;},e=>{e.valueCents[1]=20000.5;},e=>{e.extra=1;},e=>{delete e.asOf;},(e,m)=>{m.classificationSummary.assetAllocation.monthEnd=null;}])
+    await assert.rejects(f.ratio.validateModel(withMonth(edit)));
+});
