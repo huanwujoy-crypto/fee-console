@@ -289,7 +289,7 @@ test('the shadow reading carries each held fund\'s own buys and sells to the rep
   // Dropped whole, with the capture otherwise identical: no benchmark line, a refused line, a line that is not positive, no flows at all.
   for(const extra of [r=>r.delete(chart('2020-03-04')),r=>{r.get(chart('2020-03-04')).lines=[];},r=>{r.get(chart('2020-03-04')).lines[1].values=[0,12000,15000];},r=>{r.get(chart('2020-03-04')).lines[1].values=[10000,10000,10000];},r=>{r.get(chart('2020-03-04')).dates=['2020-03-04',D];},r=>{r.get(chart('2020-03-04')).lines[1].label=LABEL['MXUS.LSE'];},r=>{delete r.get(chart('2020-03-04')).lines[1].label;},r=>{r.get(chart('2020-03-04')).lines.push({type:'BENCHMARK',values:[1,2]});},r=>{for(const url of tradeUrls)for(const t of r.get(url).trades)delete t.value;}]){
     const {result,objects,shadow}=await run(withFlows(extra)),raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
-    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['account','accountDays','accountRequests','days','done','plan','reason','status','track']);assert.equal(shadow.plan,null);
+    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['account','accountDays','accountRequests','accountRetries','days','done','plan','reason','status','track']);assert.equal(shadow.plan,null);
     assert.deepEqual([result.status,result.code],['CAPTURED',null]);assert.equal(Object.hasOwn(raw.allocation,'shadow'),false);assert.equal(funds(prepared).some(h=>Object.hasOwn(h,'shadowCents')),false);
     assert.equal(Object.hasOwn(raw.allocation,'monthEnd'),true);
   }
@@ -406,11 +406,26 @@ test('the account reading only ever adds: an unusable record, window or line dro
     r=>r.delete(tile),r=>{r.get(tile).lines[1].label=LABEL['SPY.NYSE'];},r=>{r.get(tile).dates.splice(3,1);r.get(tile).lines.forEach(l=>l.values.splice(3,1));},r=>{r.get(tile).dates[0]='2026-10-19';},
     r=>{r.get(tile).lines[1].values=r.get(tile).lines[1].values.map(()=>10000);},r=>{r.get(tile).lines[1].values[4]=0;},r=>{r.get(url('QQQ.NASDAQ','2020-03-04',D)).lines.pop();}]){
     const got=await run(map(more)),original=JSON.parse(got.objects.get(got.result.original.name)),input=JSON.parse(got.objects.get(got.result.input.name));
-    assert.deepEqual([got.result.status,got.result.code],['CAPTURED',null]);assert.notEqual(got.shadow.account,'KEPT');assert.match(String(got.shadow.account),/^(SHAPE|BENCHMARK|BUILD|TIME|BUDGET|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);
+    assert.deepEqual([got.result.status,got.result.code],['CAPTURED',null]);assert.notEqual(got.shadow.account,'KEPT');assert.match(String(got.shadow.account),/^(SHAPE|LINE|NAME|DATES|FLAT|DAILY|LINK|BENCHMARK|BUILD|TIME|BUDGET|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);
     assert.equal(Object.hasOwn(original.allocation,'accountShadow'),false);assert.equal(Object.hasOwn(input.classification.assetAllocation,'accountShadow'),false);assert.equal(Object.hasOwn(original.allocation,'monthEnd'),true);
   }
   // A split moves no money and is passed over; the reading is what it was.
   {const got=await run(map((r,b,list)=>{list.push({id:1,holding_id:list[0].holding_id,transaction_date:'2026-10-22',description_code:'SPLIT',state:'confirmed',value:0});}));
     assert.equal(got.shadow.account,'KEPT');assert.deepEqual(JSON.parse(got.objects.get(got.result.input.name)).classification.assetAllocation.accountShadow,JSON.parse(whole.objects.get(whole.result.input.name)).classification.assetAllocation.accountShadow);}
   assert.ok(codes.length===6);
+  // Each kind of unusable window is named in the note.
+  for(const [more,reason]of [[r=>{r.get(tile).lines[1].label=LABEL['SPY.NYSE'];},'NAME'],[r=>{r.get(tile).lines.pop();},'LINE'],[r=>{r.get(tile).dates[0]='2026-10-19';},'DATES'],[r=>{r.get(tile).lines[1].values=r.get(tile).lines[1].values.map(()=>10000);},'FLAT'],
+    [r=>{r.get(tile).dates.splice(3,1);r.get(tile).lines.forEach(l=>l.values.splice(3,1));},'DAILY']]){const got=await run(map(more)),retried=reason==='DAILY'?0:1;assert.equal(got.shadow.account,reason);assert.equal(got.shadow.accountRetries,retried);assert.equal(got.pauses.length,retried);}
+});
+// Follow-up after the second real run: an unusable answer the run before had read without trouble.
+test('an unusable window is asked for once more, and the reading is then what it would have been',async()=>{
+  const {url,answer,map}=accountFixture(),whole=await run(map());assert.deepEqual([whole.shadow.account,whole.shadow.accountRetries],['KEPT',0]);assert.deepEqual(whole.pauses,[]);
+  const tile=url('QQQ.NASDAQ','2026-10-18','2026-11-05'),good=answer('QQQ.NASDAQ','2026-10-18','2026-11-05'),bad={dates:good.dates,lines:[good.lines[0]]};
+  // The first answer has no benchmark line; the second is whole.
+  let asked=0;const flaky=()=>{const m=map();const s=stub(m);const fetchImpl=async(u,init)=>{if(u===tile&&asked++===0){const body=new TextEncoder().encode(JSON.stringify(bad));let sent=false;
+      return {url:u,status:200,redirected:false,ok:true,headers:{get:k=>k.toLowerCase()==='content-type'?'application/json':null},body:{getReader(){return {read:async()=>sent?{done:true}:(sent=true,{done:false,value:body}),cancel:async()=>{},releaseLock(){}};}}};}return s.fetchImpl(u,init);};return {...s,fetchImpl};};
+  const s=flaky(),d=dispatch(),pauses=[];let note=null;
+  const result=await runRatioApiCapture({env:d.env,event:d.event,now:NOW,clock:()=>NOW.getTime(),fetchImpl:s.fetchImpl,onShadow:n=>{note=n;},sleep:async ms=>{pauses.push(ms);},expectedScopeSha256:scopeSha});
+  assert.deepEqual([result.status,note.account,note.accountRetries,pauses.length],['CAPTURED','KEPT',1,1]);assert.equal(note.accountRequests,whole.shadow.accountRequests+1);
+  assert.deepEqual(JSON.parse(s.objects.get(result.input.name)).classification.assetAllocation.accountShadow,JSON.parse(whole.objects.get(whole.result.input.name)).classification.assetAllocation.accountShadow);
 });

@@ -43,7 +43,7 @@ export const RATIO_BENCHMARK_NAMES=Object.freeze({'SPY.NYSE':'S&P 500','MXUS.LSE
 // readings may start until 320 s; the job around it allows ten.
 // account-shadow:v1 — the one account whose every trade is carried into the benchmark and the planned mix. A window of
 // `tileDays` days answers with one figure per day, so a busy stretch is read as overlapping windows rather than day by day.
-export const RATIO_ACCOUNT_SHADOW='IB-HK',RATIO_ACCOUNT_BUDGET=Object.freeze({days:1500,tileDays:18});
+export const RATIO_ACCOUNT_SHADOW='IB-HK',RATIO_ACCOUNT_BUDGET=Object.freeze({days:1500,tileDays:18,retries:6,retryPauseMs:3000});
 export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:1100,cashAccounts:24,overallMs:360000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
 export const RATIO_CAPTURE_VIEW='All Together';
 export const RATIO_CAPTURE_GROUPS=Object.freeze({asset:'资产类别',income:'小程序收益分类',top:'小程序前五收益',stock:'小程序股票市场收益'});
@@ -196,7 +196,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
     // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
-    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,track:null,account:null,accountDays:0,accountRequests:0};state.shadow=shadowNote;
+    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,track:null,account:null,accountDays:0,accountRequests:0,accountRetries:0};state.shadow=shadowNote;
     // The first real run of the account reading was refused by the provider after some four hundred requests in a row.
     // An optional chart request the provider refuses is therefore asked once more after a pause, while there is still time.
     const pause=typeof sleep==='function'?sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -314,15 +314,31 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote.account='TIME';fail('SHAPE');}
         if(result.requests+n>RATIO_CAPTURE_BUDGET.requests-4){shadowNote.account='BUDGET';fail('SHAPE');}
       };
-      const window=async(code,from,to)=>{
-        shadowNote.account='BENCHMARK';
-        const got=await chart(`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${to}&grouping=ungrouped&start_date=${from}`);
-        shadowNote.account='SHAPE';shadowNote.accountRequests++;
+      // What exactly was wrong with a window is named, so a drop can be told apart in the log: the line was missing or
+      // not numbers (LINE), under another benchmark's name (NAME), not over the asked days (DATES), or without prices (FLAT).
+      const usable=(got,code,from,to)=>{
         const line=(Array.isArray(got?.lines)?got.lines:[]).filter(l=>object(l)&&l.type==='BENCHMARK'),v=line.length===1&&Array.isArray(line[0].values)?line[0].values:[],at=Array.isArray(got?.dates)?got.dates:[];
-        if(!named(line,code)||v.length<2||at.length!==v.length||!at.every(date)||at[0]!==from||at.at(-1)!==to||!v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0))fail('SHAPE');
+        if(v.length<2||!v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0))return 'LINE';
+        if(!named(line,code))return 'NAME';
+        if(at.length!==v.length||!at.every(date)||at[0]!==from||at.at(-1)!==to)return 'DATES';
         // A line that does not move at all over more than ten days, or over its first month, has no prices there.
-        const moved=v.findIndex(n=>n!==v[0]);if(moved<0?apart(from,to)>10:apart(at[0],at[moved-1])>30)fail('SHAPE');
+        const moved=v.findIndex(n=>n!==v[0]);if(moved<0?apart(from,to)>10:apart(at[0],at[moved-1])>30)return 'FLAT';
         return {at,v};
+      };
+      // The second real run was dropped at a window the run before it had read without trouble, so an unusable answer is
+      // asked for once more after a short pause; a few times in a run at most, and never a third time for one window.
+      let again=RATIO_ACCOUNT_BUDGET.retries;
+      const window=async(code,from,to)=>{
+        const route=`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${to}&grouping=ungrouped&start_date=${from}`;
+        shadowNote.account='BENCHMARK';
+        let read=usable(await chart(route),code,from,to);shadowNote.accountRequests++;
+        if(typeof read==='string'&&again>0&&clock()-started<=RATIO_SHADOW_BUDGET.latestStartMs&&result.requests<RATIO_CAPTURE_BUDGET.requests-4){
+          again--;shadowNote.accountRetries++;await pause(RATIO_ACCOUNT_BUDGET.retryPauseMs);
+          shadowNote.account='BENCHMARK';read=usable(await chart(route),code,from,to);shadowNote.accountRequests++;
+        }
+        if(typeof read==='string'){shadowNote.account=read;fail('SHAPE');}
+        shadowNote.account='SHAPE';
+        return read;
       };
       const P=RATIO_SHADOW_BUDGET.parallel,ppmOf=n=>{const ppm=Math.round(n*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000)fail('SHAPE');return ppm;},lines=[];
       for(const code of codes){
@@ -339,10 +355,10 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
           for(const [k,w]of read.entries()){
             const [s,e]=tiles[k];
             // One figure per day, or the window is not the daily one this arithmetic needs.
-            if(w.at.length!==apart(s,e)+1||w.at.some((x,i)=>x!==shift(s,i)))fail('SHAPE');
+            if(w.at.length!==apart(s,e)+1||w.at.some((x,i)=>x!==shift(s,i))){shadowNote.account='DAILY';fail('SHAPE');}
             const base=shift(s,-1);
             if(scale===null){close.set(base,1);scale=1/w.v[0];}
-            else{if(!close.has(base))fail('SHAPE');scale=close.get(base)/w.v[0];}
+            else{if(!close.has(base)){shadowNote.account='LINK';fail('SHAPE');}scale=close.get(base)/w.v[0];}
             for(let i=1;i<w.v.length;i++)close.set(w.at[i],w.v[i]*scale);
           }
           if(!close.has(d))fail('SHAPE');
