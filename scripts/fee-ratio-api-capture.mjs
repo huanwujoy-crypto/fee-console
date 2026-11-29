@@ -31,7 +31,7 @@ import {ALL_TOGETHER_SCOPE_SHA256} from './xuan-ib-sharesight-exposure.mjs';
 export {RATIO_CAPTURE_FILE,RATIO_CAPTURE_SCHEMA};
 export const RATIO_CAPTURE_STAGES=Object.freeze(['ADMISSION','TOKEN','VIEWS','PORTFOLIOS','GROUPS','CLASSIFICATION','HOLDINGS','TRADES','CASH','PERFORMANCE','BUILD','VERIFY','UPLOAD','COMPLETE']);
 // shadow:v1 — the benchmark is fixed in advance; the reading stops early rather than touch the capture's own limits.
-export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze({days:100,parallel:5,latestStartMs:320000,retryPauseMs:12000});
+export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze({days:100,parallel:5,latestStartMs:320000,retryPauseMs:12000,retries:8});
 // shadow-plan:v1 — the owner's planned stock mix as a second yardstick, in basis points. QQQ stands in for EQAC and EFA for
 // EXUS: the provider has no usable benchmark line for the first and none before 2024 for the second.
 export const RATIO_SHADOW_PLAN=Object.freeze([['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]].map(Object.freeze));
@@ -214,7 +214,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
     // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
-    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,track:null,account:null,accountDays:0,accountRequests:0,accountRetries:0};state.shadow=shadowNote;
+    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountRequests:0,accountRetries:0};state.shadow=shadowNote;
     // The first real run of the account reading was refused by the provider after some four hundred requests in a row.
     // An optional chart request the provider refuses is therefore asked once more after a pause, while there is still time.
     const pause=typeof sleep==='function'?sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -264,6 +264,17 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         const ppm=Math.round(v.at(-1)/v[0]*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000)fail('SHAPE');
         return {from,ppm};
       };
+      // A real run lost the planned mix to one refused request among some three hundred. A line that fails, in transport
+      // or in content, is asked once more after a short pause: a few times in a run at most, never a third time.
+      let fundRetries=RATIO_SHADOW_BUDGET.retries;
+      const twice=async(from,code)=>{
+        try{return await one(from,code);}
+        catch(error){
+          if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted||fundRetries<=0||clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests>=RATIO_CAPTURE_BUDGET.requests-4)throw error;
+          fundRetries--;shadowNote.retries++;await pause(RATIO_ACCOUNT_BUDGET.retryPauseMs);
+          return one(from,code);
+        }
+      };
       const read=async(code,count)=>{
         const out=[],pending=[...days].sort();
         while(pending.length){
@@ -271,7 +282,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
           // Stop while there is still room for everything that must follow; this never spends the capture's own budget.
           if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote[count==='done'?'reason':'plan']='TIME';fail('SHAPE');}
           if(result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4){shadowNote[count==='done'?'reason':'plan']='BUDGET';fail('SHAPE');}
-          out.push(...await Promise.all(batch.map(from=>one(from,code))));if(count==='done')shadowNote.done=out.length;
+          out.push(...await Promise.all(batch.map(from=>twice(from,code))));if(count==='done')shadowNote.done=out.length;
         }
         return out;
       };

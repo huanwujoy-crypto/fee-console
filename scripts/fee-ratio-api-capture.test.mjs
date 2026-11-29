@@ -273,8 +273,9 @@ test('the shadow reading carries each held fund\'s own buys and sells to the rep
   {const {result,calls,objects}=await run(withFlows());
     assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);// The fund reading asks the benchmark and then the first part of the mix (absent here); the account reading asks the same two again.
     // …and the account reading asks for the absent one once more before giving up.
-    assert.equal(result.requests,plain.result.requests+5);
-    assert.equal(calls.filter(c=>c.url.includes('performance_index_chart')&&c.url.includes('/'+carrier+'/')).length,5);
+    // (each of the two readings now asks for the absent line a second time)
+    assert.equal(result.requests,plain.result.requests+6);
+    assert.equal(calls.filter(c=>c.url.includes('performance_index_chart')&&c.url.includes('/'+carrier+'/')).length,6);
     const raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name)),held=funds(prepared);
     assert.deepEqual(Object.keys(raw.allocation.shadow).sort(),['benchmark','flows','growth','through']);assert.deepEqual([raw.allocation.shadow.benchmark,raw.allocation.shadow.through],['SPY.NYSE',D]);
     assert.deepEqual(raw.allocation.shadow.growth,[{from:'2020-03-04',ppm:1500000}]);assert.equal(raw.allocation.shadow.flows.length,held.length);assert.equal(raw.allocation.shadow.flows.every(f=>f.cents===10000&&f.date==='2020-03-04'),true);
@@ -294,7 +295,7 @@ test('the shadow reading carries each held fund\'s own buys and sells to the rep
   // Dropped whole, with the capture otherwise identical: no benchmark line, a refused line, a line that is not positive, no flows at all.
   for(const extra of [r=>r.delete(chart('2020-03-04')),r=>{r.get(chart('2020-03-04')).lines=[];},r=>{r.get(chart('2020-03-04')).lines[1].values=[0,12000,15000];},r=>{r.get(chart('2020-03-04')).lines[1].values=[10000,10000,10000];},r=>{r.get(chart('2020-03-04')).dates=['2020-03-04',D];},r=>{r.get(chart('2020-03-04')).lines[1].label=LABEL['MXUS.LSE'];},r=>{delete r.get(chart('2020-03-04')).lines[1].label;},r=>{r.get(chart('2020-03-04')).lines.push({type:'BENCHMARK',values:[1,2]});},r=>{for(const url of tradeUrls)for(const t of r.get(url).trades)delete t.value;}]){
     const {result,objects,shadow}=await run(withFlows(extra)),raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
-    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['account','accountDays','accountRequests','accountRetries','days','done','plan','reason','status','track']);assert.equal(shadow.plan,null);
+    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['account','accountDays','accountRequests','accountRetries','days','done','plan','reason','retries','status','track']);assert.equal(shadow.plan,null);
     assert.deepEqual([result.status,result.code],['CAPTURED',null]);assert.equal(Object.hasOwn(raw.allocation,'shadow'),false);assert.equal(funds(prepared).some(h=>Object.hasOwn(h,'shadowCents')),false);
     assert.equal(Object.hasOwn(raw.allocation,'monthEnd'),true);
   }
@@ -346,8 +347,8 @@ test('the capture no longer reads any account\'s own chart, and an optional char
   {const got=await run(map(),{stubOptions:{busy:new Map([[chart('2020-03-04','EFA.NYSE'),1]])}});
     assert.deepEqual([got.result.status,got.shadow.plan,got.pauses.length],['CAPTURED','KEPT',1]);assert.ok(got.pauses[0]>=5000&&got.pauses[0]<=30000);assert.equal(got.result.requests,plain.result.requests+1);
     assert.equal(got.objects.get(got.result.input.name).toString(),plain.objects.get(plain.result.input.name).toString());}
-  {const got=await run(map(),{stubOptions:{busy:new Map([[chart('2020-03-04','EFA.NYSE'),2]])}});
-    assert.deepEqual([got.result.status,got.result.code,got.shadow.status,got.shadow.plan,got.pauses.length],['CAPTURED',null,'KEPT','HTTP',1]);}
+  {const got=await run(map(),{stubOptions:{busy:new Map([[chart('2020-03-04','EFA.NYSE'),9]])}});
+    assert.deepEqual([got.result.status,got.result.code,got.shadow.status,got.shadow.plan],['CAPTURED',null,'KEPT','HTTP']);assert.ok(got.pauses.length>=1);}
 });
 
 // account-shadow:v1 (owner request 2026-11-29). Synthetic figures only.
@@ -513,4 +514,23 @@ test('the month-end reading carries each class\'s two returns as they stood that
     assert.deepEqual([got.result.status,got.result.code],['CAPTURED',null]);assert.equal(Object.hasOwn(o.allocation.monthEnd,'returns'),false);
     assert.deepEqual(Object.keys(p.classification.assetAllocation.monthEnd).sort(),['asOf','totalCents','valueCents']);assert.equal(p.classification.assetAllocation.monthEnd.asOf,MONTH_END);
   }
+});
+
+// Follow-up after a real run lost the planned mix to one refused request.
+test('a fund line that fails is asked once more, so one refusal no longer costs the planned mix',async()=>{
+  const rowsOf=a=>[...base().report.holdings,...base().report.cash_accounts].filter(r=>String(r.portfolio.id)===String(a.id)).length,carrier=[...accounts].sort((x,y)=>rowsOf(x)-rowsOf(y)||String(x.id).localeCompare(String(y.id)))[0].id;
+  const chart=code=>`${API}/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${D}&grouping=ungrouped&start_date=2020-03-04`;
+  const line=code=>({dates:['2020-03-04','2023-01-01',D],lines:[{label:'x',type:'PORTFOLIO',values:[10000,10500,11000]},{label:LABEL[code],type:'BENCHMARK',values:[10000,12000,15000]}]});
+  const tradeUrls=accounts.map(a=>`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`),codes=['SPY.NYSE',...RATIO_SHADOW_PLAN.map(p=>p[0])];
+  const map=()=>routes(r=>{for(const url of tradeUrls)for(const t of r.get(url).trades)t.value=100;for(const code of codes)r.set(chart(code),line(code));});
+  const whole=await run(map());assert.deepEqual([whole.shadow.status,whole.shadow.plan,whole.shadow.retries],['KEPT','KEPT',0]);
+  // Refused through the request helper's own retry (twice), then read on the line's second asking.
+  {const got=await run(map(),{stubOptions:{busy:new Map([[chart('EFA.NYSE'),2]])}});
+    assert.deepEqual([got.result.status,got.shadow.status,got.shadow.plan,got.shadow.retries],['CAPTURED','KEPT','KEPT',1]);
+    assert.equal(got.objects.get(got.result.input.name).toString(),whole.objects.get(whole.result.input.name).toString());}
+  // Refused until both are spent: the planned mix alone is dropped, with its reason; the benchmark reading stays.
+  {const got=await run(map(),{stubOptions:{busy:new Map([[chart('EFA.NYSE'),9]])}});
+    assert.deepEqual([got.result.status,got.shadow.status,got.shadow.plan],['CAPTURED','KEPT','HTTP']);}
+  // The benchmark line itself is given the same second asking.
+  {const got=await run(map(),{stubOptions:{busy:new Map([[chart('SPY.NYSE'),2]])}});assert.deepEqual([got.shadow.status,got.shadow.plan],['KEPT','KEPT']);assert.ok(got.shadow.retries>=1);}
 });

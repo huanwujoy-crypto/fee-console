@@ -538,10 +538,12 @@ test('the month-end body shows each class\'s two returns as they stood that day,
   const body=html.slice(html.indexOf('<tbody class="ratio-month-end">'),html.indexOf('</table>')),rows=body.split('<tr>').slice(1);assert.equal(rows.length,6);
   const cell=(a,y)=>'<td><div class="ratio-return-compact"><span class="ratio-return-compact-line"><span>全部：</span>'+a+'</span><span class="ratio-return-compact-line"><span>近一年：</span>'+y+'</span></div></td></tr>';
   // The all-time figure carries the provider's mark for annualised; the one-year figure does not; a missing one is a dash.
-  assert.ok(rows[0].endsWith(cell('<strong>7.40%</strong>*','<strong>19.81%</strong>')));assert.ok(rows[3].endsWith(cell('<strong>12.98%</strong>*','<strong>-2.05%</strong>')));
-  assert.ok(rows[4].endsWith(cell('<strong>3.09%</strong>*','<strong>—</strong>')));assert.ok(rows[5].includes(cell('<strong>—</strong>','<strong>—</strong>')));
+  // A figure is marked annualised only where the latest reading marks the same class and window; here it marks none.
+  assert.doesNotMatch(f.ratio.render(result.model),/<small>年化<\/small>/);
+  assert.ok(rows[0].endsWith(cell('<strong>7.40%</strong>','<strong>19.81%</strong>')));assert.ok(rows[3].endsWith(cell('<strong>12.98%</strong>','<strong>-2.05%</strong>')));
+  assert.ok(rows[4].endsWith(cell('<strong>3.09%</strong>','<strong>—</strong>')));assert.ok(rows[5].includes(cell('<strong>—</strong>','<strong>—</strong>')));assert.doesNotMatch(body,/%<\/strong>\*/);
   // The note belongs to the month-end reading, sits right under the table, and says what the figures are and are not.
-  assert.ok(html.includes('</tbody></table><p class="ratio-month-end ratio-overview-units">上月末读数的收益率取自 Sharesight 截至该日的同一份报表，“全部”自 2017-12-15 起；带 * 的为年化。'));
+  assert.ok(html.includes('</tbody></table><p class="ratio-month-end ratio-overview-units">上月末读数的收益率取自 Sharesight 截至该日的同一份报表，“全部”自 2017-12-15 起；带 * 的为年化，标注规则与最新读数相同，未带 * 的原报表未注明是否年化。'));
   assert.match(html,/基金补录该日以前的净值后，这些数字会随之修正。/);assert.match(html,/不能直接与指数涨幅比较。<\/p>/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
   // The latest body is untouched, and without the returns the month-end cells are empty as before.
   {const m=build((r,e)=>{delete e.returns;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/上月末读数的收益率/);assert.equal(plain.slice(plain.indexOf('<tbody class="ratio-month-end">'),plain.indexOf('</table>')).split('<td></td></tr>').length,7);
