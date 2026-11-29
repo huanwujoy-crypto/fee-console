@@ -1835,7 +1835,7 @@ test('a PE/VC exit is shared among the classes below their reference target, in 
   // Nothing entered is a prompt, not a list of classes that "receive nothing".
   const zero=box.V(box.P(rows,0));assert.match(zero,/点一个比例，或输入退出金额/);assert.doesNotMatch(zero,/不分配：|没有低于参考目标的类别|PE\/VC 剩余/);
   // The tool is its own full-width block: the code that turns the card's plain DIVs into tiles leaves it alone.
-  assert.match(html,/!n\.classList\.contains\('ratio-total-summary'\)&&!n\.classList\.contains\('ratio-exit-plan'\)\)\)\{\n    item\.classList\.add\('kpi'\);/);
+  assert.match(html,/!n\.classList\.contains\('ratio-total-summary'\)&&!n\.classList\.contains\('ratio-exit-plan'\)&&!n\.classList\.contains\('ratio-month-switch'\)\)\)\{\n    item\.classList\.add\('kpi'\);/);
   // Wiring: the renderer hands over labels, cent values and targets only; the page mounts the calculator once and stores nothing.
   assert.match(html,/const exitPlanData=asset&&assetGaps&&asset\.groups\.some\(g=>g\.name==='PE\/VC'&&g\.valueCents>0\)/);assert.match(html,/if\(typeof peExitMount==='function'\)peExitMount\(root\);/);
   const blockText=html.slice(html.indexOf('/* pe-exit:start */'),html.indexOf('/* pe-exit:end */'));assert.doesNotMatch(blockText,/localStorage|fetch\(|sessionStorage/);

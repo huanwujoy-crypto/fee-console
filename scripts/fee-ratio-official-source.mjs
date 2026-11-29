@@ -124,7 +124,7 @@ export function createOfficialRatioSourceCore(){
     // it can only ever produce the direct secondary ranking.
     const api=raw?.schemaVersion===RAW_API;let c,e,sources;
     if(api){
-      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations'])
+      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[])])
         ||!exact(raw.source,['provider','view','transport'])||raw.source.provider!=='Sharesight'||raw.source.view!=='All Together'||raw.source.transport!=='official-api'
         ||!hex(sourceSha256)||!Number.isSafeInteger(sourceBytes)||sourceBytes<1||sourceBytes>5*1024*1024||directSecondary!==true
         ||!Array.isArray(raw.accounts)||raw.accounts.length!==10||!raw.accounts.every(text)||new Set(raw.accounts).size!==10
@@ -169,6 +169,15 @@ export function createOfficialRatioSourceCore(){
       const k=key(r.account,r.name,'cash');if(cashByKey.has(k))fail();const p={...r,fourClass:'二级市场'};cashByKey.set(k,p);cash.push(p);
     }
     const sourceDates={classification:c.asOf,exposure:e.asOf},assetPositions=excludeBenchmarkOnly?positions.filter(r=>!benchmarkOnly(r)):positions,classification=overview(assetPositions,cash,c.asOf,includeFundDistributions,includeAssetAllocation,excludeBenchmarkOnly,includeFundHoldings),allRows=[],cash30=[],direct30=new Map(),parents=new Map(),ids=new Set(),benchmarkRows=new Set();
+    // month-end:v1 (owner request 2026-11-29) — the same report read once more at the last day of the previous month, so the
+    // six classes can also be shown as they stood then. It goes through this same builder; only its six totals are kept.
+    if(api&&Object.hasOwn(raw,'monthEnd')){
+      const m=raw.monthEnd,next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+      if(!includeAssetAllocation||!exact(m,['reportSha256','classification'])||!hex(m.reportSha256)||!date(m.classification?.asOf)||m.classification.asOf>=c.asOf||next(m.classification.asOf)!==c.asOf.slice(0,7)+'-01')fail();
+      const {monthEnd:_monthEnd,...rest}=raw;
+      const prior=build({...rest,sources:[{...raw.sources[0],sha256:m.reportSha256}],classification:m.classification},{sourceSha256,sourceBytes,includeFundDistributions:false,includeAssetAllocation:true,excludeBenchmarkOnly,includeFundHoldings:false,directSecondary}).classificationSummary.assetAllocation;
+      classification.assetAllocation.monthEnd={asOf:m.classification.asOf,totalCents:prior.totalCents,valueCents:prior.groups.map(g=>g.valueCents)};
+    }
     for(const r of e.rows){
       if(!exact(r,['sourceRow','account','securityCode','market','name','withinETF','ownership','valueUSD','sourcePercentage'])||!accounts.has(r.account)||!text(r.name)||!Number.isSafeInteger(r.sourceRow)||r.sourceRow<1||ids.has(r.sourceRow)||!(r.sourcePercentage===null||typeof r.sourcePercentage==='number'&&Number.isFinite(r.sourcePercentage)))fail();ids.add(r.sourceRow);cents(r.valueUSD);
       let owner;

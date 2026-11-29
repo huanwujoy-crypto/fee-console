@@ -123,7 +123,21 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     const scope=list=>sha(JSON.stringify(list.map(s=>s.replaceAll('&amp;','&')).sort()));
     if(scope(accounts.map(a=>a.name))!==expectedScopeSha256)fail('SCOPE');
     const projection=api.project({schema:api.CAPTURE,provider:'Sharesight',view:{id:viewId,name:RATIO_CAPTURE_VIEW},group:{id:groupId.asset,name:RATIO_CAPTURE_GROUPS.asset},asOf:d,capturedAt,accounts,report});
-    const allocationRaw=api.toRaw(projection,{reportSha256:classification.sha256});
+    let allocationRaw=api.toRaw(projection,{reportSha256:classification.sha256});
+    // month-end:v1 (owner request 2026-11-29) — the same report once more at the last day of the previous month. It only
+    // adds a second reading: a refusal of this one request, or a report the builder does not accept, drops it and leaves
+    // the capture exactly as it was without it.
+    try{
+      const monthEnd=new Date(Date.UTC(Number(d.slice(0,4)),Number(d.slice(5,7))-1,0)).toISOString().slice(0,10);
+      const got=await getExact(performanceRoute('asset',monthEnd,false).replace('&end_date='+d+'&','&end_date='+monthEnd+'&'));
+      if(!object(got.json.report))fail('SHAPE');
+      const prior=api.toRaw(api.project({schema:api.CAPTURE,provider:'Sharesight',view:{id:viewId,name:RATIO_CAPTURE_VIEW},group:{id:groupId.asset,name:RATIO_CAPTURE_GROUPS.asset},asOf:monthEnd,capturedAt:new Date(clock()).toISOString(),accounts,report:complete(got.json.report)}),{reportSha256:got.sha256});
+      const candidate={...allocationRaw,monthEnd:{reportSha256:got.sha256,classification:prior.classification}};
+      createOfficialRatioSourceCore().build(candidate,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+      allocationRaw=candidate;
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+    }
 
     result.stage='HOLDINGS';
     const holdingRows=[],holdingHashes=[];

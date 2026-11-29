@@ -455,40 +455,46 @@ test('the fund hurdle table compares each annualised fund return with an assumed
   assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);
 });
 
-// monthly-view:v1 (owner request 2026-11-29). Synthetic figures only.
-test('the monthly view stops the overview at the last completed month end and never puts the margin-call warning away',()=>{
-  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* monthly-view:start */'),html.indexOf('/* monthly-view:end */')),box={};vm.createContext(box);
-  const memory=new Map(),handlers=[];let renders=0;
-  box.store={getItem:k=>memory.has(k)?memory.get(k):null,setItem:(k,v)=>memory.set(k,String(v))};box.document={addEventListener:(type,fn)=>handlers.push([type,fn])};box.render=()=>{renders++;};
-  vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');"+block+';globalThis.On=monthlyViewOn;globalThis.M=monthlyViewModel;globalThis.B=monthlyViewBar;',box);
-  const plain=v=>JSON.parse(JSON.stringify(v));
-  // Off unless the reader turned it on; a broken or foreign value is off.
-  assert.equal(box.On(),false);memory.set('fee-monthly-view-v1','yes');assert.equal(box.On(),false);memory.set('fee-monthly-view-v1','1');assert.equal(box.On(),true);memory.delete('fee-monthly-view-v1');
-  const row=(ym,to,closeT,cum,netCum,inProgress=false)=>({ym,to,closeT,cum,netCum,inProgress});
-  const done=[row('2026-09','2026-09-30',1000,50,40),row('2026-10','2026-10-31',1100,120,95)],live=row('2026-11','2026-11-27',900,-80,-110,true);
-  const m=plain(box.M({done,live,rows:[...done,live]}));
-  assert.deepEqual({asOf:m.asOf,nav:m.nav,gross:m.gross,net:m.net,fees:m.fees},{asOf:'2026-10-31',nav:1100,gross:120,net:95,fees:25});
-  assert.deepEqual(m.rows.map(r=>r.ym),['2026-09','2026-10']);
-  // The running month never leaks in, even when it is handed over among the completed ones.
-  assert.equal(plain(box.M({done:[...done,live]})).asOf,'2026-10-31');
-  // No completed month, or a month without its figures: no monthly reading at all, the page stays daily.
-  for(const st of [null,{},{done:[]},{done:[live]},{done:[row('2026-10','2026-10-31',NaN,1,1)]},{done:[row('2026-10','bad',1,1,1)]}])assert.equal(box.M(st),null);
-  const off=box.B(false,null),on=box.B(true,m),early=box.B(true,null);
-  assert.match(off,/aria-pressed="false">按月度看<\/button>$/);
-  assert.match(on,/aria-pressed="true">按月度看 · 已开<\/button><span class="monthly-note">数字停在 2026-10-31 月末，本月进行中的部分已收起；追缴预警照常显示。<\/span>$/);
-  assert.match(early,/还没有完整的月份，暂按每日显示。/);
-  assert.equal(box.B(true,{asOf:'<b>'}).includes('<b>'),false);
-  // One tap flips it, remembers it and redraws; a tap elsewhere does nothing.
-  assert.deepEqual(handlers.map(h=>h[0]),['click']);const tap=hit=>handlers[0][1]({target:{closest:sel=>hit&&sel==='#monthlyToggle'?{}:null}});
-  tap(false);assert.equal(renders,0);tap(true);assert.equal(box.On(),true);assert.equal(memory.get('fee-monthly-view-v1'),'1');assert.equal(renders,1);
-  tap(true);assert.equal(box.On(),false);assert.equal(memory.get('fee-monthly-view-v1'),'0');assert.equal(renders,2);
-  // Storage refused: the choice still holds for this visit.
-  box.store={getItem(){throw new Error('x');},setItem(){throw new Error('x');}};tap(true);assert.equal(box.On(),true);tap(true);assert.equal(box.On(),false);
-  // Wiring on the page: the margin-call line stays, the risk card comes back with it, and nothing in the block computes or sends.
-  assert.match(html,/items=monthly\?all\.filter\(i=>i\.alert\):all;/);assert.match(html,/classList\.toggle\("monthly-alert",monthly&&items\.length>0\)/);
-  assert.match(html,/#p-home\.monthly-view:not\(\.monthly-alert\) #riskDesk,#p-home\.monthly-view #returnsCard,#p-home\.monthly-view #balForecast\{display:none\}/);
-  assert.match(html,/<div class="monthly-bar" id="monthlyBar" hidden><\/div>/);
-  // A jump chip whose card is put away is put away with it, so no chip leads nowhere.
-  assert.match(html,/#p-home\.monthly-view:not\(\.monthly-alert\)>\.home-jump \[data-jump="riskDesk"\],#p-home\.monthly-view>\.home-jump \[data-jump="returnsCard"\]\{display:none\}/);
+// ratio-month:v1 (owner request 2026-11-29). The owner reads the asset page once a month; the manager's page stays daily.
+test('the asset page shows the previous month end first when the snapshot carries it, and never hides a margin-call warning',()=>{
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* ratio-month:start */'),html.indexOf('/* ratio-month:end */')),box={};vm.createContext(box);
+  const memory=new Map(),handlers=[];let synced=0,alertItems=[];
+  box.store={getItem:k=>memory.has(k)?memory.get(k):null,setItem:(k,v)=>memory.set(k,String(v))};
+  box.riskDeskParams=()=>({});box._riskPoint=null;box.DB={accounts:[]};box.riskDeskModel=()=>null;box.dayBriefItems=()=>alertItems;box.syncJumpChips=()=>{synced++;};
+  const element=(tag,text='',attrs={})=>{const classes=new Set(),a={...attrs};const el={tagName:tag,textContent:text,className:'',removed:false,clicked:0,
+    classList:{toggle:(c,on)=>{on?classes.add(c):classes.delete(c);},contains:c=>classes.has(c)},getAttribute:k=>a[k]??null,setAttribute:(k,v)=>{a[k]=String(v);},
+    querySelector:()=>null,remove(){el.removed=true;},click(){el.clicked++;},after(n){el.next=n;}};return el;};
+  const buttons=[element('BUTTON','上月末',{'data-ratio-month':'1'}),element('BUTTON','最新',{'data-ratio-month':'0'})];
+  const chips=[element('BUTTON','PE/VC',{'aria-selected':'false'}),element('BUTTON','二级市场',{'aria-selected':'true'})],section=element('SECTION','x'),stockHead=element('H3','二级市场 · 持仓前五');section.querySelector=()=>stockHead;
+  const bar={querySelectorAll:()=>buttons,after(n){bar.next=n;}};let note=null;
+  const reportClasses=new Set(),report={classList:{toggle:(c,on)=>{on?reportClasses.add(c):reportClasses.delete(c);}},
+    querySelector:sel=>sel==='.ratio-month-switch'?bar:sel==='.ratio-month-alert'?(note&&!note.removed?note:null):sel==='.ratio-rank-chip.ratio-month-stock[aria-selected="true"]'?chips.find(c=>c.classList.contains('ratio-month-stock')&&c.getAttribute('aria-selected')==='true')||null:sel==='.ratio-rank-chip:not(.ratio-month-stock)'?chips.find(c=>!c.classList.contains('ratio-month-stock'))||null:null,
+    querySelectorAll:()=>[...chips,section]};
+  box.document={addEventListener:(type,fn)=>handlers.push([type,fn]),createElement:tag=>{note=element(tag.toUpperCase());return note;}};
+  vm.runInContext(block+';globalThis.On=ratioMonthOn;globalThis.Apply=ratioMonthApply;globalThis.Alert=ratioMonthAlert;',box);
+  // On unless the reader chose the latest reading.
+  assert.equal(box.On(),true);memory.set('fee-ratio-month-v1','0');assert.equal(box.On(),false);memory.set('fee-ratio-month-v1','x');assert.equal(box.On(),true);memory.delete('fee-ratio-month-v1');
+  // A report without the switch (an earlier snapshot) is left exactly alone.
+  assert.equal(box.Apply({querySelector:()=>null,classList:{toggle(){throw new Error('touched');}}}),false);assert.equal(box.Apply(null),false);
+  // Month end first: the switch says so, the stock ranking is put away and a reader on it is moved to the first tab.
+  assert.equal(box.Apply(report),true);assert.equal(reportClasses.has('ratio-monthly'),true);assert.deepEqual(buttons.map(b=>b.getAttribute('aria-pressed')),['true','false']);
+  assert.deepEqual([chips[0].classList.contains('ratio-month-stock'),chips[1].classList.contains('ratio-month-stock'),section.classList.contains('ratio-month-stock')],[false,true,true]);
+  assert.equal(chips[0].clicked,1);assert.equal(note,null);assert.equal(synced,1);
+  // A margin-call alert is written out under the switch, and taken away again when it clears.
+  alertItems=[{lab:'Carry',head:'x'},{alert:true,head:'标普再跌 12.0% 触发',tail:'融资 $1'}];assert.equal(box.Alert(),'追缴预警：标普再跌 12.0% 触发，融资 $1');
+  box.Apply(report);assert.equal(bar.next,note);assert.equal(note.textContent,'追缴预警：标普再跌 12.0% 触发，融资 $1');assert.equal(note.className,'ratio-month-alert risk-warn');
+  alertItems=[];box.Apply(report);assert.equal(note.removed,true);
+  box.dayBriefItems=()=>{throw new Error('x');};assert.equal(box.Alert(),'');box.dayBriefItems=()=>alertItems;
+  // One tap on either side chooses, remembers and applies; a tap elsewhere does nothing.
+  assert.deepEqual(handlers.map(h=>h[0]),['click']);const tap=b=>handlers[0][1]({target:{closest:sel=>sel==='[data-ratio-month]'?b:null}});
+  buttons[1].closest=buttons[0].closest=sel=>sel==='.ratio-report'?report:null;
+  tap(null);assert.equal(memory.has('fee-ratio-month-v1'),false);
+  tap(buttons[1]);assert.equal(box.On(),false);assert.equal(memory.get('fee-ratio-month-v1'),'0');assert.equal(reportClasses.has('ratio-monthly'),false);assert.deepEqual(buttons.map(b=>b.getAttribute('aria-pressed')),['false','true']);
+  tap(buttons[0]);assert.equal(box.On(),true);assert.equal(memory.get('fee-ratio-month-v1'),'1');assert.equal(reportClasses.has('ratio-monthly'),true);
+  // Page wiring: which parts each reading shows, the six-class chart ignores the adjusted lines, and the manager's page has no switch.
+  assert.match(html,/\.ratio-report:not\(\.ratio-monthly\) \.ratio-month-end,\.ratio-report\.ratio-monthly \.ratio-overview-table tbody:not\(\.ratio-month-end\),/);
+  assert.match(html,/\.ratio-report\.ratio-monthly>\.ratio-stock-allocation\{display:none\}/);
+  assert.match(html,/\.filter\(row=>!row\.classList\.contains\('ratio-adjust-row'\)\);/);assert.match(html,/!n\.classList\.contains\('ratio-month-switch'\)/);
+  assert.doesNotMatch(html,/monthlyToggle|monthly-view|monthlyViewOn/);
   assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);
 });
