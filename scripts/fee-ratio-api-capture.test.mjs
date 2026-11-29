@@ -446,3 +446,36 @@ test('a window that fails in transport is asked once more, and the first reason 
   // Two windows of one batch failing in different ways: whichever is named, it is one of theirs and never the plain word.
   {const got=await run(map(r=>{r.get(other).lines.pop();}),{stubOptions:{busy:new Map([[tile,9]])}});assert.match(got.shadow.account,/^(HTTP|LINE)$/);}
 });
+
+// shadow-scope:v1 (after an independent recheck, 2026-11-29). Synthetic figures only.
+test('a compared fund says when it was last priced; a prepayment and a fund not priced since it was bought are left out',async()=>{
+  const rowsOf=a=>[...base().report.holdings,...base().report.cash_accounts].filter(r=>String(r.portfolio.id)===String(a.id)).length,carrier=[...accounts].sort((x,y)=>rowsOf(x)-rowsOf(y)||String(x.id).localeCompare(String(y.id)))[0].id;
+  const chart=code=>`${API}/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${D}&grouping=ungrouped&start_date=2020-03-04`;
+  const line=code=>({dates:['2020-03-04','2023-01-01',D],lines:[{label:'x',type:'PORTFOLIO',values:[10000,10500,11000]},{label:LABEL[code],type:'BENCHMARK',values:[10000,12000,15000]}]});
+  const tradeUrls=accounts.map(a=>`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`),codes=['SPY.NYSE',...RATIO_SHADOW_PLAN.map(p=>p[0])];
+  const price=iid=>`${API}/api/v3/custom_investment/${iid}/prices?end_date=${D}&per_page=5`;
+  const funds=b=>b.report.holdings.filter(h=>['对冲基金','常青基金'].includes(h.group_name));
+  // Every fund gets an instrument id and a price history: the newest figure first, as the provider lists it.
+  const map=(more=()=>{})=>routes((r,b)=>{
+    for(const url of tradeUrls)for(const tr of r.get(url).trades)tr.value=100;for(const code of codes)r.set(chart(code),line(code));
+    funds(b).forEach((h,i)=>{h.instrument.id=880000+i;r.set(price(880000+i),{id:880000+i,prices:[{id:1,last_traded_price:2,last_traded_on:'2026-09-30'},{id:2,last_traded_price:1,last_traded_on:'2026-06-30'}]});});
+    more(r,b);});
+  const held=p=>p.classification.fundDistributions.flatMap(x=>x.groups.flatMap(g=>g.holdings));
+  const whole=await run(map()),raw=JSON.parse(whole.objects.get(whole.result.original.name)),prepared=JSON.parse(whole.objects.get(whole.result.input.name)),all=held(prepared);
+  assert.deepEqual([whole.result.status,whole.shadow.status,whole.shadow.plan],['CAPTURED','KEPT','KEPT']);
+  // One small request per fund; the original keeps the day, the input shows it on every compared fund.
+  assert.equal(whole.calls.filter(c=>c.url.includes('/custom_investment/')).length,all.length);
+  assert.equal(raw.allocation.shadow.prices.length,all.length);assert.equal(raw.allocation.shadow.prices.every(p=>p.on==='2026-09-30'&&Object.keys(p).sort().join()==='on,sourceRow'),true);
+  assert.equal(all.every(h=>h.shadowCents===15000&&h.pricedOn==='2026-09-30'&&Number.isSafeInteger(h.planCents)),true);
+  createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
+  // A holding named as a prepayment, and one whose newest price is no later than its first purchase, carry no simulated amount; the others are untouched.
+  {const got=await run(map((r,b)=>{const list=funds(b);list[0].instrument.name='Synthetic Fund - 申购预付款';r.get(price(list[1].instrument.id)).prices=[{id:9,last_traded_price:1,last_traded_on:'2020-03-04'}];})),out=held(JSON.parse(got.objects.get(got.result.input.name)));
+    const left=out.filter(h=>!Object.hasOwn(h,'shadowCents'));assert.equal(left.length,2);assert.equal(left.every(h=>!Object.hasOwn(h,'planCents')&&!Object.hasOwn(h,'pricedOn')),true);
+    assert.equal(left.some(h=>h.name.includes('预付款')),true);assert.equal(out.filter(h=>h.shadowCents===15000&&h.pricedOn==='2026-09-30').length,out.length-2);}
+  // The dates only ever add: one price list missing, refused or empty, and the reading is what it was without any date.
+  for(const more of [(r,b)=>r.delete(price(funds(b)[0].instrument.id)),(r,b)=>{r.get(price(funds(b)[0].instrument.id)).prices='x';}]){
+    const got=await run(map(more)),p=JSON.parse(got.objects.get(got.result.input.name)),o=JSON.parse(got.objects.get(got.result.original.name));
+    assert.deepEqual([got.result.status,got.shadow.status],['CAPTURED','KEPT']);assert.equal(held(p).every(h=>h.shadowCents===15000),true);
+    assert.equal(held(p).filter(h=>Object.hasOwn(h,'pricedOn')).length,Object.hasOwn(o.allocation.shadow,'prices')?o.allocation.shadow.prices.length:0);
+  }
+});
