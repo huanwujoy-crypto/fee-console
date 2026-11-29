@@ -35,6 +35,9 @@ export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze
 // shadow-plan:v1 — the owner's planned stock mix as a second yardstick, in basis points. QQQ stands in for EQAC and EFA for
 // EXUS: the provider has no usable benchmark line for the first and none before 2024 for the second.
 export const RATIO_SHADOW_PLAN=Object.freeze([['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]].map(Object.freeze));
+// benchmark-name:v1 — the provider answers a large account's chart from a cache that ignores which benchmark was asked,
+// so a line is only accepted when the provider's own name for it is the asked benchmark's. Seen on the first real run.
+export const RATIO_BENCHMARK_NAMES=Object.freeze({'SPY.NYSE':'S&P 500','MXUS.LSE':'MSCI USA UCITS','USSC.LSE':'MSCI USA Small Cap','QQQ.NASDAQ':'QQQ','EFA.NYSE':'MSCI EAFE','EIMI.LSE':'MSCI EM IMI'});
 // plan-track:v1 — the account whose own index line is set beside the planned mix.
 export const RATIO_TRACK_ACCOUNT='IB-HK';
 export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:520,cashAccounts:24,overallMs:270000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
@@ -193,6 +196,12 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // The first real run of the account reading was refused by the provider after some four hundred requests in a row.
     // An optional chart request the provider refuses is therefore asked once more after a pause, while there is still time.
     const pause=typeof sleep==='function'?sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    // A benchmark line does not depend on whose chart carries it, so the member with the fewest rows is asked: its chart is
+    // the lightest, and unlike a large account's it is not answered from the provider's cache.
+    const weight=new Map(accounts.map(a=>[a.id,0]));
+    for(const row of [...report.holdings,...report.cash_accounts]){const pid=object(row?.portfolio)?id(row.portfolio.id):null;if(pid&&weight.has(pid))weight.set(pid,weight.get(pid)+1);}
+    const carrier=[...weight].sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0]))[0][0];
+    const named=(line,code)=>line.length===1&&typeof line[0].label==='string'&&line[0].label.length<=300&&Object.hasOwn(RATIO_BENCHMARK_NAMES,code)&&line[0].label.includes(RATIO_BENCHMARK_NAMES[code]);
     const chart=async route=>{
       try{return await get(route,RATIO_CAPTURE_BUDGET.reportBytes);}
       catch(error){
@@ -219,15 +228,12 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       shadowNote.days=days.size;
       if(!flows.length)fail('SHAPE');
       if(days.size>RATIO_SHADOW_BUDGET.days){shadowNote.reason='DAYS';fail('SHAPE');}
-      // The benchmark line does not depend on whose chart carries it, so the member with the fewest rows is asked: its chart is the lightest.
-      const weight=new Map(accounts.map(a=>[a.id,0]));
-      for(const row of [...report.holdings,...report.cash_accounts]){const pid=object(row?.portfolio)?id(row.portfolio.id):null;if(pid&&weight.has(pid))weight.set(pid,weight.get(pid)+1);}
-      const carrier=[...weight].sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0]))[0][0];
       shadowNote.reason='BENCHMARK';
       const one=async(from,code)=>{
         if(from===d)return {from,ppm:1000000};
         const got=await chart(`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`);
         const line=(Array.isArray(got?.lines)?got.lines:[]).filter(l=>object(l)&&l.type==='BENCHMARK'),v=line.length===1&&Array.isArray(line[0].values)?line[0].values:[],at=Array.isArray(got?.dates)?got.dates:[];
+        if(!named(line,code))fail('SHAPE');
         if(!v.length||!v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0)||at.length!==v.length||!at.every(date))fail('SHAPE');
         // A line that does not move for its first month, or at all over more than ten days, is a benchmark without prices
         // for that stretch. Its growth would silently read as nothing, so the reading is refused instead.
@@ -287,15 +293,21 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       };
       for(const from of [...new Set([first,year>first?year:first])]){
         if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote.track='TIME';fail('SHAPE');}
-        if(result.requests+codes.length>RATIO_CAPTURE_BUDGET.requests-4){shadowNote.track='BUDGET';fail('SHAPE');}
+        if(result.requests+codes.length+1>RATIO_CAPTURE_BUDGET.requests-4){shadowNote.track='BUDGET';fail('SHAPE');}
         shadowNote.track='BENCHMARK';
-        const got=[];for(const code of codes)got.push(await chart(`/api/v3/portfolios/${tracked.id}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`));
+        const parts=g=>({at:Array.isArray(g?.dates)&&g.dates.every(date)?g.dates:[],lines:Array.isArray(g?.lines)?g.lines.filter(object):[]});
+        // The account's own line comes from its own chart, and nothing else is taken from that response.
+        const own=parts(await chart(`/api/v3/portfolios/${tracked.id}/performance_index_chart?benchmark_code=${RATIO_SHADOW_BENCHMARK}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`));
+        const lines=[];
+        for(const code of codes){
+          const other=parts(await chart(`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`)),line=other.lines.filter(l=>l.type==='BENCHMARK');
+          shadowNote.track='SHAPE';
+          if(!named(line,code))fail('SHAPE');
+          lines.push({code,ppm:grown(line,other.at)});
+          shadowNote.track='BENCHMARK';
+        }
         shadowNote.track='SHAPE';
-        const read=got.map(g=>{const at=Array.isArray(g?.dates)&&g.dates.every(date)?g.dates:[],lines=Array.isArray(g?.lines)?g.lines.filter(object):[];
-          return {own:grown(lines.filter(l=>l.type==='PORTFOLIO'),at),other:grown(lines.filter(l=>l.type==='BENCHMARK'),at)};});
-        // Every response carries the same account line; a disagreement means they are not the same window.
-        if(read.some(r=>r.own!==read[0].own))fail('SHAPE');
-        windows.push({from,accountPpm:read[0].own,lines:codes.map((code,i)=>({code,ppm:read[i].other}))});
+        windows.push({from,accountPpm:grown(own.lines.filter(l=>l.type==='PORTFOLIO'),own.at),lines});
       }
       const tracking={...allocationRaw,planTrack:{account:RATIO_TRACK_ACCOUNT,through:d,windows}};
       shadowNote.track='BUILD';
