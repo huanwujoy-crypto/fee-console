@@ -174,7 +174,7 @@ export function createOfficialRatioSourceCore(){
     // provider's benchmark line. Only the resulting amount is kept, on the fund's own row; a fund without flows has none.
     if(api&&Object.hasOwn(raw,'shadow')){
       const s=raw.shadow,growth=new Map(),held=new Map(),sums=new Map();
-      if(!includeFundDistributions||!includeFundHoldings||!exact(s,['benchmark','through','flows','growth',...(Object.hasOwn(s||{},'plan')?['plan']:[])])||s.benchmark!=='SPY.NYSE'||s.through!==c.asOf||!Array.isArray(s.flows)||!Array.isArray(s.growth)||s.flows.length<1||s.flows.length>5000||s.growth.length>200)fail();
+      if(!includeFundDistributions||!includeFundHoldings||!exact(s,['benchmark','through','flows','growth',...(Object.hasOwn(s||{},'plan')?['plan']:[]),...(Object.hasOwn(s||{},'prices')?['prices']:[])])||s.benchmark!=='SPY.NYSE'||s.through!==c.asOf||!Array.isArray(s.flows)||!Array.isArray(s.growth)||s.flows.length<1||s.flows.length>5000||s.growth.length>200)fail();
       const line=(list,into)=>{if(!Array.isArray(list)||list.length>200)fail();for(const g of list){if(!exact(g,['from','ppm'])||!date(g.from)||g.from>c.asOf||into.has(g.from)||!Number.isSafeInteger(g.ppm)||g.ppm<1||g.ppm>1000000000)fail();into.set(g.from,g.ppm);}return into;};
       line(s.growth,growth);
       // shadow-plan:v1 — the owner's planned stock mix as a second yardstick: fixed parts in basis points, each with its own
@@ -187,8 +187,18 @@ export function createOfficialRatioSourceCore(){
       for(const f of classification.fundDistributions)for(const g of f.groups)for(const h of g.holdings)held.set(h.sourceRow,h);
       for(const f of s.flows){if(!exact(f,['sourceRow','date','cents'])||!held.has(f.sourceRow)||!growth.has(f.date)||!Number.isSafeInteger(f.cents)||f.cents===0||Math.abs(f.cents)>1e14||plan&&plan.some(m=>!m.has(f.date)))fail();sums.set(f.sourceRow,(sums.get(f.sourceRow)||0)+f.cents*growth.get(f.date)/1000000);
         if(plan)planSums.set(f.sourceRow,(planSums.get(f.sourceRow)||0)+f.cents*plan.reduce((n,m,i)=>n+PLAN[i][1]*m.get(f.date),0)/10000000000);}
-      for(const [row,value]of sums){const n=Math.round(value);if(!Number.isSafeInteger(n)||Math.abs(n)>1e14)fail();held.get(row).shadowCents=n;}
-      for(const [row,value]of planSums){const n=Math.round(value);if(!Number.isSafeInteger(n)||Math.abs(n)>1e14)fail();held.get(row).planCents=n;}
+      // shadow-scope:v1 (after an independent recheck, 2026-11-29) — what is not a comparison is left out, and what is compared
+      // says how old its own figure is. A holding named as a prepayment is money waiting to be invested, and a fund not
+      // priced since its first purchase has nothing yet to set beside a benchmark; neither carries a simulated amount.
+      const priced=new Map(),first=new Map();
+      if(Object.hasOwn(s,'prices')){
+        if(!Array.isArray(s.prices)||s.prices.length<1||s.prices.length>5000)fail();
+        for(const p of s.prices){if(!exact(p,['sourceRow','on'])||!held.has(p.sourceRow)||priced.has(p.sourceRow)||!date(p.on)||p.on>c.asOf)fail();priced.set(p.sourceRow,p.on);}
+      }
+      for(const f of s.flows)if(!first.has(f.sourceRow)||f.date<first.get(f.sourceRow))first.set(f.sourceRow,f.date);
+      const compared=row=>!held.get(row).name.includes('预付款')&&!(priced.has(row)&&priced.get(row)<=first.get(row));
+      for(const [row,value]of sums){if(!compared(row))continue;const n=Math.round(value);if(!Number.isSafeInteger(n)||Math.abs(n)>1e14)fail();held.get(row).shadowCents=n;if(priced.has(row))held.get(row).pricedOn=priced.get(row);}
+      for(const [row,value]of planSums){if(!compared(row))continue;const n=Math.round(value);if(!Number.isSafeInteger(n)||Math.abs(n)>1e14)fail();held.get(row).planCents=n;}
     }
     // account-shadow:v1 (owner request 2026-11-29) — a simulation, like the fund one, for one whole account: its net trade
     // flow of each day carried to the report date by the benchmark's line and by each part of the planned mix. What is kept

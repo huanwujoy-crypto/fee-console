@@ -512,3 +512,18 @@ test('the stock card may show one account\'s holdings against what the same mone
   // Refused: another account, an account outside the ten, a value below zero, an amount that is not whole cents, a missing or extra key.
   for(const edit of [s=>{s.account='Schwab-HK';},s=>{s.account='Invented';},s=>{s.valueCents=-1;},s=>{s.shadowCents=0.5;},s=>{s.planCents=1e15;},s=>{delete s.netCents;},s=>{s.through='2026-11-10';}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
+
+// shadow-scope:v1 (after an independent recheck, 2026-11-29). Synthetic figures only.
+test('the shadow table shows under each fund the day its value was last priced, and says what is left out',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
+  const build=edit=>{const m=structuredClone(result.model),h=m.classificationSummary.fundDistributions[1].groups[0].holdings;h[0].shadowCents=9000;h[0].planCents=13000;h[0].pricedOn='2026-09-30';h[1].shadowCents=12000;h[1].planCents=8000;edit?.(h);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model),h=model.classificationSummary.fundDistributions[1].groups[0].holdings;
+  const block=html.slice(html.indexOf('<details class="ratio-shadow">'));
+  // The priced fund says so beside its account; the other shows its account alone.
+  assert.ok(block.includes('<small>'+h[0].account+' · 净值 2026-09-30</small></td>'));assert.equal(block.split(' · 净值 ').length,2);assert.ok(block.includes('<small>'+h[1].account+'</small></td>'));
+  assert.match(block,/名称里写明是预付款的、买入后还没有录入过新净值的，也不比较。/);assert.match(block,/差额里含这段时间里指数的涨跌。/);assert.doesNotMatch(html,/NaN|undefined/);
+  // The single-yardstick table shows it too.
+  {const m=build(x=>{delete x[0].planCents;delete x[1].planCents;});await f.ratio.validateModel(m);const one=f.ratio.render(m);assert.doesNotMatch(one,/ratio-shadow-both/);assert.ok(one.includes(' · 净值 2026-09-30</small>'));assert.match(one,/也不比较。/);}
+  // Refused: the day without a simulated amount beside it, after the report date, or not a date.
+  for(const edit of [x=>{delete x[0].shadowCents;delete x[0].planCents;},x=>{x[0].pricedOn='2026-11-11';},x=>{x[0].pricedOn='2026-9-30';},x=>{x[0].pricedOn=20260930;}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});

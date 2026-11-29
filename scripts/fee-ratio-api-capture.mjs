@@ -258,7 +258,29 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         return out;
       };
       const growth=await read(RATIO_SHADOW_BENCHMARK,'done');
-      const candidate={...allocationRaw,shadow:{benchmark:RATIO_SHADOW_BENCHMARK,through:d,flows:flows.sort((a,b)=>a.sourceRow-b.sourceRow||a.date.localeCompare(b.date)||a.cents-b.cents),growth}};
+      // shadow-scope:v1 (after an independent recheck, 2026-11-29) — the day each compared fund's value was last priced, so
+      // the page can say how old the figure set beside a daily benchmark is, and a fund not yet priced since it was bought
+      // can be left out. One small request per fund; any trouble leaves the dates out and the reading as it was.
+      let priced=[];
+      try{
+        const instrument=new Map();projection.positions.forEach((p,i)=>{const iid=id(report.holdings[i]?.instrument?.id);if(iid)instrument.set(p.sourceRow,iid);});
+        const rows=[...new Set(flows.map(f=>f.sourceRow))].sort((a,b)=>a-b);
+        for(let i=0;i<rows.length;i+=RATIO_SHADOW_BUDGET.parallel){
+          const batch=rows.slice(i,i+RATIO_SHADOW_BUDGET.parallel);
+          if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4)fail('SHAPE');
+          priced.push(...await Promise.all(batch.map(async row=>{
+            if(!instrument.has(row))return null;
+            const got=await chart(`/api/v3/custom_investment/${instrument.get(row)}/prices?end_date=${d}&per_page=5`);
+            const days=(Array.isArray(got?.prices)?got.prices:[]).map(p=>p?.last_traded_on).filter(x=>date(x)&&x<=d).sort();
+            return days.length?{sourceRow:row,on:days.at(-1)}:null;
+          })));
+        }
+        priced=priced.filter(Boolean);
+      }catch(error){
+        if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+        priced=[];
+      }
+      const candidate={...allocationRaw,shadow:{benchmark:RATIO_SHADOW_BENCHMARK,through:d,flows:flows.sort((a,b)=>a.sourceRow-b.sourceRow||a.date.localeCompare(b.date)||a.cents-b.cents),growth,...(priced.length?{prices:priced}:{})}};
       shadowNote.reason='BUILD';
       createOfficialRatioSourceCore().build(candidate,{sourceSha256:'0'.repeat(64),sourceBytes:1});
       allocationRaw=candidate;shadowNote.status='KEPT';shadowNote.reason=null;
