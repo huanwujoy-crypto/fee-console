@@ -30,7 +30,9 @@ import {ALL_TOGETHER_SCOPE_SHA256} from './xuan-ib-sharesight-exposure.mjs';
 
 export {RATIO_CAPTURE_FILE,RATIO_CAPTURE_SCHEMA};
 export const RATIO_CAPTURE_STAGES=Object.freeze(['ADMISSION','TOKEN','VIEWS','PORTFOLIOS','GROUPS','CLASSIFICATION','HOLDINGS','TRADES','CASH','PERFORMANCE','BUILD','VERIFY','UPLOAD','COMPLETE']);
-export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:72,cashAccounts:24,overallMs:270000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
+// shadow:v1 — the benchmark is fixed in advance; the reading stops early rather than touch the capture's own limits.
+export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze({days:100,parallel:4,latestStartMs:170000});
+export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:180,cashAccounts:24,overallMs:270000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
 export const RATIO_CAPTURE_VIEW='All Together';
 export const RATIO_CAPTURE_GROUPS=Object.freeze({asset:'资产类别',income:'小程序收益分类',top:'小程序前五收益',stock:'小程序股票市场收益'});
 const API='https://api.sharesight.com';
@@ -144,8 +146,8 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     for(const a of accounts){const got=await getExact(`/api/v3/portfolios/${a.id}/holdings?consolidated=false`);holdingHashes.push(got.sha256);for(const h of listed(got.json,'holdings'))holdingRows.push({portfolioId:a.id,holding:{id:h?.id,inception_date:h?.inception_date}});}
     const holdingsCapturedAt=new Date(clock()).toISOString();
     result.stage='TRADES';
-    const tradeRows=[];
-    for(const a of accounts)for(const t of listed(await get(`/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${d}`,RATIO_CAPTURE_BUDGET.reportBytes),'trades'))tradeRows.push({portfolioId:a.id,trade:{holding_id:t?.holding_id,transaction_date:t?.transaction_date,description_code:t?.description_code,state:t?.state}});
+    const tradeRows=[],shadowTrades=[];
+    for(const a of accounts)for(const t of listed(await get(`/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${d}`,RATIO_CAPTURE_BUDGET.reportBytes),'trades')){tradeRows.push({portfolioId:a.id,trade:{holding_id:t?.holding_id,transaction_date:t?.transaction_date,description_code:t?.description_code,state:t?.state}});shadowTrades.push({holdingId:id(t?.holding_id),date:t?.transaction_date,kind:t?.description_code,state:t?.state,value:t?.value});}
     result.stage='CASH';
     const cashAccounts=[];
     for(const a of accounts)for(const c of listed(await get(`/api/v2/portfolios/${a.id}/cash_accounts.json`),'cash_accounts')){const cid=object(c)?id(c.id):null;if(!cid)fail('SHAPE');cashAccounts.push({portfolioId:a.id,cashAccountId:cid});}
@@ -177,6 +179,46 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
       for(const period of performanceCore.PERIODS)delete reports['topCombined.'+period];
+    }
+    // shadow:v1 (owner request 2026-11-29) — for each hedge or evergreen fund still held, its own confirmed buys and sells,
+    // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
+    // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
+    try{
+      const fundRows=new Map();
+      projection.positions.forEach((p,i)=>{if(['对冲基金','常青基金'].includes(p.sharesightCategory)){const hid=id(report.holdings[i]?.id);if(hid)fundRows.set(hid,p.sourceRow);}});
+      const byHolding=new Map();
+      for(const t of shadowTrades)if(t.holdingId&&fundRows.has(t.holdingId)){const list=byHolding.get(t.holdingId)||[];list.push(t);byHolding.set(t.holdingId,list);}
+      const flows=[],days=new Set();
+      for(const [hid,list]of byHolding){
+        const own=[];
+        for(const t of list){
+          const cents=typeof t.value==='number'&&Number.isFinite(t.value)?Math.round(t.value*100):null;
+          if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!(['BUY','OPENING_BALANCE'].includes(t.kind)&&cents>0||t.kind==='SELL'&&cents<0)){own.length=0;break;}
+          own.push({sourceRow:fundRows.get(hid),date:t.date,cents});
+        }
+        for(const f of own){flows.push(f);days.add(f.date);}
+      }
+      if(!flows.length||days.size>RATIO_SHADOW_BUDGET.days)fail('SHAPE');
+      const growth=[],pending=[...days].sort();
+      const one=async from=>{
+        if(from===d)return {from,ppm:1000000};
+        const got=await get(`/api/v3/portfolios/${viewId}/performance_index_chart?benchmark_code=${RATIO_SHADOW_BENCHMARK}&consolidated=true&end_date=${d}&grouping=ungrouped&start_date=${from}`,RATIO_CAPTURE_BUDGET.reportBytes);
+        const line=(Array.isArray(got?.lines)?got.lines:[]).filter(l=>object(l)&&l.type==='BENCHMARK'),v=line.length===1&&Array.isArray(line[0].values)?line[0].values:[];
+        if(!v.length||!v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0))fail('SHAPE');
+        const ppm=Math.round(v.at(-1)/v[0]*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000)fail('SHAPE');
+        return {from,ppm};
+      };
+      while(pending.length){
+        const batch=pending.splice(0,RATIO_SHADOW_BUDGET.parallel);
+        // Stop while there is still room for everything that must follow; this never spends the capture's own budget.
+        if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4)fail('SHAPE');
+        growth.push(...await Promise.all(batch.map(one)));
+      }
+      const candidate={...allocationRaw,shadow:{benchmark:RATIO_SHADOW_BENCHMARK,through:d,flows:flows.sort((a,b)=>a.sourceRow-b.sourceRow||a.date.localeCompare(b.date)||a.cents-b.cents),growth}};
+      createOfficialRatioSourceCore().build(candidate,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+      allocationRaw=candidate;
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
     }
     token=null;
 

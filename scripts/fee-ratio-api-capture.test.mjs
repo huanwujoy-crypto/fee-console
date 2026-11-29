@@ -244,3 +244,40 @@ test('the month-end reading only ever adds: refused, absent or unusable, the cap
     createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
   }
 });
+
+// shadow:v1 (owner request 2026-11-29). Synthetic figures only.
+test('the shadow reading carries each held fund\'s own buys and sells to the report date by the benchmark line, and only ever adds',async()=>{
+  const chart=from=>`${API}/api/v3/portfolios/39000/performance_index_chart?benchmark_code=SPY.NYSE&consolidated=true&end_date=${D}&grouping=ungrouped&start_date=${from}`;
+  const tradeUrls=accounts.map(a=>`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`);
+  const withFlows=(extra=()=>{})=>routes((r,b)=>{
+    for(const url of tradeUrls)for(const t of r.get(url).trades)t.value=100;
+    r.set(chart('2020-03-04'),{dates:['2020-03-04',D],lines:[{label:'x',type:'PORTFOLIO',values:[10000,11000]},{label:'y',type:'BENCHMARK',values:[10000,15000]}]});
+    extra(r,b);});
+  const funds=prepared=>prepared.classification.fundDistributions.flatMap(f=>f.groups.flatMap(g=>g.holdings));
+  const plain=await run();
+  {const {result,calls,objects}=await run(withFlows());
+    assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);assert.equal(result.requests,plain.result.requests+1);
+    assert.equal(calls.filter(c=>c.url.includes('performance_index_chart')).length,1);
+    const raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name)),held=funds(prepared);
+    assert.deepEqual(Object.keys(raw.allocation.shadow).sort(),['benchmark','flows','growth','through']);assert.deepEqual([raw.allocation.shadow.benchmark,raw.allocation.shadow.through],['SPY.NYSE',D]);
+    assert.deepEqual(raw.allocation.shadow.growth,[{from:'2020-03-04',ppm:1500000}]);assert.equal(raw.allocation.shadow.flows.length,held.length);assert.equal(raw.allocation.shadow.flows.every(f=>f.cents===10000&&f.date==='2020-03-04'),true);
+    // Only hedge and evergreen funds are compared; every one of them carries 100.00 grown by half.
+    assert.ok(held.length>=2);assert.equal(held.every(h=>h.shadowCents===15000),true);
+    createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
+    // The month-end reading is built from the same original and is not disturbed by it.
+    assert.equal(prepared.classification.assetAllocation.monthEnd.asOf,MONTH_END);}
+  // A sale is a negative flow; a fund with any other kind of record, an unconfirmed one or a wrongly signed amount is left out alone.
+  {const first=tradeUrls.find(u=>plain&&true),{result,objects}=await run(withFlows((r,b)=>{
+      const fund=b.report.holdings.find(h=>h.group_name==='对冲基金'),url=`${API}/api/v3/portfolios/${fund.portfolio.id}/trades.json?consolidated=false&end_date=${D}`,list=r.get(url).trades;
+      list.push({id:1,holding_id:fund.id,transaction_date:'2020-03-04',description_code:'SELL',state:'confirmed',value:-40});
+      const other=b.report.holdings.find(h=>h.group_name==='常青基金'),otherUrl=`${API}/api/v3/portfolios/${other.portfolio.id}/trades.json?consolidated=false&end_date=${D}`;
+      r.get(otherUrl).trades.push({id:2,holding_id:other.id,transaction_date:'2020-03-04',description_code:'SPLIT',state:'confirmed',value:5});}));
+    const prepared=JSON.parse(objects.get(result.input.name)),held=funds(prepared);assert.equal(result.status,'CAPTURED');
+    assert.equal(held.filter(h=>h.shadowCents===9000).length,1);assert.equal(held.filter(h=>!Object.hasOwn(h,'shadowCents')).length,1);assert.equal(held.filter(h=>h.shadowCents===15000).length,held.length-2);assert.ok(first);}
+  // Dropped whole, with the capture otherwise identical: no benchmark line, a refused line, a line that is not positive, no flows at all.
+  for(const extra of [r=>r.delete(chart('2020-03-04')),r=>{r.get(chart('2020-03-04')).lines=[];},r=>{r.get(chart('2020-03-04')).lines[1].values=[0,15000];},r=>{r.get(chart('2020-03-04')).lines.push({type:'BENCHMARK',values:[1,2]});},r=>{for(const url of tradeUrls)for(const t of r.get(url).trades)delete t.value;}]){
+    const {result,objects}=await run(withFlows(extra)),raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
+    assert.deepEqual([result.status,result.code],['CAPTURED',null]);assert.equal(Object.hasOwn(raw.allocation,'shadow'),false);assert.equal(funds(prepared).some(h=>Object.hasOwn(h,'shadowCents')),false);
+    assert.equal(Object.hasOwn(raw.allocation,'monthEnd'),true);
+  }
+});
