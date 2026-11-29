@@ -43,7 +43,7 @@ export const RATIO_BENCHMARK_NAMES=Object.freeze({'SPY.NYSE':'S&P 500','MXUS.LSE
 // readings may start until 320 s; the job around it allows ten.
 // account-shadow:v1 — the one account whose every trade is carried into the benchmark and the planned mix. A window of
 // `tileDays` days answers with one figure per day, so a busy stretch is read as overlapping windows rather than day by day.
-export const RATIO_ACCOUNT_SHADOW='IB-HK',RATIO_ACCOUNT_BUDGET=Object.freeze({days:1500,tileDays:18,retries:6,retryPauseMs:3000});
+export const RATIO_ACCOUNT_SHADOW='IB-HK',RATIO_ACCOUNT_BUDGET=Object.freeze({days:1500,tileDays:18,parallel:3,retries:8,retryPauseMs:3000});
 export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:1100,cashAccounts:24,overallMs:360000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
 export const RATIO_CAPTURE_VIEW='All Together';
 export const RATIO_CAPTURE_GROUPS=Object.freeze({asset:'资产类别',income:'小程序收益分类',top:'小程序前五收益',stock:'小程序股票市场收益'});
@@ -311,8 +311,8 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       if(tiled.length)for(let s=shift(tiled[0],-2);s<d;){const e=shift(s,L)<d?shift(s,L):d;tiles.push([s,e]);s=e;}
       const codes=[RATIO_SHADOW_BENCHMARK,...RATIO_SHADOW_PLAN.map(p=>p[0])];
       const room=n=>{
-        if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote.account='TIME';fail('SHAPE');}
-        if(result.requests+n>RATIO_CAPTURE_BUDGET.requests-4){shadowNote.account='BUDGET';fail('SHAPE');}
+        if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){stick('TIME');fail('SHAPE');}
+        if(result.requests+n>RATIO_CAPTURE_BUDGET.requests-4){stick('BUDGET');fail('SHAPE');}
       };
       // What exactly was wrong with a window is named, so a drop can be told apart in the log: the line was missing or
       // not numbers (LINE), under another benchmark's name (NAME), not over the asked days (DATES), or without prices (FLAT).
@@ -325,22 +325,32 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         const moved=v.findIndex(n=>n!==v[0]);if(moved<0?apart(from,to)>10:apart(at[0],at[moved-1])>30)return 'FLAT';
         return {at,v};
       };
-      // The second real run was dropped at a window the run before it had read without trouble, so an unusable answer is
-      // asked for once more after a short pause; a few times in a run at most, and never a third time for one window.
-      let again=RATIO_ACCOUNT_BUDGET.retries;
+      // Three real runs were dropped at three different windows. Windows are asked several at a time, and the note was a
+      // single shared word that a window finishing later overwrote, so the reason shown was never the failing window's
+      // own; and a request that failed in transport, rather than answering badly, was not asked again. Now the first
+      // reason sticks, and a window that fails either way is asked once more after a short pause: a few times in a run at
+      // most, never a third time for one window.
+      let stuck=null,again=RATIO_ACCOUNT_BUDGET.retries;
+      const stick=reason=>{if(stuck===null)stuck=reason;shadowNote.account=stuck;};
+      const ask=async(route,code,from,to)=>{
+        shadowNote.accountRequests++;
+        try{return usable(await chart(route),code,from,to);}
+        catch(error){
+          if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+          return error instanceof BoundedJsonError&&['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
+        }
+      };
       const window=async(code,from,to)=>{
         const route=`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${to}&grouping=ungrouped&start_date=${from}`;
-        shadowNote.account='BENCHMARK';
-        let read=usable(await chart(route),code,from,to);shadowNote.accountRequests++;
-        if(typeof read==='string'&&again>0&&clock()-started<=RATIO_SHADOW_BUDGET.latestStartMs&&result.requests<RATIO_CAPTURE_BUDGET.requests-4){
+        let read=await ask(route,code,from,to);
+        if(typeof read==='string'&&stuck===null&&again>0&&clock()-started<=RATIO_SHADOW_BUDGET.latestStartMs&&result.requests<RATIO_CAPTURE_BUDGET.requests-4){
           again--;shadowNote.accountRetries++;await pause(RATIO_ACCOUNT_BUDGET.retryPauseMs);
-          shadowNote.account='BENCHMARK';read=usable(await chart(route),code,from,to);shadowNote.accountRequests++;
+          read=await ask(route,code,from,to);
         }
-        if(typeof read==='string'){shadowNote.account=read;fail('SHAPE');}
-        shadowNote.account='SHAPE';
+        if(typeof read==='string'){stick(read);fail('SHAPE');}
         return read;
       };
-      const P=RATIO_SHADOW_BUDGET.parallel,ppmOf=n=>{const ppm=Math.round(n*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000)fail('SHAPE');return ppm;},lines=[];
+      const P=RATIO_ACCOUNT_BUDGET.parallel,ppmOf=n=>{const ppm=Math.round(n*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000){stick('RANGE');fail('SHAPE');}return ppm;},lines=[];
       for(const code of codes){
         const growth=new Map();
         for(let i=0;i<single.length;i+=P){
@@ -355,22 +365,22 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
           for(const [k,w]of read.entries()){
             const [s,e]=tiles[k];
             // One figure per day, or the window is not the daily one this arithmetic needs.
-            if(w.at.length!==apart(s,e)+1||w.at.some((x,i)=>x!==shift(s,i))){shadowNote.account='DAILY';fail('SHAPE');}
+            if(w.at.length!==apart(s,e)+1||w.at.some((x,i)=>x!==shift(s,i))){stick('DAILY');fail('SHAPE');}
             const base=shift(s,-1);
             if(scale===null){close.set(base,1);scale=1/w.v[0];}
-            else{if(!close.has(base)){shadowNote.account='LINK';fail('SHAPE');}scale=close.get(base)/w.v[0];}
+            else{if(!close.has(base)){stick('LINK');fail('SHAPE');}scale=close.get(base)/w.v[0];}
             for(let i=1;i<w.v.length;i++)close.set(w.at[i],w.v[i]*scale);
           }
-          if(!close.has(d))fail('SHAPE');
-          for(const x of tiled){const before=shift(x,-1);if(!close.has(before))fail('SHAPE');growth.set(x,ppmOf(close.get(d)/close.get(before)));}
+          if(!close.has(d)){stick('LINK');fail('SHAPE');}
+          for(const x of tiled){const before=shift(x,-1);if(!close.has(before)){stick('LINK');fail('SHAPE');}growth.set(x,ppmOf(close.get(d)/close.get(before)));}
         }
         lines.push({code,growth:flows.map(f=>({from:f.date,ppm:f.date===d?1000000:growth.get(f.date)}))});
         if(lines.at(-1).growth.some(g=>!Number.isSafeInteger(g.ppm)))fail('SHAPE');
       }
       const carried={...allocationRaw,accountShadow:{account:RATIO_ACCOUNT_SHADOW,through:d,flows,lines}};
-      shadowNote.account='BUILD';
+      stick('BUILD');
       createOfficialRatioSourceCore().build(carried,{sourceSha256:'0'.repeat(64),sourceBytes:1});
-      allocationRaw=carried;shadowNote.account='KEPT';
+      allocationRaw=carried;stuck='KEPT';shadowNote.account='KEPT';
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
       if(error instanceof BoundedJsonError&&shadowNote.account==='BENCHMARK')shadowNote.account=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
