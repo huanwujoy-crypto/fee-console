@@ -31,7 +31,7 @@ import {ALL_TOGETHER_SCOPE_SHA256} from './xuan-ib-sharesight-exposure.mjs';
 export {RATIO_CAPTURE_FILE,RATIO_CAPTURE_SCHEMA};
 export const RATIO_CAPTURE_STAGES=Object.freeze(['ADMISSION','TOKEN','VIEWS','PORTFOLIOS','GROUPS','CLASSIFICATION','HOLDINGS','TRADES','CASH','PERFORMANCE','BUILD','VERIFY','UPLOAD','COMPLETE']);
 // shadow:v1 — the benchmark is fixed in advance; the reading stops early rather than touch the capture's own limits.
-export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze({days:100,parallel:4,latestStartMs:170000});
+export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze({days:100,parallel:3,latestStartMs:170000});
 export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:180,cashAccounts:24,overallMs:270000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
 export const RATIO_CAPTURE_VIEW='All Together';
 export const RATIO_CAPTURE_GROUPS=Object.freeze({asset:'资产类别',income:'小程序收益分类',top:'小程序前五收益',stock:'小程序股票市场收益'});
@@ -69,7 +69,7 @@ export async function runRatioApiCapture(options={}){
   const expired=new Promise(resolve=>{timer=setTimeout(()=>{state.deadlineExceeded=true;deadline.abort();resolve();},RATIO_CAPTURE_BUDGET.overallMs);});
   const work=captureWork(options,result,state,deadline.signal);
   try{
-    if(await Promise.race([work.then(()=>true),expired.then(()=>false)])){if(typeof options.onTransport==='function'&&state.transport)options.onTransport(state.transport);return result;}
+    if(await Promise.race([work.then(()=>true),expired.then(()=>false)])){if(typeof options.onTransport==='function'&&state.transport)options.onTransport(state.transport);if(typeof options.onShadow==='function'&&state.shadow)options.onShadow(state.shadow);return result;}
     work.catch(()=>{});
     return {...result,status:'REFUSED',code:'RATIO_CAPTURE_DEADLINE',bundleId:null,original:null,input:null};
   }finally{clearTimeout(timer);}
@@ -183,6 +183,8 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // shadow:v1 (owner request 2026-11-29) — for each hedge or evergreen fund still held, its own confirmed buys and sells,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
+    // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
+    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0};state.shadow=shadowNote;
     try{
       const fundRows=new Map();
       projection.positions.forEach((p,i)=>{if(['对冲基金','常青基金'].includes(p.sharesightCategory)){const hid=id(report.holdings[i]?.id);if(hid)fundRows.set(hid,p.sourceRow);}});
@@ -198,11 +200,18 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         }
         for(const f of own){flows.push(f);days.add(f.date);}
       }
-      if(!flows.length||days.size>RATIO_SHADOW_BUDGET.days)fail('SHAPE');
+      shadowNote.days=days.size;
+      if(!flows.length)fail('SHAPE');
+      if(days.size>RATIO_SHADOW_BUDGET.days){shadowNote.reason='DAYS';fail('SHAPE');}
+      // The benchmark line does not depend on whose chart carries it, so the member with the fewest rows is asked: its chart is the lightest.
+      const weight=new Map(accounts.map(a=>[a.id,0]));
+      for(const row of [...report.holdings,...report.cash_accounts]){const pid=object(row?.portfolio)?id(row.portfolio.id):null;if(pid&&weight.has(pid))weight.set(pid,weight.get(pid)+1);}
+      const carrier=[...weight].sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0]))[0][0];
+      shadowNote.reason='BENCHMARK';
       const growth=[],pending=[...days].sort();
       const one=async from=>{
         if(from===d)return {from,ppm:1000000};
-        const got=await get(`/api/v3/portfolios/${viewId}/performance_index_chart?benchmark_code=${RATIO_SHADOW_BENCHMARK}&consolidated=true&end_date=${d}&grouping=ungrouped&start_date=${from}`,RATIO_CAPTURE_BUDGET.reportBytes);
+        const got=await get(`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${RATIO_SHADOW_BENCHMARK}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`,RATIO_CAPTURE_BUDGET.reportBytes);
         const line=(Array.isArray(got?.lines)?got.lines:[]).filter(l=>object(l)&&l.type==='BENCHMARK'),v=line.length===1&&Array.isArray(line[0].values)?line[0].values:[];
         if(!v.length||!v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0))fail('SHAPE');
         const ppm=Math.round(v.at(-1)/v[0]*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000)fail('SHAPE');
@@ -211,14 +220,17 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       while(pending.length){
         const batch=pending.splice(0,RATIO_SHADOW_BUDGET.parallel);
         // Stop while there is still room for everything that must follow; this never spends the capture's own budget.
-        if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4)fail('SHAPE');
-        growth.push(...await Promise.all(batch.map(one)));
+        if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote.reason='TIME';fail('SHAPE');}
+        if(result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4){shadowNote.reason='BUDGET';fail('SHAPE');}
+        growth.push(...await Promise.all(batch.map(one)));shadowNote.done=growth.length;
       }
       const candidate={...allocationRaw,shadow:{benchmark:RATIO_SHADOW_BENCHMARK,through:d,flows:flows.sort((a,b)=>a.sourceRow-b.sourceRow||a.date.localeCompare(b.date)||a.cents-b.cents),growth}};
+      shadowNote.reason='BUILD';
       createOfficialRatioSourceCore().build(candidate,{sourceSha256:'0'.repeat(64),sourceBytes:1});
-      allocationRaw=candidate;
+      allocationRaw=candidate;shadowNote.status='KEPT';shadowNote.reason=null;
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+      if(error instanceof BoundedJsonError&&shadowNote.reason==='BENCHMARK')shadowNote.reason=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
     }
     token=null;
 
@@ -279,11 +291,11 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     try{
       if(process.argv.length!==3||process.argv[2]!=='--capture'||!process.env.RUNNER_TEMP||!path.isAbsolute(process.env.RUNNER_TEMP))throw Error();
       const eventBytes=fs.readFileSync(process.env.GITHUB_EVENT_PATH);if(eventBytes.length>1024*1024)throw Error();
-      let transport=null;
-      const result=await runRatioApiCapture({env:process.env,event:JSON.parse(eventBytes),onTransport:t=>{transport=t;}});
+      let transport=null,shadow=null;
+      const result=await runRatioApiCapture({env:process.env,event:JSON.parse(eventBytes),onTransport:t=>{transport=t;},onShadow:t=>{shadow=t;}});
       saveRatioCapture(path.join(process.env.RUNNER_TEMP,RATIO_CAPTURE_FILE),result);
       // The log carries the stage and code only; hashes and generations stay in the runner's private file.
-      console.log(JSON.stringify({schema:result.schema,status:result.status,stage:result.stage,code:result.code,requests:result.requests,transport}));
+      console.log(JSON.stringify({schema:result.schema,status:result.status,stage:result.stage,code:result.code,requests:result.requests,transport,shadow}));
       process.exitCode=result.status==='CAPTURED'?0:1;
     }catch{console.error('RATIO_CAPTURE_ENTRY_REFUSED');process.exitCode=1;}
   })();

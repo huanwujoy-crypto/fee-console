@@ -85,9 +85,9 @@ function stub(map,{exists=false,refuse=null}={}){
   return {fetchImpl,calls,objects};
 }
 const run=async(map=routes(),{plan,env,stubOptions,scope=scopeSha}={})=>{
-  const s=stub(map,stubOptions),d=dispatch(plan,env);
-  const result=await runRatioApiCapture({env:d.env,event:d.event,now:NOW,clock:()=>NOW.getTime(),fetchImpl:s.fetchImpl,...(scope===null?{}:{expectedScopeSha256:scope})});
-  return {result,...s,...d};
+  const s=stub(map,stubOptions),d=dispatch(plan,env);let shadow=null;
+  const result=await runRatioApiCapture({env:d.env,event:d.event,now:NOW,clock:()=>NOW.getTime(),fetchImpl:s.fetchImpl,onShadow:n=>{shadow=n;},...(scope===null?{}:{expectedScopeSha256:scope})});
+  return {result,shadow,...s,...d};
 };
 const leakFree=result=>{const text=JSON.stringify(result);for(const secret of [SECRET,CLIENT,TOKEN,STORAGE,'Synthetic','IB-HK','TQQQ','39000','2020-03-04'])assert.equal(text.includes(secret),false,secret);};
 
@@ -247,7 +247,9 @@ test('the month-end reading only ever adds: refused, absent or unusable, the cap
 
 // shadow:v1 (owner request 2026-11-29). Synthetic figures only.
 test('the shadow reading carries each held fund\'s own buys and sells to the report date by the benchmark line, and only ever adds',async()=>{
-  const chart=from=>`${API}/api/v3/portfolios/39000/performance_index_chart?benchmark_code=SPY.NYSE&consolidated=true&end_date=${D}&grouping=ungrouped&start_date=${from}`;
+  // Asked of the member with the fewest rows, never of the consolidated view.
+  const rowsOf=a=>[...base().report.holdings,...base().report.cash_accounts].filter(r=>String(r.portfolio.id)===String(a.id)).length,carrier=[...accounts].sort((x,y)=>rowsOf(x)-rowsOf(y)||String(x.id).localeCompare(String(y.id)))[0].id;
+  const chart=from=>`${API}/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=SPY.NYSE&consolidated=false&end_date=${D}&grouping=ungrouped&start_date=${from}`;
   const tradeUrls=accounts.map(a=>`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`);
   const withFlows=(extra=()=>{})=>routes((r,b)=>{
     for(const url of tradeUrls)for(const t of r.get(url).trades)t.value=100;
@@ -255,6 +257,8 @@ test('the shadow reading carries each held fund\'s own buys and sells to the rep
     extra(r,b);});
   const funds=prepared=>prepared.classification.fundDistributions.flatMap(f=>f.groups.flatMap(g=>g.holdings));
   const plain=await run();
+  // The log's note is fixed words and counts only.
+  assert.deepEqual(plain.shadow,{status:'DROPPED',reason:'NO_FLOWS',days:0,done:0});assert.deepEqual((await run(withFlows())).shadow,{status:'KEPT',reason:null,days:1,done:1});
   {const {result,calls,objects}=await run(withFlows());
     assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);assert.equal(result.requests,plain.result.requests+1);
     assert.equal(calls.filter(c=>c.url.includes('performance_index_chart')).length,1);
@@ -276,7 +280,8 @@ test('the shadow reading carries each held fund\'s own buys and sells to the rep
     assert.equal(held.filter(h=>h.shadowCents===9000).length,1);assert.equal(held.filter(h=>!Object.hasOwn(h,'shadowCents')).length,1);assert.equal(held.filter(h=>h.shadowCents===15000).length,held.length-2);assert.ok(first);}
   // Dropped whole, with the capture otherwise identical: no benchmark line, a refused line, a line that is not positive, no flows at all.
   for(const extra of [r=>r.delete(chart('2020-03-04')),r=>{r.get(chart('2020-03-04')).lines=[];},r=>{r.get(chart('2020-03-04')).lines[1].values=[0,15000];},r=>{r.get(chart('2020-03-04')).lines.push({type:'BENCHMARK',values:[1,2]});},r=>{for(const url of tradeUrls)for(const t of r.get(url).trades)delete t.value;}]){
-    const {result,objects}=await run(withFlows(extra)),raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
+    const {result,objects,shadow}=await run(withFlows(extra)),raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
+    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['days','done','reason','status']);
     assert.deepEqual([result.status,result.code],['CAPTURED',null]);assert.equal(Object.hasOwn(raw.allocation,'shadow'),false);assert.equal(funds(prepared).some(h=>Object.hasOwn(h,'shadowCents')),false);
     assert.equal(Object.hasOwn(raw.allocation,'monthEnd'),true);
   }
