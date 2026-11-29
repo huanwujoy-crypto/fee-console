@@ -527,3 +527,25 @@ test('the shadow table shows under each fund the day its value was last priced, 
   // Refused: the day without a simulated amount beside it, after the report date, or not a date.
   for(const edit of [x=>{delete x[0].shadowCents;delete x[0].planCents;},x=>{x[0].pricedOn='2026-11-11';},x=>{x[0].pricedOn='2026-9-30';},x=>{x[0].pricedOn=20260930;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
+
+// month-end-returns:v1 (owner request 2026-11-29). Synthetic figures only.
+test('the month-end body shows each class\'s two returns as they stood that day, with the note that says how to read them',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),asOf=result.model.classificationSummary.asOf;
+  const prior=new Date(Date.UTC(Number(asOf.slice(0,4)),Number(asOf.slice(5,7))-1,0)).toISOString().slice(0,10);
+  const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.monthEnd={asOf:prior,totalCents:100000,valueCents:[30000,20000,25000,20000,-5000,10000],
+    returns:{allStart:'2017-12-15',allAnnualised:true,oneYearAnnualised:false,classes:[{all:7.4,oneYear:19.81},{all:9.02,oneYear:8.51},{all:8.86,oneYear:10.75},{all:12.98,oneYear:-2.05},{all:3.09,oneYear:null},{all:null,oneYear:null}]}};edit?.(a.monthEnd.returns,a.monthEnd);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  const body=html.slice(html.indexOf('<tbody class="ratio-month-end">'),html.indexOf('</table>')),rows=body.split('<tr>').slice(1);assert.equal(rows.length,6);
+  const cell=(a,y)=>'<td><div class="ratio-return-compact"><span class="ratio-return-compact-line"><span>全部：</span>'+a+'</span><span class="ratio-return-compact-line"><span>近一年：</span>'+y+'</span></div></td></tr>';
+  // The all-time figure carries the provider's mark for annualised; the one-year figure does not; a missing one is a dash.
+  assert.ok(rows[0].endsWith(cell('<strong>7.40%</strong>*','<strong>19.81%</strong>')));assert.ok(rows[3].endsWith(cell('<strong>12.98%</strong>*','<strong>-2.05%</strong>')));
+  assert.ok(rows[4].endsWith(cell('<strong>3.09%</strong>*','<strong>—</strong>')));assert.ok(rows[5].includes(cell('<strong>—</strong>','<strong>—</strong>')));
+  // The note belongs to the month-end reading, sits right under the table, and says what the figures are and are not.
+  assert.ok(html.includes('</tbody></table><p class="ratio-month-end ratio-overview-units">上月末读数的收益率取自 Sharesight 截至该日的同一份报表，“全部”自 2017-12-15 起；带 * 的为年化。'));
+  assert.match(html,/基金补录该日以前的净值后，这些数字会随之修正。/);assert.match(html,/不能直接与指数涨幅比较。<\/p>/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  // The latest body is untouched, and without the returns the month-end cells are empty as before.
+  {const m=build((r,e)=>{delete e.returns;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/上月末读数的收益率/);assert.equal(plain.slice(plain.indexOf('<tbody class="ratio-month-end">'),plain.indexOf('</table>')).split('<td></td></tr>').length,7);
+    assert.equal(html.slice(0,html.indexOf('<tbody class="ratio-month-end">')),plain.slice(0,plain.indexOf('<tbody class="ratio-month-end">')));}
+  // Refused: five classes, a figure that is not a number, a start after the month end, a missing flag, an extra key.
+  for(const edit of [r=>{r.classes.pop();},r=>{r.classes[0].all='7.4';},r=>{r.classes[1].oneYear=Infinity;},r=>{r.allStart=asOf;},r=>{delete r.allAnnualised;},r=>{r.oneYearAnnualised='no';},r=>{r.classes[2].month=1;},r=>{r.extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});

@@ -235,10 +235,34 @@ export function createOfficialRatioSourceCore(){
     // six classes can also be shown as they stood then. It goes through this same builder; only its six totals are kept.
     if(api&&Object.hasOwn(raw,'monthEnd')){
       const m=raw.monthEnd,next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-      if(!includeAssetAllocation||!exact(m,['reportSha256','classification'])||!hex(m.reportSha256)||!date(m.classification?.asOf)||m.classification.asOf>=c.asOf||next(m.classification.asOf)!==c.asOf.slice(0,7)+'-01')fail();
+      if(!includeAssetAllocation||!exact(m,['reportSha256','classification',...(Object.hasOwn(m||{},'returns')?['returns']:[])])||!hex(m.reportSha256)||!date(m.classification?.asOf)||m.classification.asOf>=c.asOf||next(m.classification.asOf)!==c.asOf.slice(0,7)+'-01')fail();
       const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,accountShadow:_accountShadow,...rest}=raw;
       const prior=build({...rest,sources:[{...raw.sources[0],sha256:m.reportSha256}],classification:m.classification},{sourceSha256,sourceBytes,includeFundDistributions:false,includeAssetAllocation:true,excludeBenchmarkOnly,includeFundHoldings:false,directSecondary}).classificationSummary.assetAllocation;
       classification.assetAllocation.monthEnd={asOf:m.classification.asOf,totalCents:prior.totalCents,valueCents:prior.groups.map(g=>g.valueCents)};
+      // month-end-returns:v1 — each class's own two returns at that day, taken as the provider states them. Three classes and
+      // the theme class are a group of the asset report by name; the defensive part of the cash class likewise (its cash
+      // accounts carry no return); the stock class is the one group of the stock report whose members are exactly the four
+      // stock groups of the asset report. A class that cannot be read this way shows nothing rather than a guess.
+      if(Object.hasOwn(m,'returns')){
+        const R=m.returns,ORDER=[['asset','all'],['stock','all'],['asset','oneYear'],['stock','oneYear']],STOCK=new Set(['美国底仓','美国科技','非美发达','新兴市场']),NAMES=['VC/PE','对冲基金','常青基金',null,'防御资产','主题投资'];
+        if(!exact(R,['reports'])||!Array.isArray(R.reports)||R.reports.length!==4)fail();
+        for(const [i,r]of R.reports.entries()){
+          if(!exact(r,['group','period','start','annualised','sha256','subTotals','members'])||r.group!==ORDER[i][0]||r.period!==ORDER[i][1]||!date(r.start)||r.start>m.classification.asOf||typeof r.annualised!=='boolean'||!hex(r.sha256)
+            ||!Array.isArray(r.subTotals)||r.subTotals.length>1000||!Array.isArray(r.members)||r.members.length>20000
+            ||r.subTotals.some(s=>!exact(s,['name','pct'])||!text(s.name)||!(s.pct===null||typeof s.pct==='number'&&Number.isFinite(s.pct)&&Math.abs(s.pct)<=1000000))
+            ||r.members.some(x=>!exact(x,['holdingId','name'])||typeof x.holdingId!=='string'||!/^[1-9]\d{0,14}$/.test(x.holdingId)||!text(x.name)))fail();
+        }
+        const one=(r,name)=>{const hit=r.subTotals.filter(s=>s.name===name);return hit.length===1?hit[0].pct:null;};
+        const stock=(asset,r)=>{
+          const group=new Map(asset.members.map(x=>[x.holdingId,x.name])),buckets=new Map();
+          for(const x of r.members){const b=buckets.get(x.name)||[];b.push(group.get(x.holdingId));buckets.set(x.name,b);}
+          const whole=[...buckets].filter(([,list])=>list.length>0&&list.every(g=>STOCK.has(g))),held=[...buckets.values()].flat().filter(g=>STOCK.has(g)).length;
+          return whole.length===1&&whole[0][1].length===held?one(r,whole[0][0]):null;
+        };
+        const read=(asset,r)=>NAMES.map(name=>name===null?stock(asset,r):one(asset,name));
+        const all=read(R.reports[0],R.reports[1]),year=read(R.reports[2],R.reports[3]);
+        classification.assetAllocation.monthEnd.returns={allStart:R.reports[0].start,allAnnualised:R.reports[0].annualised&&R.reports[1].annualised,oneYearAnnualised:R.reports[2].annualised&&R.reports[3].annualised,classes:NAMES.map((_,i)=>({all:all[i],oneYear:year[i]}))};
+      }
     }
     for(const r of e.rows){
       if(!exact(r,['sourceRow','account','securityCode','market','name','withinETF','ownership','valueUSD','sourcePercentage'])||!accounts.has(r.account)||!text(r.name)||!Number.isSafeInteger(r.sourceRow)||r.sourceRow<1||ids.has(r.sourceRow)||!(r.sourcePercentage===null||typeof r.sourcePercentage==='number'&&Number.isFinite(r.sourcePercentage)))fail();ids.add(r.sourceRow);cents(r.valueUSD);
