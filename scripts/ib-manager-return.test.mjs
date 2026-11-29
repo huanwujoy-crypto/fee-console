@@ -488,5 +488,7 @@ test('the monthly view stops the overview at the last completed month end and ne
   assert.match(html,/items=monthly\?all\.filter\(i=>i\.alert\):all;/);assert.match(html,/classList\.toggle\("monthly-alert",monthly&&items\.length>0\)/);
   assert.match(html,/#p-home\.monthly-view:not\(\.monthly-alert\) #riskDesk,#p-home\.monthly-view #returnsCard,#p-home\.monthly-view #balForecast\{display:none\}/);
   assert.match(html,/<div class="monthly-bar" id="monthlyBar" hidden><\/div>/);
+  // A jump chip whose card is put away is put away with it, so no chip leads nowhere.
+  assert.match(html,/#p-home\.monthly-view:not\(\.monthly-alert\)>\.home-jump \[data-jump="riskDesk"\],#p-home\.monthly-view>\.home-jump \[data-jump="returnsCard"\]\{display:none\}/);
   assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);
 });
