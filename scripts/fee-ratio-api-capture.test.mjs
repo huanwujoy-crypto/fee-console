@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {runRatioApiCapture,RATIO_CAPTURE_BUDGET,RATIO_CAPTURE_CODES,RATIO_CAPTURE_STAGES,RATIO_CAPTURE_GROUPS,RATIO_CAPTURE_VIEW} from './fee-ratio-api-capture.mjs';
+import {runRatioApiCapture,RATIO_CAPTURE_BUDGET,RATIO_SHADOW_PLAN,RATIO_CAPTURE_CODES,RATIO_CAPTURE_STAGES,RATIO_CAPTURE_GROUPS,RATIO_CAPTURE_VIEW} from './fee-ratio-api-capture.mjs';
 import {RATIO_SCHEDULE_CRON,RATIO_SCHEDULE_PREVIOUS,executeRatioCloud,validateRatioCapture,RATIO_BUCKET,RATIO_OWNER} from './fee-ratio-cloud-runtime.mjs';
 import {validateRatioCloudPlan} from './fee-ratio-cloud-publish.mjs';
 import {createRatioSourceCore} from './fee-ratio-source-core.mjs';
@@ -249,19 +249,22 @@ test('the month-end reading only ever adds: refused, absent or unusable, the cap
 test('the shadow reading carries each held fund\'s own buys and sells to the report date by the benchmark line, and only ever adds',async()=>{
   // Asked of the member with the fewest rows, never of the consolidated view.
   const rowsOf=a=>[...base().report.holdings,...base().report.cash_accounts].filter(r=>String(r.portfolio.id)===String(a.id)).length,carrier=[...accounts].sort((x,y)=>rowsOf(x)-rowsOf(y)||String(x.id).localeCompare(String(y.id)))[0].id;
-  const chart=from=>`${API}/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=SPY.NYSE&consolidated=false&end_date=${D}&grouping=ungrouped&start_date=${from}`;
+  const chart=(from,code='SPY.NYSE')=>`${API}/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${D}&grouping=ungrouped&start_date=${from}`;
+  const lineOf=(end,mid=12000)=>({dates:['2020-03-04','2023-01-01',D],lines:[{label:'x',type:'PORTFOLIO',values:[10000,10500,11000]},{label:'y',type:'BENCHMARK',values:[10000,mid,end]}]});
   const tradeUrls=accounts.map(a=>`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`);
   const withFlows=(extra=()=>{})=>routes((r,b)=>{
     for(const url of tradeUrls)for(const t of r.get(url).trades)t.value=100;
-    r.set(chart('2020-03-04'),{dates:['2020-03-04',D],lines:[{label:'x',type:'PORTFOLIO',values:[10000,11000]},{label:'y',type:'BENCHMARK',values:[10000,15000]}]});
+    r.set(chart('2020-03-04'),lineOf(15000));
     extra(r,b);});
   const funds=prepared=>prepared.classification.fundDistributions.flatMap(f=>f.groups.flatMap(g=>g.holdings));
   const plain=await run();
   // The log's note is fixed words and counts only.
-  assert.deepEqual(plain.shadow,{status:'DROPPED',reason:'NO_FLOWS',days:0,done:0});assert.deepEqual((await run(withFlows())).shadow,{status:'KEPT',reason:null,days:1,done:1});
+  assert.deepEqual(plain.shadow,{status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null});
+  // Without the planned mix's own lines the benchmark reading stands alone, and the note says the plan was not read.
+  {const alone=await run(withFlows());assert.equal(alone.shadow.status,'KEPT');assert.deepEqual([alone.shadow.reason,alone.shadow.days,alone.shadow.done],[null,1,1]);assert.notEqual(alone.shadow.plan,'KEPT');assert.notEqual(alone.shadow.plan,null);}
   {const {result,calls,objects}=await run(withFlows());
-    assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);assert.equal(result.requests,plain.result.requests+1);
-    assert.equal(calls.filter(c=>c.url.includes('performance_index_chart')).length,1);
+    assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);assert.equal(result.requests,plain.result.requests+2);
+    assert.equal(calls.filter(c=>c.url.includes('performance_index_chart')).length,2);
     const raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name)),held=funds(prepared);
     assert.deepEqual(Object.keys(raw.allocation.shadow).sort(),['benchmark','flows','growth','through']);assert.deepEqual([raw.allocation.shadow.benchmark,raw.allocation.shadow.through],['SPY.NYSE',D]);
     assert.deepEqual(raw.allocation.shadow.growth,[{from:'2020-03-04',ppm:1500000}]);assert.equal(raw.allocation.shadow.flows.length,held.length);assert.equal(raw.allocation.shadow.flows.every(f=>f.cents===10000&&f.date==='2020-03-04'),true);
@@ -279,10 +282,39 @@ test('the shadow reading carries each held fund\'s own buys and sells to the rep
     const prepared=JSON.parse(objects.get(result.input.name)),held=funds(prepared);assert.equal(result.status,'CAPTURED');
     assert.equal(held.filter(h=>h.shadowCents===9000).length,1);assert.equal(held.filter(h=>!Object.hasOwn(h,'shadowCents')).length,1);assert.equal(held.filter(h=>h.shadowCents===15000).length,held.length-2);assert.ok(first);}
   // Dropped whole, with the capture otherwise identical: no benchmark line, a refused line, a line that is not positive, no flows at all.
-  for(const extra of [r=>r.delete(chart('2020-03-04')),r=>{r.get(chart('2020-03-04')).lines=[];},r=>{r.get(chart('2020-03-04')).lines[1].values=[0,15000];},r=>{r.get(chart('2020-03-04')).lines.push({type:'BENCHMARK',values:[1,2]});},r=>{for(const url of tradeUrls)for(const t of r.get(url).trades)delete t.value;}]){
+  for(const extra of [r=>r.delete(chart('2020-03-04')),r=>{r.get(chart('2020-03-04')).lines=[];},r=>{r.get(chart('2020-03-04')).lines[1].values=[0,12000,15000];},r=>{r.get(chart('2020-03-04')).lines[1].values=[10000,10000,10000];},r=>{r.get(chart('2020-03-04')).dates=['2020-03-04',D];},r=>{r.get(chart('2020-03-04')).lines.push({type:'BENCHMARK',values:[1,2]});},r=>{for(const url of tradeUrls)for(const t of r.get(url).trades)delete t.value;}]){
     const {result,objects,shadow}=await run(withFlows(extra)),raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
-    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['days','done','reason','status']);
+    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['days','done','plan','reason','status']);assert.equal(shadow.plan,null);
     assert.deepEqual([result.status,result.code],['CAPTURED',null]);assert.equal(Object.hasOwn(raw.allocation,'shadow'),false);assert.equal(funds(prepared).some(h=>Object.hasOwn(h,'shadowCents')),false);
     assert.equal(Object.hasOwn(raw.allocation,'monthEnd'),true);
+  }
+});
+
+// shadow-plan:v1 (owner decision 2026-11-29). Synthetic figures only.
+test('the planned stock mix is a second yardstick on top of the benchmark reading, and its refusal leaves that reading alone',async()=>{
+  const rowsOf=a=>[...base().report.holdings,...base().report.cash_accounts].filter(r=>String(r.portfolio.id)===String(a.id)).length,carrier=[...accounts].sort((x,y)=>rowsOf(x)-rowsOf(y)||String(x.id).localeCompare(String(y.id)))[0].id;
+  const chart=(from,code)=>`${API}/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${D}&grouping=ungrouped&start_date=${from}`;
+  const lineOf=(end,mid=12000)=>({dates:['2020-03-04','2023-01-01',D],lines:[{label:'x',type:'PORTFOLIO',values:[10000,10500,11000]},{label:'y',type:'BENCHMARK',values:[10000,mid,end]}]});
+  const tradeUrls=accounts.map(a=>`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`);
+  // Five parts in basis points that add to the whole; QQQ and EFA stand in for the two the provider cannot supply.
+  assert.deepEqual(RATIO_SHADOW_PLAN.map(p=>[...p]),[['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]]);assert.equal(RATIO_SHADOW_PLAN.reduce((n,p)=>n+p[1],0),10000);
+  const ends={'MXUS.LSE':20000,'USSC.LSE':10000,'QQQ.NASDAQ':30000,'EFA.NYSE':12000,'EIMI.LSE':5000};
+  const withPlan=(extra=()=>{})=>routes((r,b)=>{
+    for(const url of tradeUrls)for(const t of r.get(url).trades)t.value=100;
+    r.set(chart('2020-03-04','SPY.NYSE'),lineOf(15000));for(const [code,end]of Object.entries(ends))r.set(chart('2020-03-04',code),lineOf(end,end===10000?9000:12000));
+    extra(r,b);});
+  const funds=prepared=>prepared.classification.fundDistributions.flatMap(f=>f.groups.flatMap(g=>g.holdings));
+  const {result,objects,shadow,calls}=await run(withPlan());
+  assert.equal(result.status,'CAPTURED');assert.deepEqual(shadow,{status:'KEPT',reason:null,days:1,done:1,plan:'KEPT'});assert.equal(calls.filter(c=>c.url.includes('performance_index_chart')).length,6);
+  const raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
+  assert.deepEqual(raw.allocation.shadow.plan.parts.map(p=>[p.code,p.bp,p.growth]),Object.entries(ends).map(([code,end],i)=>[code,RATIO_SHADOW_PLAN[i][1],[{from:'2020-03-04',ppm:end*100}]]));
+  // 100.00 in the mix: 0.396×2 + 0.054×1 + 0.2×3 + 0.23×1.2 + 0.12×0.5 = 1.782 times.
+  assert.equal(funds(prepared).every(h=>h.shadowCents===15000&&h.planCents===17820),true);
+  createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
+  // One part missing, refused, without prices at all, or without prices for its first stretch: the plan is dropped, the benchmark reading stays.
+  for(const extra of [r=>r.delete(chart('2020-03-04','EFA.NYSE')),r=>{r.get(chart('2020-03-04','QQQ.NASDAQ')).lines=[];},r=>{r.get(chart('2020-03-04','MXUS.LSE')).lines[1].values=[10000,10000,10000];},r=>{const c=r.get(chart('2020-03-04','EIMI.LSE'));c.dates=['2020-03-04','2020-06-01',D];c.lines[1].values=[10000,10000,12000];c.lines[0].values=[1,1,1];}]){
+    const got=await run(withPlan(extra)),original=JSON.parse(got.objects.get(got.result.original.name)),input=JSON.parse(got.objects.get(got.result.input.name));
+    assert.equal(got.result.status,'CAPTURED');assert.equal(got.shadow.status,'KEPT');assert.notEqual(got.shadow.plan,'KEPT');
+    assert.equal(Object.hasOwn(original.allocation.shadow,'plan'),false);assert.equal(funds(input).every(h=>h.shadowCents===15000&&!Object.hasOwn(h,'planCents')),true);
   }
 });

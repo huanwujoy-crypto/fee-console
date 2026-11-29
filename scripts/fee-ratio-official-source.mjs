@@ -174,11 +174,21 @@ export function createOfficialRatioSourceCore(){
     // provider's benchmark line. Only the resulting amount is kept, on the fund's own row; a fund without flows has none.
     if(api&&Object.hasOwn(raw,'shadow')){
       const s=raw.shadow,growth=new Map(),held=new Map(),sums=new Map();
-      if(!includeFundDistributions||!includeFundHoldings||!exact(s,['benchmark','through','flows','growth'])||s.benchmark!=='SPY.NYSE'||s.through!==c.asOf||!Array.isArray(s.flows)||!Array.isArray(s.growth)||s.flows.length<1||s.flows.length>5000||s.growth.length>200)fail();
-      for(const g of s.growth){if(!exact(g,['from','ppm'])||!date(g.from)||g.from>c.asOf||growth.has(g.from)||!Number.isSafeInteger(g.ppm)||g.ppm<1||g.ppm>1000000000)fail();growth.set(g.from,g.ppm);}
+      if(!includeFundDistributions||!includeFundHoldings||!exact(s,['benchmark','through','flows','growth',...(Object.hasOwn(s||{},'plan')?['plan']:[])])||s.benchmark!=='SPY.NYSE'||s.through!==c.asOf||!Array.isArray(s.flows)||!Array.isArray(s.growth)||s.flows.length<1||s.flows.length>5000||s.growth.length>200)fail();
+      const line=(list,into)=>{if(!Array.isArray(list)||list.length>200)fail();for(const g of list){if(!exact(g,['from','ppm'])||!date(g.from)||g.from>c.asOf||into.has(g.from)||!Number.isSafeInteger(g.ppm)||g.ppm<1||g.ppm>1000000000)fail();into.set(g.from,g.ppm);}return into;};
+      line(s.growth,growth);
+      // shadow-plan:v1 — the owner's planned stock mix as a second yardstick: fixed parts in basis points, each with its own
+      // line, bought on the flow's day and held. QQQ stands in for EQAC and EFA for EXUS, whose own lines the provider lacks.
+      const PLAN=[['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]],plan=Object.hasOwn(s,'plan')?[]:null,planSums=new Map();
+      if(plan){
+        if(!exact(s.plan,['parts'])||!Array.isArray(s.plan.parts)||s.plan.parts.length!==PLAN.length)fail();
+        for(const [i,p]of s.plan.parts.entries()){if(!exact(p,['code','bp','growth'])||p.code!==PLAN[i][0]||p.bp!==PLAN[i][1])fail();plan.push(line(p.growth,new Map()));}
+      }
       for(const f of classification.fundDistributions)for(const g of f.groups)for(const h of g.holdings)held.set(h.sourceRow,h);
-      for(const f of s.flows){if(!exact(f,['sourceRow','date','cents'])||!held.has(f.sourceRow)||!growth.has(f.date)||!Number.isSafeInteger(f.cents)||f.cents===0||Math.abs(f.cents)>1e14)fail();sums.set(f.sourceRow,(sums.get(f.sourceRow)||0)+f.cents*growth.get(f.date)/1000000);}
+      for(const f of s.flows){if(!exact(f,['sourceRow','date','cents'])||!held.has(f.sourceRow)||!growth.has(f.date)||!Number.isSafeInteger(f.cents)||f.cents===0||Math.abs(f.cents)>1e14||plan&&plan.some(m=>!m.has(f.date)))fail();sums.set(f.sourceRow,(sums.get(f.sourceRow)||0)+f.cents*growth.get(f.date)/1000000);
+        if(plan)planSums.set(f.sourceRow,(planSums.get(f.sourceRow)||0)+f.cents*plan.reduce((n,m,i)=>n+PLAN[i][1]*m.get(f.date),0)/10000000000);}
       for(const [row,value]of sums){const n=Math.round(value);if(!Number.isSafeInteger(n)||Math.abs(n)>1e14)fail();held.get(row).shadowCents=n;}
+      for(const [row,value]of planSums){const n=Math.round(value);if(!Number.isSafeInteger(n)||Math.abs(n)>1e14)fail();held.get(row).planCents=n;}
     }
     // month-end:v1 (owner request 2026-11-29) — the same report read once more at the last day of the previous month, so the
     // six classes can also be shown as they stood then. It goes through this same builder; only its six totals are kept.

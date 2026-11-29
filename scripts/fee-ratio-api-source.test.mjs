@@ -461,3 +461,22 @@ test('a fund may carry a simulated benchmark value, shown as its own folded tabl
   // Refused: not a whole number of cents, out of range, or not a number.
   for(const edit of [h=>{h[0].shadowCents=1.5;},h=>{h[0].shadowCents=1e15;},h=>{h[0].shadowCents='9000';},h=>{h[0].shadowCents=null;},h=>{h[0].shadowFlows=1;}])await assert.rejects(f.ratio.validateModel(withShadow(edit)));
 });
+
+// shadow-plan:v1 (owner decision 2026-11-29). Synthetic figures only.
+test('with the planned mix beside it, the shadow table shows each fund against both yardsticks',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
+  const build=edit=>{const m=structuredClone(result.model),h=m.classificationSummary.fundDistributions[1].groups[0].holdings;h[0].shadowCents=9000;h[0].planCents=13000;h[1].shadowCents=12000;h[1].planCents=8000;edit?.(h);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model),h=model.classificationSummary.fundDistributions[1].groups[0].holdings;
+  const block=html.slice(html.indexOf('<details class="ratio-shadow">')),usd=n=>Math.round(n/100).toLocaleString('en-US'),actual=h[0].valueCents+h[1].valueCents;
+  assert.match(block,/<summary>影子账户 · 标普 500 与计划组合（模拟）<\/summary>/);assert.ok(block.includes('<table class="ratio-shadow-table ratio-shadow-both"><thead><tr><th>基金</th><th>实际</th><th>对标普</th><th>对计划</th></tr></thead>'));
+  assert.ok(block.includes('实际合计 USD '+usd(actual)+'；同样的钱放在标普 500 为 USD 210，放在计划组合为 USD 210；另有 '+(h.length-2)+' 笔未比较。'));
+  // Each cell: the difference with its sign and colour, the yardstick's own amount underneath.
+  const cell=(a,o)=>'<td class="'+(a-o>=0?'risk-ok':'risk-bad')+'">'+(a-o>=0?'+':'−')+usd(Math.abs(a-o))+'<small>'+usd(o)+'</small></td>';
+  assert.ok(block.includes('<td>'+usd(h[0].valueCents)+'</td>'+cell(h[0].valueCents,9000)+cell(h[0].valueCents,13000)+'</tr>'));assert.ok(block.includes('<td>'+usd(h[1].valueCents)+'</td>'+cell(h[1].valueCents,12000)+cell(h[1].valueCents,8000)+'</tr>'));
+  assert.ok(block.includes('<tfoot><tr><td>合计</td><td>'+usd(actual)+'</td>'+cell(actual,21000)+cell(actual,21000)+'</tr></tfoot>'));
+  assert.match(block,/计划组合＝MXUS 39\.6%、USSC 5\.4%、QQQ 20%、EFA 23%、EIMI 12%/);assert.match(block,/QQQ 代替 EQAC、EFA 代替 EXUS/);assert.match(block,/这是模拟，不是 Sharesight 的原值。/);assert.match(block,/不构成买卖建议。/);
+  // Only some funds carrying the plan: the table stays the single-yardstick one rather than leave gaps.
+  {const partial=build(x=>{delete x[1].planCents;});await f.ratio.validateModel(partial);assert.doesNotMatch(f.ratio.render(partial),/ratio-shadow-both|对计划/);}
+  // Refused: the plan without the benchmark reading beside it, or not a whole number of cents.
+  for(const edit of [x=>{delete x[0].shadowCents;},x=>{x[0].planCents=0.5;},x=>{x[0].planCents=1e15;},x=>{x[0].planCents=null;}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});
