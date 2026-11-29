@@ -268,8 +268,9 @@ test('the shadow reading carries each held fund\'s own buys and sells to the rep
   {const alone=await run(withFlows());assert.equal(alone.shadow.status,'KEPT');assert.deepEqual([alone.shadow.reason,alone.shadow.days,alone.shadow.done],[null,1,1]);assert.notEqual(alone.shadow.plan,'KEPT');assert.notEqual(alone.shadow.plan,null);}
   {const {result,calls,objects}=await run(withFlows());
     assert.deepEqual([result.status,result.stage,result.code],['CAPTURED','COMPLETE',null]);// The fund reading asks the benchmark and then the first part of the mix (absent here); the account reading asks the same two again.
-    assert.equal(result.requests,plain.result.requests+4);
-    assert.equal(calls.filter(c=>c.url.includes('performance_index_chart')&&c.url.includes('/'+carrier+'/')).length,4);
+    // …and the account reading asks for the absent one once more before giving up.
+    assert.equal(result.requests,plain.result.requests+5);
+    assert.equal(calls.filter(c=>c.url.includes('performance_index_chart')&&c.url.includes('/'+carrier+'/')).length,5);
     const raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name)),held=funds(prepared);
     assert.deepEqual(Object.keys(raw.allocation.shadow).sort(),['benchmark','flows','growth','through']);assert.deepEqual([raw.allocation.shadow.benchmark,raw.allocation.shadow.through],['SPY.NYSE',D]);
     assert.deepEqual(raw.allocation.shadow.growth,[{from:'2020-03-04',ppm:1500000}]);assert.equal(raw.allocation.shadow.flows.length,held.length);assert.equal(raw.allocation.shadow.flows.every(f=>f.cents===10000&&f.date==='2020-03-04'),true);
@@ -406,7 +407,7 @@ test('the account reading only ever adds: an unusable record, window or line dro
     r=>r.delete(tile),r=>{r.get(tile).lines[1].label=LABEL['SPY.NYSE'];},r=>{r.get(tile).dates.splice(3,1);r.get(tile).lines.forEach(l=>l.values.splice(3,1));},r=>{r.get(tile).dates[0]='2026-10-19';},
     r=>{r.get(tile).lines[1].values=r.get(tile).lines[1].values.map(()=>10000);},r=>{r.get(tile).lines[1].values[4]=0;},r=>{r.get(url('QQQ.NASDAQ','2020-03-04',D)).lines.pop();}]){
     const got=await run(map(more)),original=JSON.parse(got.objects.get(got.result.original.name)),input=JSON.parse(got.objects.get(got.result.input.name));
-    assert.deepEqual([got.result.status,got.result.code],['CAPTURED',null]);assert.notEqual(got.shadow.account,'KEPT');assert.match(String(got.shadow.account),/^(SHAPE|LINE|NAME|DATES|FLAT|DAILY|LINK|BENCHMARK|BUILD|TIME|BUDGET|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);
+    assert.deepEqual([got.result.status,got.result.code],['CAPTURED',null]);assert.notEqual(got.shadow.account,'KEPT');assert.match(String(got.shadow.account),/^(SHAPE|LINE|NAME|DATES|FLAT|DAILY|LINK|RANGE|BUILD|TIME|BUDGET|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);
     assert.equal(Object.hasOwn(original.allocation,'accountShadow'),false);assert.equal(Object.hasOwn(input.classification.assetAllocation,'accountShadow'),false);assert.equal(Object.hasOwn(original.allocation,'monthEnd'),true);
   }
   // A split moves no money and is passed over; the reading is what it was.
@@ -428,4 +429,20 @@ test('an unusable window is asked for once more, and the reading is then what it
   const result=await runRatioApiCapture({env:d.env,event:d.event,now:NOW,clock:()=>NOW.getTime(),fetchImpl:s.fetchImpl,onShadow:n=>{note=n;},sleep:async ms=>{pauses.push(ms);},expectedScopeSha256:scopeSha});
   assert.deepEqual([result.status,note.account,note.accountRetries,pauses.length],['CAPTURED','KEPT',1,1]);assert.equal(note.accountRequests,whole.shadow.accountRequests+1);
   assert.deepEqual(JSON.parse(s.objects.get(result.input.name)).classification.assetAllocation.accountShadow,JSON.parse(whole.objects.get(whole.result.input.name)).classification.assetAllocation.accountShadow);
+});
+
+// Follow-up after three real runs dropped at three different windows.
+test('a window that fails in transport is asked once more, and the first reason is the one the note keeps',async()=>{
+  const {url,map}=accountFixture(),whole=await run(map()),tile=url('MXUS.LSE','2026-10-18','2026-11-05'),other=url('MXUS.LSE','2026-11-05',D);
+  assert.equal(RATIO_ACCOUNT_BUDGET.parallel<=3,true);
+  // Refused once at the provider (the request helper's own long pause), then whole: the reading is what it was.
+  {const got=await run(map(),{stubOptions:{busy:new Map([[tile,1]])}});assert.equal(got.shadow.account,'KEPT');
+    assert.deepEqual(JSON.parse(got.objects.get(got.result.input.name)).classification.assetAllocation.accountShadow,JSON.parse(whole.objects.get(whole.result.input.name)).classification.assetAllocation.accountShadow);}
+  // Refused four times: the helper's retry, then the window's own with the helper's again, then no more. The note says HTTP, not what a
+  // window that finished afterwards would have written, and the capture is otherwise whole.
+  {const got=await run(map(),{stubOptions:{busy:new Map([[tile,4]])}});
+    assert.deepEqual([got.result.status,got.result.code,got.shadow.account,got.shadow.accountRetries],['CAPTURED',null,'HTTP',1]);
+    assert.equal(Object.hasOwn(JSON.parse(got.objects.get(got.result.input.name)).classification.assetAllocation,'accountShadow'),false);}
+  // Two windows of one batch failing in different ways: whichever is named, it is one of theirs and never the plain word.
+  {const got=await run(map(r=>{r.get(other).lines.pop();}),{stubOptions:{busy:new Map([[tile,9]])}});assert.match(got.shadow.account,/^(HTTP|LINE)$/);}
 });
