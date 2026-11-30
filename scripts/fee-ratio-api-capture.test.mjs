@@ -695,7 +695,9 @@ test('monthly measures: an account worth exactly what the benchmark would be wor
   const raw=JSON.parse(got.objects.get(got.result.original.name)).allocation.riskMonthly,risk=JSON.parse(got.objects.get(got.result.input.name)).classification.assetAllocation.risk;
   assert.deepEqual([raw.through,raw.months,raw.accounts.map(a=>a.account),raw.growth.map(g=>g.code)],[D,months,['IB-HK'],codes]);assert.equal(raw.accounts[0].cents.length,80);
   assert.deepEqual([risk.from,risk.to,risk.months,risk.riskFreeBp,risk.scopes.map(s=>[s.name,s.months])],['2020-03-31','2026-10-31',80,400,[['IB-HK',80]]]);
-  const [actual,bench,plan]=risk.scopes[0].rows;for(const row of [actual,bench,plan])assert.deepEqual(Object.keys(row),['volBp','sharpeCenti','drawdownBp','worstBp']);
+  const [actual,bench,plan]=risk.scopes[0].rows;for(const row of [actual,bench,plan])assert.deepEqual(Object.keys(row),['volBp','sharpeCenti','drawdownBp','worstBp','autoCenti','quarterSharpeCenti']);
+  // risk-quarterly:v1 — eighty months give twenty-six quarters; an account that is the benchmark has the benchmark's figures here too.
+  assert.ok(Math.abs(actual.autoCenti-bench.autoCenti)<=3);assert.ok(Math.abs(actual.quarterSharpeCenti-bench.quarterSharpeCenti)<=Math.abs(bench.quarterSharpeCenti)*0.05+5);assert.ok(Math.abs(bench.autoCenti)<=100);
   assert.ok(Math.abs(actual.volBp-bench.volBp)<=2);assert.ok(Math.abs(actual.drawdownBp-bench.drawdownBp)<=2);assert.ok(Math.abs(actual.worstBp-bench.worstBp)<=2);assert.ok(Math.abs(actual.sharpeCenti-bench.sharpeCenti)<=Math.abs(bench.sharpeCenti)*0.05+5);
   // A steadily rising line never falls from a high, and the mix, whose parts grow at other rates, measures differently.
   assert.equal(bench.drawdownBp,0);assert.ok(bench.worstBp>0);assert.ok(bench.volBp>0);assert.notDeepEqual(plan,bench);

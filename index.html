@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.91">
+<meta name="fee-console-build" content="4.10.92">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1211,7 +1211,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.91";
+const UI_VERSION_LABEL=" · v4.10.92";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -2581,6 +2581,20 @@ function createOfficialRatioSourceCore(){
         for(const [j,f]of a.flows.entries())for(let k=0;k<n;k++)if(f.date<=R.months[k]){bench[k]+=f.cents*a.lines[0].growth[j].ppm/R.growth[0].ppm[k];plan[k]+=f.cents*mixAt(f.date,MIX.map((_,p)=>a.lines[p+1].growth[j].ppm),k);}
         return {name:a.account,flows:a.flows.filter(f=>f.date<=R.months[n-1]),series:[actual,bench,plan]};
       });
+      // risk-quarterly:v1 (owner question 2026-11-30) — two further figures that say whether a calm line is calm or only
+      // reported slowly: the Sharpe figure once more over quarters (three months compounded, counted back from the last
+      // month, at least eight of them), and how far one month's return follows the month before. Smoothed values show as
+      // a clearly positive figure there and as a quarterly Sharpe well below the monthly one.
+      const more=(row,r,mean)=>{
+        const out={...row},spread=r.reduce((a,b)=>a+(b-mean)**2,0);
+        if(spread>0){const auto=Math.round(r.slice(1).reduce((a,b,i)=>a+(b-mean)*(r[i]-mean),0)/spread*100);if(Number.isSafeInteger(auto)&&Math.abs(auto)<=100)out.autoCenti=auto;}
+        const q=Math.floor(r.length/3);
+        if(q>=8){
+          const rq=Array.from({length:q},(_,j)=>{const at=r.length-3*(q-j);return (1+r[at])*(1+r[at+1])*(1+r[at+2])-1;}),mq=rq.reduce((a,b)=>a+b,0)/q,sq=Math.sqrt(rq.reduce((a,b)=>a+(b-mq)**2,0)/(q-1));
+          const sharpe=sq>0?Math.round((mq-0.01)/sq*2*100):null;if(Number.isSafeInteger(sharpe)&&Math.abs(sharpe)<=100000)out.quarterSharpeCenti=sharpe;
+        }
+        return out;
+      };
       const measure=(values,flows)=>{
         // A scope is measured from the month of its own first flow: before it there is nothing to measure.
         const r=[],begin=R.months.findIndex(x=>flows.some(f=>f.date<=x));if(begin<0||n-begin<13)return null;
@@ -2593,7 +2607,7 @@ function createOfficialRatioSourceCore(){
         const mean=r.reduce((a,b)=>a+b,0)/r.length,sd=Math.sqrt(r.reduce((a,b)=>a+(b-mean)**2,0)/(r.length-1));if(!(sd>0))return null;
         let index=1,peak=1,fall=0;for(const x of r){index*=1+x;if(index>peak)peak=index;if(1-index/peak>fall)fall=1-index/peak;}
         const row={volBp:Math.round(sd*Math.sqrt(12)*10000),sharpeCenti:Math.round((mean-0.04/12)/sd*Math.sqrt(12)*100),drawdownBp:Math.round(fall*10000),worstBp:Math.round(Math.min(...r)*10000)};
-        return Object.values(row).every(Number.isSafeInteger)&&row.volBp<=1000000&&Math.abs(row.sharpeCenti)<=100000&&row.drawdownBp<=10000&&Math.abs(row.worstBp)<=1000000?{months:r.length,row}:null;
+        return Object.values(row).every(Number.isSafeInteger)&&row.volBp<=1000000&&Math.abs(row.sharpeCenti)<=100000&&row.drawdownBp<=10000&&Math.abs(row.worstBp)<=1000000?{months:r.length,row:more(row,r,mean)}:null;
       };
       if(lines.length>1)lines.push({name:'合计',flows:lines.flatMap(l=>l.flows),series:[0,1,2].map(s=>Array.from({length:n},(_,k)=>lines.reduce((sum,l)=>sum+l.series[s][k],0)))});
       const scopes=[];
@@ -3210,7 +3224,7 @@ function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
           if(!Object.hasOwn(a,'accountShadow')||!exact(r,['from','to','months','riskFreeBp','scopes'])||!date(r.from)||!date(r.to)||r.from>=r.to||r.to>=c.asOf||!whole(r.months)||r.months<13||r.months>240||r.riskFreeBp!==400||!Array.isArray(r.scopes)||r.scopes.length<1||r.scopes.length>NAMES.length)fail();
           for(const [i,sc]of r.scopes.entries()){
             if(!exact(sc,['name','months','rows'])||!whole(sc.months)||sc.months<13||sc.months>r.months||!NAMES.includes(sc.name)||i>0&&NAMES.indexOf(sc.name)<=NAMES.indexOf(r.scopes[i-1].name)||sc.name!=='合计'&&!accounts.has(sc.name)||!Array.isArray(sc.rows)||sc.rows.length!==3)fail();
-            for(const row of sc.rows)if(!exact(row,['volBp','sharpeCenti','drawdownBp','worstBp'])||!Object.values(row).every(whole)||row.volBp<0||row.volBp>1000000||Math.abs(row.sharpeCenti)>100000||row.drawdownBp<0||row.drawdownBp>10000||Math.abs(row.worstBp)>1000000)fail();
+            for(const row of sc.rows)if(!exact(row,['volBp','sharpeCenti','drawdownBp','worstBp',...(Object.hasOwn(row||{},'autoCenti')?['autoCenti']:[]),...(Object.hasOwn(row||{},'quarterSharpeCenti')?['quarterSharpeCenti']:[])])||!Object.values(row).every(whole)||Object.hasOwn(row,'autoCenti')&&Math.abs(row.autoCenti)>100||Object.hasOwn(row,'quarterSharpeCenti')&&Math.abs(row.quarterSharpeCenti)>100000||row.volBp<0||row.volBp>1000000||Math.abs(row.sharpeCenti)>100000||row.drawdownBp<0||row.drawdownBp>10000||Math.abs(row.worstBp)>1000000)fail();
           }
         }
         // plan-rebalance:v1 — says the planned mix was put back to its parts each new year; absent, it was bought and held.
@@ -3533,10 +3547,10 @@ function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
     })():'';
     // risk-monthly:v1 — four measures per scope, for the account itself and for the same money in the benchmark and the mix.
     const risk=asset&&Object.hasOwn(asset,'risk')?asset.risk:null,pc=bp=>(bp<0?'−':'')+(Math.abs(bp)/100).toFixed(1)+'%';
-    const riskBlock=risk?'<details class="ratio-shadow ratio-risk"><summary>风险指标 · 按月（模拟对照）</summary><p class="ratio-shadow-sum">'+esc(risk.from.slice(0,7))+' 至 '+esc(risk.to.slice(0,7))+'，最长 '+risk.months+' 个月；无风险利率按年化 '+(risk.riskFreeBp/100).toFixed(0)+'% 计。</p>'+risk.scopes.map(sc=>'<table class="ratio-shadow-table ratio-risk-table"><thead><tr><th>'+esc(sc.name)+'<small>'+sc.months+' 个月</small></th><th>实际</th><th>标普</th><th>计划</th></tr></thead><tbody><tr><td>年化波动</td>'+sc.rows.map(r=>'<td>'+pc(r.volBp)+'</td>').join('')+'</tr><tr><td>夏普比率</td>'+sc.rows.map(r=>'<td>'+(r.sharpeCenti<0?'−':'')+(Math.abs(r.sharpeCenti)/100).toFixed(2)+'</td>').join('')+'</tr><tr><td>最大回撤</td>'+sc.rows.map(r=>'<td>'+pc(-r.drawdownBp)+'</td>').join('')+'</tr><tr><td>最差单月</td>'+sc.rows.map(r=>'<td>'+pc(r.worstBp)+'</td>').join('')+'</tr></tbody></table>').join('')+'<details class="fold-note"><summary>指标怎么读（7 条）</summary><ol><li>这是模拟对照，不是 Sharesight 的原值。仅供比较，不构成买卖建议。</li><li>“标普”“计划”是把同一账户的每笔净买卖换成另一种资产后的结果，与上面的影子账户同一口径。</li><li>月收益＝（月末市值－月初市值－当月净买入）÷（月初市值＋按在场天数加权的净买入）。</li><li>年化波动＝月收益的标准差×√12；夏普比率＝（月均收益－无风险利率）÷月标准差，再年化。</li><li>最大回撤按月末累计净值算，月内的回撤看不到；最差单月是单月收益的最低值。</li><li>基金按月或按季报净值且较平滑：ANTARCTICA、UBS 的波动和回撤会偏低、夏普比率偏高，不能和每日有价的资产直接比。</li><li>不含现金派息和账户内未投入的现金；市值取 Sharesight 各月末的持仓估值，补录净值后会修正。</li></ol></details></details>':'';
+    const riskBlock=risk?'<details class="ratio-shadow ratio-risk"><summary>风险指标 · 按月（模拟对照）</summary><p class="ratio-shadow-sum">'+esc(risk.from.slice(0,7))+' 至 '+esc(risk.to.slice(0,7))+'，最长 '+risk.months+' 个月；无风险利率按年化 '+(risk.riskFreeBp/100).toFixed(0)+'% 计。</p>'+risk.scopes.map(sc=>'<table class="ratio-shadow-table ratio-risk-table"><thead><tr><th>'+esc(sc.name)+'<small>'+sc.months+' 个月</small></th><th>实际</th><th>标普</th><th>计划</th></tr></thead><tbody><tr><td>年化波动</td>'+sc.rows.map(r=>'<td>'+pc(r.volBp)+'</td>').join('')+'</tr><tr><td>夏普比率</td>'+sc.rows.map(r=>'<td>'+(r.sharpeCenti<0?'−':'')+(Math.abs(r.sharpeCenti)/100).toFixed(2)+'</td>').join('')+'</tr>'+(sc.rows.every(r=>Object.hasOwn(r,'quarterSharpeCenti'))?'<tr><td>夏普（按季）</td>'+sc.rows.map(r=>'<td>'+(r.quarterSharpeCenti<0?'−':'')+(Math.abs(r.quarterSharpeCenti)/100).toFixed(2)+'</td>').join('')+'</tr>':'')+'<tr><td>最大回撤</td>'+sc.rows.map(r=>'<td>'+pc(-r.drawdownBp)+'</td>').join('')+'</tr><tr><td>最差单月</td>'+sc.rows.map(r=>'<td>'+pc(r.worstBp)+'</td>').join('')+'</tr>'+(sc.rows.every(r=>Object.hasOwn(r,'autoCenti'))?'<tr><td>月收益相关性</td>'+sc.rows.map(r=>'<td>'+(r.autoCenti<0?'−':'')+(Math.abs(r.autoCenti)/100).toFixed(2)+'</td>').join('')+'</tr>':'')+'</tbody></table>').join('')+'<details class="fold-note"><summary>指标怎么读（8 条）</summary><ol><li>这是模拟对照，不是 Sharesight 的原值。仅供比较，不构成买卖建议。</li><li>“标普”“计划”是把同一账户的每笔净买卖换成另一种资产后的结果，与上面的影子账户同一口径。</li><li>月收益＝（月末市值－月初市值－当月净买入）÷（月初市值＋按在场天数加权的净买入）。</li><li>年化波动＝月收益的标准差×√12；夏普比率＝（月均收益－无风险利率）÷月标准差，再年化。</li><li>最大回撤按月末累计净值算，月内的回撤看不到；最差单月是单月收益的最低值。</li><li>ANTARCTICA、UBS 的基金绝大多数按月报净值，但净值是管理人评估的，不是每天交易出来的：这里量到的是账面净值的波动，偏低，不能和每日有价的资产直接比。</li><li>“夏普（按季）”把每三个月合成一期再算；“月收益相关性”看这个月的涨跌是否跟着上个月。净值若被往后平滑，相关性会明显为正，按季的夏普会明显低于按月的；两者都不明显，就说明低波动不是报得慢造成的。</li><li>不含现金派息和账户内未投入的现金；市值取 Sharesight 各月末的持仓估值，补录净值后会修正。</li></ol></details></details>':'';
     // account-shadow-apart:v1 — accounts set beside the others but apart: amounts only, no sum with them.
     const apartRows=accountShadow&&Object.hasOwn(asset,'accountShadowsApart')?asset.accountShadowsApart:null;
-    const apartBlock=apartRows?'<details class="ratio-shadow ratio-apart-shadow"><summary>另列 · '+apartRows.map(r=>esc(r.account)).join('、')+'（模拟）</summary><p class="ratio-shadow-sum">以 PE/VC 为主，估值滞后；只比金额，不计入上面的合计和风险指标。</p><table class="ratio-shadow-table ratio-shadow-both"><thead><tr><th>账户</th><th>现值</th><th>对标普</th><th>对计划</th></tr></thead><tbody>'+apartRows.map(r=>'<tr><td>'+esc(r.account)+'<small>净投入 '+accountUsd(r.netCents)+'</small></td><td>'+accountUsd(r.valueCents)+'</td>'+accountCell(had(r),r.shadowCents)+accountCell(had(r),r.planCents)+'</tr>').join('')+'</tbody></table><details class="fold-note"><summary>另列怎么读（5 条）</summary><ol><li>这是模拟，不是 Sharesight 的原值。仅供比较，不构成买卖建议。</li><li>算法与上面的影子账户相同：只跟随每天的净买卖额。</li><li>现值是 Sharesight 里的最新估值；私募的估值更新慢，可能明显落后于实际。</li><li>基金的分配若记为派息而不是卖出，则没有算进实际一侧。</li><li>这些账户不再新增投入，这里只回看已经发生的结果。</li></ol></details></details>':'';
+    const apartBlock=apartRows?'<details class="ratio-shadow ratio-apart-shadow"><summary>另列 · '+apartRows.map(r=>esc(r.account)).join('、')+'（模拟）</summary><p class="ratio-shadow-sum">以 PE/VC 为主，估值滞后；只比金额，不计入上面的合计和风险指标。</p><table class="ratio-shadow-table ratio-shadow-both"><thead><tr><th>账户</th><th>现值</th><th>对标普</th><th>对计划</th></tr></thead><tbody>'+apartRows.map(r=>'<tr><td>'+esc(r.account)+'<small>净投入 '+accountUsd(r.netCents)+(Object.hasOwn(r,'payoutCents')?'；派息 '+accountUsd(r.payoutCents):'')+'</small></td><td>'+accountUsd(r.valueCents)+'</td>'+accountCell(had(r),r.shadowCents)+accountCell(had(r),r.planCents)+'</tr>').join('')+'</tbody></table><details class="fold-note"><summary>另列怎么读（5 条）</summary><ol><li>这是模拟，不是 Sharesight 的原值。仅供比较，不构成买卖建议。</li><li>算法与上面的影子账户相同：只跟随每天的净买卖额。</li><li>现值是 Sharesight 里的最新估值；私募的估值更新慢，可能明显落后于实际。</li><li>已收到的派息（基金的分配常记在这里）按现金计入实际一侧，差额已包含它。</li><li>这些账户不再新增投入，这里只回看已经发生的结果。</li></ol></details></details>':'';
     // compare-card:v1 (2026-11-30) — the comparison and its measures leave the stock card for a card of their own, so the
     // owner's month-end view, which folds the stock card away, still shows them.
     const trackedAllocation=allocation+(accountBlock?'<section class="card ratio-compare"><h2>机会成本对照</h2><p>模拟 · 截至 '+esc(classification.asOf)+' · 同样的钱若放在标普 500 或计划组合</p>'+accountBlock+groupsBlock+wholeBlock+apartBlock+riskBlock+'</section>':'');

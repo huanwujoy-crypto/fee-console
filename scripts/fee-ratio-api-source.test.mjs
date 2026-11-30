@@ -618,7 +618,9 @@ test('the monthly measures show as one small table per scope under the account c
   const block=html.slice(html.indexOf('<details class="ratio-shadow ratio-risk">'));
   assert.ok(block.startsWith('<details class="ratio-shadow ratio-risk"><summary>风险指标 · 按月（模拟对照）</summary><p class="ratio-shadow-sum">2022-05 至 2026-09，最长 53 个月；无风险利率按年化 4% 计。</p>'));
   assert.ok(block.includes('<thead><tr><th>IB-HK<small>53 个月</small></th><th>实际</th><th>标普</th><th>计划</th></tr></thead><tbody><tr><td>年化波动</td><td>12.3%</td><td>16.5%</td><td>15.0%</td></tr><tr><td>夏普比率</td><td>0.56</td><td>0.81</td><td>−0.07</td></tr><tr><td>最大回撤</td><td>−18.9%</td><td>−24.1%</td><td>−20.0%</td></tr><tr><td>最差单月</td><td>−9.1%</td><td>−9.3%</td><td>−10.0%</td></tr></tbody>'));
-  assert.ok(block.includes('<th>合计<small>53 个月</small></th>'));assert.match(block,/指标怎么读（7 条）/);assert.match(block,/夏普比率偏高，不能和每日有价的资产直接比。/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  assert.ok(block.includes('<th>合计<small>53 个月</small></th>'));assert.match(block,/指标怎么读（8 条）/);assert.match(block,/净值是管理人评估的，不是每天交易出来的/);assert.doesNotMatch(block,/按月或按季报净值/);
+  // Rows published before the two further figures existed have four figures each and show four lines, as here.
+  assert.doesNotMatch(block,/<td>夏普（按季）<\/td>|<td>月收益相关性<\/td>/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
   // Refused: without the account reading, an unknown or misplaced scope, two rows, a figure out of range or not whole, another rate, too few months, dates out of order.
   for(const edit of [(r,a)=>{delete a.accountShadow;},r=>{r.scopes[0].name='NOAH-HK';},r=>{r.scopes.reverse();},r=>{r.scopes[0].rows.pop();},r=>{r.scopes[0].rows[0].drawdownBp=10001;},r=>{r.scopes[0].rows[1].volBp=-1;},r=>{r.scopes[1].rows[2].sharpeCenti=0.5;},
     r=>{r.riskFreeBp=300;},r=>{r.months=12;},r=>{r.from='2026-10-31';},r=>{r.to=asOf;},r=>{r.scopes=[];},r=>{r.scopes[0].months=54;},r=>{r.scopes[1].months=12;},r=>{r.scopes[0].rows[0].extra=1;},r=>{r.scopes[0].name='UBS';r.scopes[1].name='ANTARCTICA';}])await assert.rejects(f.ratio.validateModel(build(edit)));
@@ -700,4 +702,20 @@ test('a snapshot published before the sum of accounts existed is still read, wit
   assert.doesNotMatch(html,/ratio-shadow-rate|NaN|undefined/);
   // The sum is still never accepted on its own.
   {const x=structuredClone(m),b=x.classificationSummary.assetAllocation;delete b.accountShadows;b.accountShadowSum={valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};await assert.rejects(f.ratio.validateModel(x));}
+});
+
+// risk-quarterly:v1 (owner question 2026-11-30). Synthetic figures only.
+test('the quarterly Sharpe figure and the month-to-month correlation show when every line of a scope has them',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
+  const row=(q,a)=>({volBp:1500,sharpeCenti:80,drawdownBp:1200,worstBp:-600,...(a===undefined?{}:{autoCenti:a}),...(q===undefined?{}:{quarterSharpeCenti:q})});
+  const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};
+    a.risk={from:'2022-05-31',to:'2026-09-30',months:53,riskFreeBp:400,scopes:[{name:'IB-HK',months:53,rows:[row(75,-4),row(212,31),row(-9,0)]}]};edit?.(a.risk);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model),block=html.slice(html.indexOf('<details class="ratio-shadow ratio-risk">'));
+  assert.ok(block.includes('<tr><td>夏普比率</td><td>0.80</td><td>0.80</td><td>0.80</td></tr><tr><td>夏普（按季）</td><td>0.75</td><td>2.12</td><td>−0.09</td></tr><tr><td>最大回撤</td>'));
+  assert.ok(block.includes('<tr><td>最差单月</td><td>−6.0%</td><td>−6.0%</td><td>−6.0%</td></tr><tr><td>月收益相关性</td><td>−0.04</td><td>0.31</td><td>0.00</td></tr></tbody>'));
+  assert.match(block,/两者都不明显，就说明低波动不是报得慢造成的。/);
+  // A scope where one line lacks a figure shows neither that line nor a gap.
+  {const m=build(r=>{delete r.scopes[0].rows[1].quarterSharpeCenti;});await f.ratio.validateModel(m);const h=f.ratio.render(m);assert.doesNotMatch(h,/<td>夏普（按季）<\/td>/);assert.match(h,/<td>月收益相关性<\/td>/);}
+  // Refused: out of range or not whole.
+  for(const edit of [r=>{r.scopes[0].rows[0].autoCenti=101;},r=>{r.scopes[0].rows[0].autoCenti=0.5;},r=>{r.scopes[0].rows[2].quarterSharpeCenti=100001;},r=>{r.scopes[0].rows[2].quarterSharpeCenti='1';}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
