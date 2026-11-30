@@ -447,7 +447,7 @@ test('a fund may carry a simulated benchmark value, shown as its own folded tabl
   const hedge=model.classificationSummary.fundDistributions[1].groups[0].holdings,cards=html.split('<section class="card ratio-fund-distribution">');
   // Only the hedge card has it; the evergreen card and everything outside the folded block are byte for byte what they were.
   assert.equal(html.split('<details class="ratio-shadow">').length,2);assert.doesNotMatch(cards[1],/ratio-shadow/);assert.match(cards[2],/<details class="ratio-shadow"><summary>影子账户 · 标普 500（模拟）<\/summary>/);
-  assert.equal(html.replace(/<details class="ratio-shadow">.*?<\/details>/,''),before);
+  assert.equal(html.replace(/<details class="ratio-shadow">.*?<\/details><\/details>/,''),before);
   const block=html.slice(html.indexOf('<details class="ratio-shadow">')),money=n=>Math.round(n/100).toLocaleString('en-US');
   const actual=hedge[0].valueCents+hedge[1].valueCents+hedge[2].valueCents;
   assert.ok(block.includes('已比较 3 笔：实际合计 USD '+money(actual)+'，影子合计 USD 205；另有 '+(hedge.length-3)+' 笔未比较。'));
@@ -499,7 +499,7 @@ test('the stock card may show one account\'s holdings against what the same mone
   const build=edit=>{const m=structuredClone(result.model);m.classificationSummary.assetAllocation.accountShadow={account:'IB-HK',valueCents:431500000,netCents:396500000,shadowCents:473000000,planCents:428000000};edit?.(m.classificationSummary.assetAllocation.accountShadow);return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
   // It closes the stock card and nothing else changes.
-  assert.equal(html.split('<details class="ratio-shadow ratio-account-shadow">').length,2);assert.equal(html.replace(/<details class="ratio-shadow ratio-account-shadow">.*?<\/details>/,''),before);
+  assert.equal(html.split('<details class="ratio-shadow ratio-account-shadow">').length,2);assert.equal(html.replace(/<details class="ratio-shadow ratio-account-shadow">.*?<\/details><\/details>/,''),before);
   const card=html.slice(html.indexOf('<section class="card ratio-stock-allocation">'));assert.ok(card.slice(0,card.indexOf('</section>')).includes('<summary>影子账户 · IB-HK（模拟）</summary>'));
   assert.ok(html.includes('净投入证券 USD 3,965,000，现值 USD 4,315,000；同样的钱放在标普 500 为 USD 4,730,000，放在计划组合为 USD 4,280,000。'));
   // Behind one yardstick, ahead of the other: each cell says which, with the yardstick's own amount underneath.
@@ -521,9 +521,9 @@ test('the shadow table shows under each fund the day its value was last priced, 
   const block=html.slice(html.indexOf('<details class="ratio-shadow">'));
   // The priced fund says so beside its account; the other shows its account alone.
   assert.ok(block.includes('<small>'+h[0].account+' · 净值 2026-09-30</small></td>'));assert.equal(block.split(' · 净值 ').length,2);assert.ok(block.includes('<small>'+h[1].account+'</small></td>'));
-  assert.match(block,/名称里写明是预付款的、买入后还没有录入过新净值的，也不比较。/);assert.match(block,/差额里含这段时间里指数的涨跌。/);assert.doesNotMatch(html,/NaN|undefined/);
+  assert.match(block,/名称注明预付款的；买入后尚无新净值的。/);assert.match(block,/差额含这段时间指数的涨跌。/);assert.doesNotMatch(html,/NaN|undefined/);
   // The single-yardstick table shows it too.
-  {const m=build(x=>{delete x[0].planCents;delete x[1].planCents;});await f.ratio.validateModel(m);const one=f.ratio.render(m);assert.doesNotMatch(one,/ratio-shadow-both/);assert.ok(one.includes(' · 净值 2026-09-30</small>'));assert.match(one,/也不比较。/);}
+  {const m=build(x=>{delete x[0].planCents;delete x[1].planCents;});await f.ratio.validateModel(m);const one=f.ratio.render(m);assert.doesNotMatch(one,/ratio-shadow-both/);assert.ok(one.includes(' · 净值 2026-09-30</small>'));assert.match(one,/买入后尚无新净值的。/);}
   // Refused: the day without a simulated amount beside it, after the report date, or not a date.
   for(const edit of [x=>{delete x[0].shadowCents;delete x[0].planCents;},x=>{x[0].pricedOn='2026-11-11';},x=>{x[0].pricedOn='2026-9-30';},x=>{x[0].pricedOn=20260930;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
@@ -552,4 +552,17 @@ test('the month-end body shows each class\'s two returns as they stood that day,
     assert.equal(html.slice(0,html.indexOf('<tbody class="ratio-month-end">')),plain.slice(0,plain.indexOf('<tbody class="ratio-month-end">')));}
   // Refused: five classes, a figure that is not a number, a start after the month end, a missing flag, an extra key.
   for(const edit of [r=>{r.classes.pop();},r=>{r.classes[0].all='7.4';},r=>{r.classes[1].oneYear=Infinity;},r=>{r.allStart=asOf;},r=>{delete r.allAnnualised;},r=>{r.oneYearAnnualised='no';},r=>{r.classes[2].month=1;},r=>{r.extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});
+
+// fold-notes:v1 (owner request 2026-11-30): every long explanation on the page is a folded list of short numbered points.
+test('the long explanations are folded lists of short points, with the words that matter kept',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),html=f.ratio.render(result.model);
+  assert.doesNotMatch(html,/class="ratio-shadow-note"/);
+  const notes=html.split('<details class="fold-note">').slice(1).map(x=>x.slice(0,x.indexOf('</details>')));assert.ok(notes.length>=1);
+  for(const n of notes){
+    const title=n.slice('<summary>'.length,n.indexOf('</summary>')),points=n.slice(n.indexOf('<ol>')+4,n.indexOf('</ol>')).split('<li>').slice(1);
+    assert.match(title,/^[^<]{2,8}（\d 条）$/);assert.equal(Number(title.match(/（(\d) 条）/)[1]),points.length);
+    assert.equal(points.every(p=>p.endsWith('</li>')&&p.length<=75&&!p.includes('<li>')),true);
+  }
+  const rank=notes.find(n=>n.startsWith('<summary>排名口径'));assert.ok(rank);assert.match(rank,/<li>不做ETF穿透、不乘杠杆倍数。<\/li>/);
 });
