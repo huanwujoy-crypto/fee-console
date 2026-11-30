@@ -43,7 +43,11 @@ export const RATIO_BENCHMARK_NAMES=Object.freeze({'SPY.NYSE':'S&P 500','MXUS.LSE
 // readings may start until 320 s; the job around it allows ten.
 // account-shadow:v1 — the one account whose every trade is carried into the benchmark and the planned mix. A window of
 // `tileDays` days answers with one figure per day, so a busy stretch is read as overlapping windows rather than day by day.
-export const RATIO_ACCOUNT_SHADOW='IB-HK',RATIO_ACCOUNT_BUDGET=Object.freeze({days:1500,tileDays:18,parallel:3,retries:8,retryPauseMs:3000});
+export const RATIO_ACCOUNT_SHADOW='IB-HK',RATIO_ACCOUNT_BUDGET=Object.freeze({days:1500,tileDays:18,parallel:3,retries:8,retryPauseMs:3000,moreWindows:40});
+// account-shadow-more:v1 (owner request 2026-11-30) — further accounts read the same way from the same lines, so the page
+// can set several accounts and their sum beside what the same money would be worth elsewhere. They only ever add: one
+// that cannot be read, or that would cost many more windows, is left out and the first account's reading is unchanged.
+export const RATIO_ACCOUNT_SHADOW_MORE=Object.freeze(['ANTARCTICA','UBS']);
 export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:1100,cashAccounts:24,overallMs:360000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
 export const RATIO_CAPTURE_VIEW='All Together';
 export const RATIO_CAPTURE_GROUPS=Object.freeze({asset:'资产类别',income:'小程序收益分类',top:'小程序前五收益',stock:'小程序股票市场收益'});
@@ -214,7 +218,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
     // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
-    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountRequests:0,accountRetries:0};state.shadow=shadowNote;
+    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountMore:0,accountRequests:0,accountRetries:0};state.shadow=shadowNote;
     // The first real run of the account reading was refused by the provider after some four hundred requests in a row.
     // An optional chart request the provider refuses is therefore asked once more after a pause, while there is still time.
     const pause=typeof sleep==='function'?sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -340,7 +344,8 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // before, so the close a window cannot give for its own start day is the last figure of the window before it.
     try{
       shadowNote.account='SHAPE';
-      const tracked=accounts.find(a=>a.name===RATIO_ACCOUNT_SHADOW);if(!tracked)fail('SHAPE');
+      const netOf=(name,seen=()=>{})=>{
+      const tracked=accounts.find(a=>a.name===name);if(!tracked)fail('SHAPE');
       const net=new Map();
       for(const t of shadowTrades)if(t.portfolioId===tracked.id){
         // A split moves no money. Any other kind of record, an unconfirmed one or a wrongly signed amount drops the reading.
@@ -350,16 +355,31 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         net.set(t.date,(net.get(t.date)||0)+cents);
       }
       const flows=[...net].filter(([,cents])=>cents!==0).map(([day,cents])=>({date:day,cents})).sort((a,b)=>a.date.localeCompare(b.date));
-      shadowNote.accountDays=flows.length;
+      seen(flows.length);
       if(!flows.length||flows.length>RATIO_ACCOUNT_BUDGET.days||flows.some(f=>!Number.isSafeInteger(f.cents)))fail('SHAPE');
+      return flows;
+      };
+      const flows=netOf(RATIO_ACCOUNT_SHADOW,n=>{shadowNote.accountDays=n;});
+      const more=[];
+      for(const name of RATIO_ACCOUNT_SHADOW_MORE)try{more.push({account:name,flows:netOf(name)});}catch{}
       const shift=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString().slice(0,10),apart=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000);
       // A flow on the report date itself grows by nothing and needs no line.
-      const wanted=flows.map(f=>f.date).filter(x=>x!==d),L=RATIO_ACCOUNT_BUDGET.tileDays;
+      const L=RATIO_ACCOUNT_BUDGET.tileDays;
       // The cheapest split: the first `index` days one window each, the rest as daily windows up to the report date.
-      let split={cost:wanted.length,index:wanted.length};
-      for(let i=0;i<wanted.length;i++){const cost=i+Math.ceil((apart(wanted[i],d)+2)/L);if(cost<split.cost)split={cost,index:i};}
-      const single=wanted.slice(0,split.index),tiled=wanted.slice(split.index),tiles=[];
-      if(tiled.length)for(let s=shift(tiled[0],-2);s<d;){const e=shift(s,L)<d?shift(s,L):d;tiles.push([s,e]);s=e;}
+      const layout=wanted=>{
+        let split={cost:wanted.length,index:wanted.length};
+        for(let i=0;i<wanted.length;i++){const cost=i+Math.ceil((apart(wanted[i],d)+2)/L);if(cost<split.cost)split={cost,index:i};}
+        const single=wanted.slice(0,split.index),tiled=wanted.slice(split.index),tiles=[];
+        if(tiled.length)for(let s=shift(tiled[0],-2);s<d;){const e=shift(s,L)<d?shift(s,L):d;tiles.push([s,e]);s=e;}
+        return {single,tiled,tiles,cost:split.cost};
+      };
+      const own=flows.map(f=>f.date).filter(x=>x!==d);
+      let {single,tiled,tiles,cost}=layout(own);
+      // The further accounts' days join the same windows when that costs little more; otherwise they are left out.
+      if(more.length){
+        const all=[...new Set([...own,...more.flatMap(m=>m.flows.map(f=>f.date))])].filter(x=>x!==d).sort(),wider=layout(all);
+        if(wider.cost<=cost+RATIO_ACCOUNT_BUDGET.moreWindows)({single,tiled,tiles}=wider);else more.length=0;
+      }
       const codes=[RATIO_SHADOW_BENCHMARK,...RATIO_SHADOW_PLAN.map(p=>p[0])];
       const room=n=>{
         if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){stick('TIME');fail('SHAPE');}
@@ -401,7 +421,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         if(typeof read==='string'){stick(read);fail('SHAPE');}
         return read;
       };
-      const P=RATIO_ACCOUNT_BUDGET.parallel,ppmOf=n=>{const ppm=Math.round(n*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000){stick('RANGE');fail('SHAPE');}return ppm;},lines=[];
+      const P=RATIO_ACCOUNT_BUDGET.parallel,ppmOf=n=>{const ppm=Math.round(n*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000){stick('RANGE');fail('SHAPE');}return ppm;},lines=[],growths=[];
       for(const code of codes){
         const growth=new Map();
         for(let i=0;i<single.length;i+=P){
@@ -425,13 +445,20 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
           if(!close.has(d)){stick('LINK');fail('SHAPE');}
           for(const x of tiled){const before=shift(x,-1);if(!close.has(before)){stick('LINK');fail('SHAPE');}growth.set(x,ppmOf(close.get(d)/close.get(before)));}
         }
-        lines.push({code,growth:flows.map(f=>({from:f.date,ppm:f.date===d?1000000:growth.get(f.date)}))});
+        growths.push(growth);lines.push({code,growth:flows.map(f=>({from:f.date,ppm:f.date===d?1000000:growth.get(f.date)}))});
         if(lines.at(-1).growth.some(g=>!Number.isSafeInteger(g.ppm)))fail('SHAPE');
       }
       const carried={...allocationRaw,accountShadow:{account:RATIO_ACCOUNT_SHADOW,through:d,flows,lines}};
       stick('BUILD');
       createOfficialRatioSourceCore().build(carried,{sourceSha256:'0'.repeat(64),sourceBytes:1});
       allocationRaw=carried;stuck='KEPT';shadowNote.account='KEPT';
+      // account-shadow-more:v1 — each further account from the lines already read; one that does not build is left out.
+      const extra=[];
+      for(const m of more){
+        const item={account:m.account,through:d,flows:m.flows,lines:codes.map((code,k)=>({code,growth:m.flows.map(f=>({from:f.date,ppm:f.date===d?1000000:growths[k].get(f.date)}))}))};
+        try{createOfficialRatioSourceCore().build({...allocationRaw,accountShadows:[...extra,item]},{sourceSha256:'0'.repeat(64),sourceBytes:1});extra.push(item);}catch{}
+      }
+      if(extra.length){allocationRaw={...allocationRaw,accountShadows:extra};shadowNote.accountMore=extra.length;}
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
       if(error instanceof BoundedJsonError&&shadowNote.account==='BENCHMARK')shadowNote.account=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
