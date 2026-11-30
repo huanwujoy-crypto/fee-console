@@ -685,8 +685,12 @@ compactTest('complete drawdown explanation lives exactly once inside the existin
   const out=nodes.kpis.innerHTML,method=out.match(/<details[^>]*id="benchExplain"[^]*?<\/details>/)?.[0];
   assert.match(method,/ open>/);assert.match(method,/查看计算方法与重要说明/);
   const note='按剔除外部出入金影响的日末单位净值（TWR）曲线计算，含期初单位净值；SPY / QQQ 沿用税后分红再投资口径。下跌历时为高点至低点的日期差；恢复历时从低点起算。Modified Dietz 是期间收益率，不单独计算回撤。未核实表示资料不足。';
-  assert.ok(method.includes(note));assert.equal(out.split(note).length,2);
-  assert.ok(!sandbox.renderDrawdowns(feeView).includes(note));
+  // fold-notes:v2 — the drawdown note is two short points in the method list; nothing of it is lost.
+  const cut=note.indexOf('下跌历时'),parts=[note.slice(0,cut),note.slice(cut)];
+  assert.ok(method.includes('<li><b>最大回撤：</b>'+parts[0]+'</li>'));assert.ok(method.includes('<li>'+parts[1]+'</li>'));assert.equal(out.split(parts[0]).length,2);
+  assert.ok(!sandbox.renderDrawdowns(feeView).includes(parts[0]));
+  {const title=method.match(/<summary>查看计算方法与重要说明（(\d+) 条）<\/summary>/),points=method.split('<li>').slice(1).map(p=>p.slice(0,p.indexOf('</li>')).replace(/<[^>]+>/g,''));
+    assert.equal(Number(title[1]),points.length);assert.equal(points.every(p=>p.length<=80),true);}
   for(const label of ['相同资金路径：','可比收益率：','金额与费用：','最大回撤：'])assert.ok(method.includes(label));
   assert.match(out,/统计期间：2026-08-01 → 2026-08-05，共 5 个自然日/);
 });
