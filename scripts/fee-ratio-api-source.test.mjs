@@ -505,7 +505,7 @@ test('the stock card may show one account\'s holdings against what the same mone
   // Behind one yardstick, ahead of the other: each cell says which, with the yardstick's own amount underneath.
   assert.ok(html.includes('<tbody><tr><td>IB-HK</td><td>4,315,000</td><td class="risk-bad">−415,000<small>4,730,000</small></td><td class="risk-ok">+35,000<small>4,280,000</small></td></tr></tbody>'));
   const note=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));
-  assert.match(note,/这是模拟，不是 Sharesight 的原值。/);assert.match(note,/含已清仓的持仓/);assert.match(note,/QQQ 代替 EQAC、EFA 代替 EXUS/);assert.match(note,/现金派息/);assert.match(note,/不构成买卖建议。/);
+  assert.match(note,/这是模拟，不是 Sharesight 的原值。/);assert.match(note,/含已清仓的持仓/);assert.match(note,/QQQ 代替 EQAC、EFA 代替 EXUS/);assert.match(note,/已收到的派息按现金计入实际一侧/);assert.match(note,/不构成买卖建议。/);
   assert.doesNotMatch(html,/NaN|undefined|Infinity|时间加权/);
   // A negative net or shadow is a legitimate reading and is shown as such.
   {const m=build(s=>{s.netCents=-100000;s.shadowCents=-250000;});await f.ratio.validateModel(m);assert.ok(f.ratio.render(m).includes('<td class="risk-ok">+4,317,500<small>−2,500</small></td>'));}
@@ -573,7 +573,9 @@ test('further accounts join the first as rows of one table with their sum, and a
   const f=await apiSnapshot(c=>{c.accounts.find(x=>x.name==='Synthetic 6').name='ANTARCTICA';c.accounts.find(x=>x.name==='Synthetic 7').name='UBS';}),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
   const build=edit=>{const m=structuredClone(result.model);
     const a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};
-    a.accountShadows=[{account:'ANTARCTICA',valueCents:200000,netCents:180000,shadowCents:190000,planCents:210000},{account:'UBS',valueCents:300000,netCents:290000,shadowCents:330000,planCents:320000}];edit?.(a);return m;};
+    a.accountShadows=[{account:'ANTARCTICA',valueCents:200000,netCents:180000,shadowCents:190000,planCents:210000},{account:'UBS',valueCents:300000,netCents:290000,shadowCents:330000,planCents:320000}];edit?.(a);
+    // The accounts together are the amounts added, kept beside the list; a test that edits the list keeps them in step unless it sets them itself.
+    if(Array.isArray(a.accountShadows)&&a.accountShadow&&!Object.hasOwn(a,'accountShadowSum')){const all=[a.accountShadow,...a.accountShadows];a.accountShadowSum=Object.fromEntries(['valueCents','netCents','shadowCents','planCents'].map(k=>[k,all.reduce((n,x)=>n+x[k],0)]));}return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
   const only=build(a=>{delete a.accountShadows;});await f.ratio.validateModel(only);const before=f.ratio.render(only);
   // It follows the first account's block in the stock card and nothing else changes.
@@ -640,4 +642,42 @@ test('the comparison is a card of its own after the stock card, and accounts sho
   assert.doesNotMatch(block.slice(0,block.indexOf('</table>')),/<tfoot>/);assert.match(block,/另列怎么读（5 条）/);assert.doesNotMatch(html,/ratio-whole-shadow|NaN|undefined|Infinity/);
   // Refused: without the first account, an account of the other list, twice, an empty list, a figure that is not whole.
   for(const edit of [a=>{delete a.accountShadow;},a=>{a.accountShadowsApart[0].account='IB-HK';},a=>{a.accountShadowsApart.push({...a.accountShadowsApart[0]});},a=>{a.accountShadowsApart=[];},a=>{a.accountShadowsApart[0].shadowCents=0.5;},a=>{a.accountShadowsApart[0].extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});
+
+// rate:v1 (owner question 2026-11-30). Synthetic figures only.
+test('yearly rates and the two-part split of the gap sit under the amounts, and the sum of accounts must be the amounts added',async()=>{
+  const f=await apiSnapshot(c=>{c.accounts.find(x=>x.name==='Synthetic 6').name='ANTARCTICA';}),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
+  const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000,rateBp:[510,1248,-30]};
+    a.accountShadows=[{account:'ANTARCTICA',valueCents:200000,netCents:180000,shadowCents:190000,planCents:210000}];a.accountShadowSum={valueCents:600000,netCents:530000,shadowCents:640000,planCents:590000,rateBp:[610,900,750]};edit?.(a);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  const first=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));
+  assert.ok(first.includes('。</p><p class="ratio-shadow-sum ratio-shadow-rate">资金加权年化：实际 5.1%，标普 12.5%，计划 −0.3%。</p><p class="ratio-shadow-sum ratio-shadow-split">与标普的差额 −500 ＝ 计划−标普 −700（选了计划而不是标普）＋ 实际−计划 +200（实际偏离了计划）。</p><table'));
+  const whole=html.slice(html.indexOf('<details class="ratio-shadow ratio-whole-shadow">'));
+  assert.ok(whole.includes('<p class="ratio-shadow-sum ratio-shadow-rate">资金加权年化：实际 6.1%，标普 9.0%，计划 7.5%。</p><p class="ratio-shadow-sum ratio-shadow-split">与标普的差额 −400 ＝ 计划−标普 −500（选了计划而不是标普）＋ 实际−计划 +100（实际偏离了计划）。</p><table'));
+  // Without rates the split still shows, since it follows from the amounts alone.
+  {const m=build(a=>{delete a.accountShadow.rateBp;delete a.accountShadowSum.rateBp;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/ratio-shadow-rate/);assert.equal(plain.split('ratio-shadow-split').length,3);}
+  // Refused: a sum that is not the amounts added, a sum without further accounts or further accounts without a sum, rates out of shape.
+  for(const edit of [a=>{a.accountShadowSum.valueCents++;},a=>{a.accountShadowSum.planCents=0;},a=>{delete a.accountShadows;},a=>{delete a.accountShadowSum;},a=>{a.accountShadow.rateBp=[1,2];},a=>{a.accountShadowSum.rateBp=[1,2,0.5];},a=>{a.accountShadows[0].rateBp=[1,2,2000000];},a=>{a.accountShadowSum.extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});
+
+// account-payouts:v1 and gap-attribution:v1 (2026-11-30). Synthetic figures only.
+test('payouts move every gap of the account by their amount, and the group table adds up to the account',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
+  const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;
+    a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000,payoutCents:30000,groups:[{name:'主题投资',valueCents:50000,netCents:120000,shadowCents:150000},{name:'美国底仓',valueCents:300000,netCents:260000,shadowCents:290000},{name:'防御资产',valueCents:50000,netCents:-30000,shadowCents:10000}]};edit?.(a.accountShadow,a);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  const first=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));
+  // The account's side is its holdings plus the payouts: 4,000 + 300 against 4,500 and 3,800.
+  assert.ok(first.includes('现值 USD 4,000，另收派息 USD 300；同样的钱放在标普 500 为 USD 4,500'));
+  assert.ok(first.includes('与标普的差额 −200 ＝ 计划−标普 −700（选了计划而不是标普）＋ 实际−计划 +500（实际偏离了计划）。'));
+  assert.ok(first.includes('<tbody><tr><td>IB-HK</td><td>4,000</td><td class="risk-bad">−200<small>4,500</small></td><td class="risk-ok">+500<small>3,800</small></td></tr></tbody>'));
+  // The groups, the most behind first, with a total that is the account's own amounts (payouts are not split by group).
+  const g=html.slice(html.indexOf('<details class="ratio-shadow ratio-gap-groups">'));
+  assert.ok(g.startsWith('<details class="ratio-shadow ratio-gap-groups"><summary>差额从哪里来 · IB-HK（对标普）</summary>'));
+  assert.ok(g.includes('<tbody><tr><td>主题投资</td><td>1,200</td><td>500</td><td class="risk-bad">−1,000<small>1,500</small></td></tr><tr><td>美国底仓</td><td>2,600</td><td>3,000</td><td class="risk-ok">+100<small>2,900</small></td></tr><tr><td>防御资产</td><td>−300</td><td>500</td><td class="risk-ok">+400<small>100</small></td></tr></tbody><tfoot><tr><td>合计</td><td>3,500</td><td>4,000</td><td class="risk-bad">−500<small>4,500</small></td></tr></tfoot>'));
+  assert.match(g,/分组怎么读（6 条）/);assert.ok(html.indexOf('ratio-account-shadow')<html.indexOf('ratio-gap-groups'));assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  // Without either, the page is what it was.
+  {const m=build(s=>{delete s.payoutCents;delete s.groups;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/另收派息|ratio-gap-groups/);assert.match(plain,/与标普的差额 −500 ＝/);}
+  // Refused: groups that do not add up, are out of order or out of shape; a payout that is not whole.
+  for(const edit of [s=>{s.groups[0].valueCents++;},s=>{s.groups[1].netCents--;},s=>{s.groups[2].shadowCents+=100;},s=>{s.groups.reverse();},s=>{s.groups[0].name='';},s=>{s.groups[0].extra=1;},s=>{s.groups=[];},s=>{s.payoutCents=1.5;},s=>{s.payoutCents='300';}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
