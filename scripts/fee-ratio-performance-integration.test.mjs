@@ -384,7 +384,9 @@ function total(html){return html.split('<div class="ratio-total-summary">')[1].s
 test('six-class and IB-only targets use distinct existing bases, preserving models',()=>{
  const m=model(),before=structuredClone(m),html=core.render(m);
  assert.deepEqual(gaps(table(html,'ratio-overview-table')),[-1000n,0n,1000n,0n,0n,0n]);
- assert.deepEqual(gaps(table(html,'ratio-stock-table')),[-500n,0n,300n,200n]);
+ // stock-targets:2026-12 — the page shows the targets in force (65, 0, 23, 12 of 10,000), whatever the snapshot's own field says.
+ assert.deepEqual(gaps(table(html,'ratio-stock-table')),[1500n,-2000n,300n,200n]);assert.match(table(html,'ratio-stock-table'),/／65%/);assert.match(table(html,'ratio-stock-table'),/／0%/);assert.doesNotMatch(table(html,'ratio-stock-table'),/／45%|／20%/);
+ assert.deepEqual(m.book.allocation.categories.map(c=>c.targetPct),[45,20,23,12]);
  assert.match(html,/基数：All Together 六类资产总额/);assert.match(html,/基数：仅 IB-HK 四类股票市值合计/);
  assert.deepEqual(m,before);assert.doesNotMatch(html,/-0\.00/);
 });
@@ -407,7 +409,7 @@ test('BigInt allocations conserve every cent for tiny and maximum supported tota
 test('equal remainder assigns cents in fixed classification order and zero never gains a sign',()=>{
  const m=model([10,0,0,0,0,0]);
  assert.deepEqual(gaps(table(core.render(m),'ratio-overview-table')),[-10n,2n,3n,4n,1n,0n]);
- const exact=model([0,15,35,40,8,2],[45,20,23,12]),html=core.render(exact);
+ const exact=model([0,15,35,40,8,2],[65,0,23,12]),html=core.render(exact);
  assert.equal((html.match(/>\(0\.00\)<\/small>/g)||[]).length,10);assert.doesNotMatch(html,/\(-0\.00\)|\(\+0\.00\)/);
 });
 test('missing or invalid comparison basis yields a dash without weakening model validation',()=>{
