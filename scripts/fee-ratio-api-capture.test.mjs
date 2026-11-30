@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import {runRatioApiCapture,RATIO_CAPTURE_BUDGET,RATIO_SHADOW_PLAN,RATIO_BENCHMARK_NAMES,RATIO_ACCOUNT_SHADOW,RATIO_ACCOUNT_BUDGET,RATIO_CAPTURE_CODES,RATIO_CAPTURE_STAGES,RATIO_CAPTURE_GROUPS,RATIO_CAPTURE_VIEW} from './fee-ratio-api-capture.mjs';
+import {runRatioApiCapture,RATIO_CAPTURE_BUDGET,RATIO_SHADOW_PLAN,RATIO_BENCHMARK_NAMES,RATIO_ACCOUNT_SHADOW,RATIO_ACCOUNT_SHADOW_MORE,RATIO_ACCOUNT_BUDGET,RATIO_CAPTURE_CODES,RATIO_CAPTURE_STAGES,RATIO_CAPTURE_GROUPS,RATIO_CAPTURE_VIEW} from './fee-ratio-api-capture.mjs';
 import {RATIO_SCHEDULE_CRON,RATIO_SCHEDULE_PREVIOUS,executeRatioCloud,validateRatioCapture,RATIO_BUCKET,RATIO_OWNER} from './fee-ratio-cloud-runtime.mjs';
 import {validateRatioCloudPlan} from './fee-ratio-cloud-publish.mjs';
 import {createRatioSourceCore} from './fee-ratio-source-core.mjs';
@@ -17,7 +17,7 @@ const SECRET='synthetic-client-secret-not-real',CLIENT='synthetic-client-id-not-
 const FEE={mainSha:'e'.repeat(40),accountingThrough:'2026-11-07',dataSha256:'1'.repeat(64),healthSha256:'2'.repeat(64)};
 const PLAN=(extra={})=>({mode:'publish-api',previousBodySha256:'b'.repeat(64),asOf:D,fee:{...FEE},...extra});
 // The shared synthetic report covers six of its ten members; give the other four a cash row so the report itself names all ten.
-const base=()=>{const c=syntheticCapture();c.view.name=RATIO_CAPTURE_VIEW;c.group.name=c.report.custom_group.name=RATIO_CAPTURE_GROUPS.asset;const seen=new Set([...c.report.holdings,...c.report.cash_accounts].map(r=>r.portfolio.id));
+const base=()=>{const c=syntheticCapture();c.accounts.find(a=>a.name==='Synthetic 6').name='ANTARCTICA';c.accounts.find(a=>a.name==='Synthetic 7').name='UBS';c.view.name=RATIO_CAPTURE_VIEW;c.group.name=c.report.custom_group.name=RATIO_CAPTURE_GROUPS.asset;const seen=new Set([...c.report.holdings,...c.report.cash_accounts].map(r=>r.portfolio.id));
   c.accounts.filter(a=>!seen.has(a.id)).forEach((a,i)=>{c.report.cash_accounts.push({...c.report.cash_accounts[0],id:7100+i,key:7100+i,value:6,portfolio:{id:a.id,consolidated:false,name:a.name}});c.report.value=Math.round(c.report.value*100+600)/100;});return c;};
 const accounts=base().accounts,scopeSha=sha(JSON.stringify(accounts.map(a=>a.name).sort()));
 const dispatch=(plan=PLAN(),extra={})=>{
@@ -96,7 +96,7 @@ const run=async(map=routes(),{plan,env,stubOptions,scope=scopeSha}={})=>{
   const result=await runRatioApiCapture({env:d.env,event:d.event,now:NOW,clock:()=>NOW.getTime(),fetchImpl:s.fetchImpl,onShadow:n=>{shadow=n;},sleep:async ms=>{pauses.push(ms);},...(scope===null?{}:{expectedScopeSha256:scope})});
   return {result,shadow,pauses,...s,...d};
 };
-const leakFree=result=>{const text=JSON.stringify(result);for(const secret of [SECRET,CLIENT,TOKEN,STORAGE,'Synthetic','IB-HK','TQQQ','39000','2020-03-04'])assert.equal(text.includes(secret),false,secret);};
+const leakFree=result=>{const text=JSON.stringify(result);for(const secret of [SECRET,CLIENT,TOKEN,STORAGE,'Synthetic','IB-HK','ANTARCTICA','UBS','TQQQ','39000','2020-03-04'])assert.equal(text.includes(secret),false,secret);};
 
 test('one capture reads fixed routes, builds an API original with performance and pins both objects create-only',async()=>{
   const {result,calls,objects}=await run();
@@ -295,7 +295,7 @@ test('the shadow reading carries each held fund\'s own buys and sells to the rep
   // Dropped whole, with the capture otherwise identical: no benchmark line, a refused line, a line that is not positive, no flows at all.
   for(const extra of [r=>r.delete(chart('2020-03-04')),r=>{r.get(chart('2020-03-04')).lines=[];},r=>{r.get(chart('2020-03-04')).lines[1].values=[0,12000,15000];},r=>{r.get(chart('2020-03-04')).lines[1].values=[10000,10000,10000];},r=>{r.get(chart('2020-03-04')).dates=['2020-03-04',D];},r=>{r.get(chart('2020-03-04')).lines[1].label=LABEL['MXUS.LSE'];},r=>{delete r.get(chart('2020-03-04')).lines[1].label;},r=>{r.get(chart('2020-03-04')).lines.push({type:'BENCHMARK',values:[1,2]});},r=>{for(const url of tradeUrls)for(const t of r.get(url).trades)delete t.value;}]){
     const {result,objects,shadow}=await run(withFlows(extra)),raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
-    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['account','accountDays','accountRequests','accountRetries','days','done','plan','reason','retries','status','track']);assert.equal(shadow.plan,null);
+    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['account','accountDays','accountMore','accountRequests','accountRetries','days','done','plan','reason','retries','status','track']);assert.equal(shadow.plan,null);
     assert.deepEqual([result.status,result.code],['CAPTURED',null]);assert.equal(Object.hasOwn(raw.allocation,'shadow'),false);assert.equal(funds(prepared).some(h=>Object.hasOwn(h,'shadowCents')),false);
     assert.equal(Object.hasOwn(raw.allocation,'monthEnd'),true);
   }
@@ -533,4 +533,36 @@ test('a fund line that fails is asked once more, so one refusal no longer costs 
     assert.deepEqual([got.result.status,got.shadow.status,got.shadow.plan],['CAPTURED','KEPT','HTTP']);}
   // The benchmark line itself is given the same second asking.
   {const got=await run(map(),{stubOptions:{busy:new Map([[chart('SPY.NYSE'),2]])}});assert.deepEqual([got.shadow.status,got.shadow.plan],['KEPT','KEPT']);assert.ok(got.shadow.retries>=1);}
+});
+
+// account-shadow-more:v1 (owner request 2026-11-30). Synthetic figures only.
+test('further accounts are read from the same lines at no extra cost, and one that cannot be read is left out alone',async()=>{
+  const {map,close,shift}=accountFixture(),whole=await run(map());
+  assert.deepEqual(RATIO_ACCOUNT_SHADOW_MORE,['ANTARCTICA','UBS']);assert.equal(whole.shadow.accountMore,0);assert.equal(Object.hasOwn(JSON.parse(whole.objects.get(whole.result.original.name)).allocation,'accountShadows'),false);
+  const tradesOf=(r,name)=>r.get(`${API}/api/v3/portfolios/${accounts.find(a=>a.name===name).id}/trades.json?consolidated=false&end_date=${D}`).trades;
+  const add=(list,rows)=>{for(const [day,kind,value,state='confirmed']of rows)list.push({id:800000+list.length+Math.abs(value),holding_id:1,transaction_date:day,description_code:kind,state,value});};
+  const A=[['2026-10-25','BUY',300],['2026-11-01','SELL',-100],['2026-11-01','BUY',100]],U=[['2026-10-20','BUY',50],['2026-11-08','SELL',-20],[D,'BUY',5]];
+  const got=await run(map(r=>{add(tradesOf(r,'ANTARCTICA'),A);add(tradesOf(r,'UBS'),U);}));
+  assert.deepEqual([got.result.status,got.result.code,got.shadow.account,got.shadow.accountMore],['CAPTURED',null,'KEPT',2]);
+  // Days inside the windows already read cost nothing more.
+  assert.equal(got.result.requests,whole.result.requests);
+  const raw=JSON.parse(got.objects.get(got.result.original.name)),prepared=JSON.parse(got.objects.get(got.result.input.name)),list=raw.allocation.accountShadows;
+  assert.deepEqual(list.map(a=>[a.account,a.through,a.flows.map(x=>[x.date,x.cents])]),[['ANTARCTICA',D,[['2026-10-25',30000]]],['UBS',D,[['2026-10-20',5000],['2026-11-08',-2000],[D,500]]]]);
+  // Growth is the report date's close over the close of the day before the flow, from the same lines as the first account.
+  for(const a of list)for(const l of a.lines)for(const g of l.growth)assert.ok(g.from===D?g.ppm===1000000:Math.abs(g.ppm/1000000-close(l.code,D)/close(l.code,shift(g.from,-1)))<0.0002);
+  const kept=prepared.classification.assetAllocation.accountShadows;assert.deepEqual(kept.map(k=>k.account),['ANTARCTICA','UBS']);
+  for(const [i,k]of kept.entries()){const a=list[i],sum=n=>a.flows.reduce((s,x,j)=>s+x.cents*a.lines[n].growth[j].ppm/1000000,0);
+    assert.deepEqual(Object.keys(k).sort(),['account','netCents','planCents','shadowCents','valueCents']);assert.equal(k.netCents,a.flows.reduce((n,x)=>n+x.cents,0));assert.equal(k.shadowCents,Math.round(sum(0)));
+    assert.equal(k.planCents,Math.round(RATIO_SHADOW_PLAN.reduce((n,p,j)=>n+p[1]*sum(j+1),0)/10000));}
+  // The first account's reading is what it was without them.
+  assert.deepEqual(prepared.classification.assetAllocation.accountShadow,JSON.parse(whole.objects.get(whole.result.input.name)).classification.assetAllocation.accountShadow);assert.deepEqual(raw.allocation.accountShadow,JSON.parse(whole.objects.get(whole.result.original.name)).allocation.accountShadow);
+  createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
+  // One further account with a record that cannot be carried: it alone is left out.
+  {const one=await run(map(r=>{add(tradesOf(r,'ANTARCTICA'),A);add(tradesOf(r,'UBS'),[...U,['2026-11-11','BUY',9,'unconfirmed']]);})),p=JSON.parse(one.objects.get(one.result.input.name)).classification.assetAllocation;
+    assert.deepEqual([one.shadow.account,one.shadow.accountMore,p.accountShadows.map(k=>k.account)],['KEPT',1,['ANTARCTICA']]);assert.deepEqual(p.accountShadows[0],kept[0]);}
+  // Many old days would cost many more windows: the further accounts are left out and nothing else changes.
+  {const old=Array.from({length:RATIO_ACCOUNT_BUDGET.moreWindows+2},(_,i)=>[shift('2021-01-01',i*40),'BUY',10]);
+    const far=await run(map(r=>{add(tradesOf(r,'UBS'),old);})),p=JSON.parse(far.objects.get(far.result.input.name)).classification.assetAllocation;
+    assert.deepEqual([far.result.status,far.shadow.account,far.shadow.accountMore,Object.hasOwn(p,'accountShadows')],['CAPTURED','KEPT',0,false]);assert.equal(far.result.requests,whole.result.requests);
+    assert.deepEqual(p.accountShadow,JSON.parse(whole.objects.get(whole.result.input.name)).classification.assetAllocation.accountShadow);}
 });

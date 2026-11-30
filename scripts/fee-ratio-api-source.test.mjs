@@ -446,7 +446,7 @@ test('a fund may carry a simulated benchmark value, shown as its own folded tabl
   const model=withShadow();await f.ratio.validateModel(model);const html=f.ratio.render(model);
   const hedge=model.classificationSummary.fundDistributions[1].groups[0].holdings,cards=html.split('<section class="card ratio-fund-distribution">');
   // Only the hedge card has it; the evergreen card and everything outside the folded block are byte for byte what they were.
-  assert.equal(html.split('<details class="ratio-shadow">').length,2);assert.doesNotMatch(cards[1],/ratio-shadow/);assert.match(cards[2],/<details class="ratio-shadow"><summary>影子账户 · 标普 500（模拟）<\/summary>/);
+  assert.equal(html.split('<details class="ratio-shadow">').length,2);assert.doesNotMatch(cards[1],/ratio-shadow/);assert.match(cards[2],/<details class="ratio-shadow"><summary>持有期间对照 · 标普 500（模拟）<\/summary>/);
   assert.equal(html.replace(/<details class="ratio-shadow">.*?<\/details><\/details>/,''),before);
   const block=html.slice(html.indexOf('<details class="ratio-shadow">')),money=n=>Math.round(n/100).toLocaleString('en-US');
   const actual=hedge[0].valueCents+hedge[1].valueCents+hedge[2].valueCents;
@@ -468,7 +468,7 @@ test('with the planned mix beside it, the shadow table shows each fund against b
   const build=edit=>{const m=structuredClone(result.model),h=m.classificationSummary.fundDistributions[1].groups[0].holdings;h[0].shadowCents=9000;h[0].planCents=13000;h[1].shadowCents=12000;h[1].planCents=8000;edit?.(h);return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model),h=model.classificationSummary.fundDistributions[1].groups[0].holdings;
   const block=html.slice(html.indexOf('<details class="ratio-shadow">')),usd=n=>Math.round(n/100).toLocaleString('en-US'),actual=h[0].valueCents+h[1].valueCents;
-  assert.match(block,/<summary>影子账户 · 标普 500 与计划组合（模拟）<\/summary>/);assert.ok(block.includes('<table class="ratio-shadow-table ratio-shadow-both"><thead><tr><th>基金</th><th>实际</th><th>对标普</th><th>对计划</th></tr></thead>'));
+  assert.match(block,/<summary>持有期间对照 · 标普 500 与计划组合（模拟）<\/summary>/);assert.ok(block.includes('<table class="ratio-shadow-table ratio-shadow-both"><thead><tr><th>基金</th><th>实际</th><th>对标普</th><th>对计划</th></tr></thead>'));
   assert.ok(block.includes('实际合计 USD '+usd(actual)+'；同样的钱放在标普 500 为 USD 210，放在计划组合为 USD 210；另有 '+(h.length-2)+' 笔未比较。'));
   // Each cell: the difference with its sign and colour, the yardstick's own amount underneath.
   const cell=(a,o)=>'<td class="'+(a-o>=0?'risk-ok':'risk-bad')+'">'+(a-o>=0?'+':'−')+usd(Math.abs(a-o))+'<small>'+usd(o)+'</small></td>';
@@ -565,4 +565,28 @@ test('the long explanations are folded lists of short points, with the words tha
     assert.equal(points.every(p=>p.endsWith('</li>')&&p.length<=75&&!p.includes('<li>')),true);
   }
   const rank=notes.find(n=>n.startsWith('<summary>排名口径'));assert.ok(rank);assert.match(rank,/<li>不做ETF穿透、不乘杠杆倍数。<\/li>/);
+});
+
+// account-shadow-more:v1 (owner request 2026-11-30). Synthetic figures only.
+test('further accounts join the first as rows of one table with their sum, and are refused out of order or without the first',async()=>{
+  // Two of the synthetic accounts that hold nothing carry the further accounts' names for this test.
+  const f=await apiSnapshot(c=>{c.accounts.find(x=>x.name==='Synthetic 6').name='ANTARCTICA';c.accounts.find(x=>x.name==='Synthetic 7').name='UBS';}),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
+  const build=edit=>{const m=structuredClone(result.model);
+    const a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};
+    a.accountShadows=[{account:'ANTARCTICA',valueCents:200000,netCents:180000,shadowCents:190000,planCents:210000},{account:'UBS',valueCents:300000,netCents:290000,shadowCents:330000,planCents:320000}];edit?.(a);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  const only=build(a=>{delete a.accountShadows;});await f.ratio.validateModel(only);const before=f.ratio.render(only);
+  // It follows the first account's block in the stock card and nothing else changes.
+  assert.equal(html.split('<details class="ratio-shadow ratio-whole-shadow">').length,2);assert.equal(html.replace(/<details class="ratio-shadow ratio-whole-shadow">.*?<\/details><\/details>/,''),before);assert.doesNotMatch(before,/ratio-whole-shadow/);
+  const block=html.slice(html.indexOf('<details class="ratio-shadow ratio-whole-shadow">'));
+  assert.ok(block.startsWith('<details class="ratio-shadow ratio-whole-shadow"><summary>影子账户 · 3 个账户合计（模拟）</summary><p class="ratio-shadow-sum">净投入 USD 8,200，现值 USD 9,000；同样的钱放在标普 500 为 USD 9,700，放在计划组合为 USD 9,100。</p>'));
+  assert.ok(block.includes('<tbody><tr><td>IB-HK</td><td>4,000</td><td class="risk-bad">−500<small>4,500</small></td><td class="risk-ok">+200<small>3,800</small></td></tr><tr><td>ANTARCTICA</td><td>2,000</td><td class="risk-ok">+100<small>1,900</small></td><td class="risk-bad">−100<small>2,100</small></td></tr><tr><td>UBS</td><td>3,000</td><td class="risk-bad">−300<small>3,300</small></td><td class="risk-bad">−200<small>3,200</small></td></tr></tbody>'));
+  assert.ok(block.includes('<tfoot><tr><td>合计</td><td>9,000</td><td class="risk-bad">−700<small>9,700</small></td><td class="risk-bad">−100<small>9,100</small></td></tr></tfoot>'));
+  assert.match(block,/这是模拟，不是 Sharesight 的原值。仅供比较，不构成买卖建议。/);assert.match(block,/同一天卖出一只、买入另一只，影子不动。/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  // One further account alone is fine.
+  {const m=build(a=>{a.accountShadows.pop();});await f.ratio.validateModel(m);assert.match(f.ratio.render(m),/<summary>影子账户 · 2 个账户合计（模拟）<\/summary>/);}
+  // Refused: out of order, twice, a name outside the list, the first account missing, an empty list, an extra key, a figure that is not whole.
+  for(const edit of [a=>{a.accountShadows.reverse();},a=>{a.accountShadows[1]={...a.accountShadows[0]};},a=>{a.accountShadows[0].account='NOAH-HK';},a=>{delete a.accountShadow;},a=>{a.accountShadows=[];},a=>{a.accountShadows[0].extra=1;},a=>{a.accountShadows[1].planCents=1.5;},a=>{a.accountShadows[1].valueCents=-1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
+  // The fund tables say what they answer.
+  assert.doesNotMatch(html,/<summary>影子账户 · 标普/);
 });
