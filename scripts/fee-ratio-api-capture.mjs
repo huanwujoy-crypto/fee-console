@@ -34,7 +34,11 @@ export const RATIO_CAPTURE_STAGES=Object.freeze(['ADMISSION','TOKEN','VIEWS','PO
 export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze({days:100,parallel:5,latestStartMs:320000,retryPauseMs:12000,retries:8});
 // shadow-plan:v1 — the owner's planned stock mix as a second yardstick, in basis points. QQQ stands in for EQAC and EFA for
 // EXUS: the provider has no usable benchmark line for the first and none before 2024 for the second.
-export const RATIO_SHADOW_PLAN=Object.freeze([['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]].map(Object.freeze));
+// plan-mix:2026-12 (owner decision 2026-11-30) — the planned mix no longer adds to technology beyond what the broad
+// index holds: the two managed accounts are almost wholly technology already, with leverage. The 65% that is the
+// United States goes to the broad and the small-company funds in their earlier proportion (88 to 12). The part that
+// stood for technology stays in the list at nothing, so every stored shape keeps its five parts.
+export const RATIO_SHADOW_PLAN=Object.freeze([['MXUS.LSE',5720],['USSC.LSE',780],['QQQ.NASDAQ',0],['EFA.NYSE',2300],['EIMI.LSE',1200]].map(Object.freeze));
 // benchmark-name:v1 — the provider answers a large account's chart from a cache that ignores which benchmark was asked,
 // so a line is only accepted when the provider's own name for it is the asked benchmark's. Seen on the first real run.
 export const RATIO_BENCHMARK_NAMES=Object.freeze({'SPY.NYSE':'S&P 500','MXUS.LSE':'MSCI USA UCITS','USSC.LSE':'MSCI USA Small Cap','QQQ.NASDAQ':'QQQ','EFA.NYSE':'MSCI EAFE','EIMI.LSE':'MSCI EM IMI'});

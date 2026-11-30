@@ -719,3 +719,15 @@ test('the quarterly Sharpe figure and the month-to-month correlation show when e
   // Refused: out of range or not whole.
   for(const edit of [r=>{r.scopes[0].rows[0].autoCenti=101;},r=>{r.scopes[0].rows[0].autoCenti=0.5;},r=>{r.scopes[0].rows[2].quarterSharpeCenti=100001;},r=>{r.scopes[0].rows[2].quarterSharpeCenti='1';}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
+
+// plan-mix:2026-12 (owner decision 2026-11-30). Synthetic figures only.
+test('the notes describe the mix the amounts were worked out with: the earlier one for a snapshot without the mark',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
+  const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};a.planRebalance='yearly';edit?.(a);return m;};
+  // What is live when this page ships: no mark, so the earlier mix is named, technology part and all.
+  const old=build();await f.ratio.validateModel(old);const before=f.ratio.render(old);
+  assert.match(before,/计划组合＝MXUS 39\.6%、USSC 5\.4%、QQQ 20%、EFA 23%、EIMI 12%，每年年初按此比例再平衡一次；QQQ 代替 EQAC、EFA 代替 EXUS。/);assert.doesNotMatch(before,/57\.2%/);
+  const now=build(a=>{a.planMix='2026-12';});await f.ratio.validateModel(now);const html=f.ratio.render(now);
+  assert.match(html,/计划组合＝MXUS 57\.2%、USSC 7\.8%、EFA 23%、EIMI 12%（不再额外加美国科技），每年年初按此比例再平衡一次；EFA 代替 EXUS。/);{const note=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));assert.doesNotMatch(note.slice(0,note.indexOf('</details></details>')),/QQQ|EQAC/);}
+  for(const bad of ['2026-11',1,''])await assert.rejects(f.ratio.validateModel(build(a=>{a.planMix=bad;})));
+});
