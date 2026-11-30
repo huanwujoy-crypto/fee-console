@@ -66,7 +66,9 @@ export function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
           if(!exact(s,['account','valueCents','netCents','shadowCents','planCents',...(Object.hasOwn(s||{},'rateBp')?['rateBp']:[]),...(Object.hasOwn(s||{},'payoutCents')?['payoutCents']:[]),...(Object.hasOwn(s||{},'groups')?['groups']:[])])||Object.hasOwn(s||{},'rateBp')&&(!Array.isArray(s.rateBp)||s.rateBp.length!==3||s.rateBp.some(n=>!Number.isSafeInteger(n)||Math.abs(n)>1000000))||Object.hasOwn(s||{},'payoutCents')&&(!Number.isSafeInteger(s.payoutCents)||Math.abs(s.payoutCents)>1e14)||Object.hasOwn(s||{},'groups')&&(!Array.isArray(s.groups)||s.groups.length<1||s.groups.length>60||s.groups.some((g,i)=>!exact(g,['name','valueCents','netCents','shadowCents'])||typeof g.name!=='string'||!g.name||g.name.length>80||i>0&&g.name<=s.groups[i-1].name||![g.valueCents,g.netCents,g.shadowCents].every(whole))||s.groups.reduce((n,g)=>n+g.valueCents,0)!==s.valueCents||s.groups.reduce((n,g)=>n+g.netCents,0)!==s.netCents||Math.abs(s.groups.reduce((n,g)=>n+g.shadowCents,0)-s.shadowCents)>s.groups.length+1)||s.account!=='IB-HK'||!accounts.has(s.account)||!cents(s.valueCents)||![s.netCents,s.shadowCents,s.planCents].every(whole))fail();
         }
         // rate:v1 — the accounts together: present exactly when there are further accounts, and equal to their amounts added.
-        if(Object.hasOwn(a,'accountShadowSum')!==Object.hasOwn(a,'accountShadows'))fail();
+        // (A snapshot published before rate:v1 has the further accounts without the sum, and must still be read: the sum is
+        // optional beside them, and never present without them.)
+        if(Object.hasOwn(a,'accountShadowSum')&&!Object.hasOwn(a,'accountShadows'))fail();
         if(Object.hasOwn(a,'accountShadowSum')){
           const t=a.accountShadowSum,all=[a.accountShadow,...(Array.isArray(a.accountShadows)?a.accountShadows:[])];
           if(!exact(t,['valueCents','netCents','shadowCents','planCents',...(Object.hasOwn(t||{},'payoutCents')?['payoutCents']:[]),...(Object.hasOwn(t||{},'rateBp')?['rateBp']:[])])||all.some(x=>Object.hasOwn(x||{},'payoutCents')!==Object.hasOwn(t||{},'payoutCents'))||Object.hasOwn(t,'rateBp')&&(!Array.isArray(t.rateBp)||t.rateBp.length!==3||t.rateBp.some(n=>!Number.isSafeInteger(n)||Math.abs(n)>1000000))
@@ -401,7 +403,7 @@ export function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
     // account-shadow-more:v1 — the first account and the further ones as rows of one table, with their sum.
     const wholeRows=accountShadow&&Object.hasOwn(asset,'accountShadows')?[accountShadow,...asset.accountShadows]:null;
     const wholeBlock=wholeRows?(()=>{
-      const t=asset.accountShadowSum;
+      const t=Object.hasOwn(asset,'accountShadowSum')?asset.accountShadowSum:Object.fromEntries(['valueCents','netCents','shadowCents','planCents'].map(k=>[k,wholeRows.reduce((n,r)=>n+r[k],0)]));
       const row=(name,r,tag)=>'<tr><'+tag+'>'+name+'</'+tag+'><td>'+accountUsd(r.valueCents)+'</td>'+accountCell(had(r),r.shadowCents)+accountCell(had(r),r.planCents)+'</tr>';
       return '<details class="ratio-shadow ratio-whole-shadow"><summary>影子账户 · '+wholeRows.length+' 个账户合计（模拟）</summary><p class="ratio-shadow-sum">净投入 USD '+accountUsd(t.netCents)+'，现值 USD '+accountUsd(t.valueCents)+paidNote(t)+'；同样的钱放在标普 500 为 USD '+accountUsd(t.shadowCents)+'，放在计划组合为 USD '+accountUsd(t.planCents)+'。</p>'+rateLine(t)+'<table class="ratio-shadow-table ratio-shadow-both"><thead><tr><th>账户</th><th>现值</th><th>对标普</th><th>对计划</th></tr></thead><tbody>'+wholeRows.map(r=>row(esc(r.account),r,'td')).join('')+'</tbody><tfoot>'+row('合计',t,'td')+'</tfoot></table><details class="fold-note"><summary>合计怎么读（5 条）</summary><ol><li>这是模拟，不是 Sharesight 的原值。仅供比较，不构成买卖建议。</li><li>算法与上面单个账户的影子相同，各账户分别计算后相加。</li><li>影子只跟随每个账户每天的净买卖额：同一天卖出一只、买入另一只，影子不动。</li><li>卖出后隔几天才再买入的，影子也在场外等同样的天数。</li><li>基金净值更新滞后于股市；已收到的派息计入实际一侧，税费和交易成本不计入。</li></ol></details></details>';
     })():'';
