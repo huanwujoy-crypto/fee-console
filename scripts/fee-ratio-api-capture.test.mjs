@@ -310,7 +310,7 @@ test('the planned stock mix is a second yardstick on top of the benchmark readin
   const lineOf=(end,mid=12000,code='SPY.NYSE')=>({dates:['2020-03-04','2023-01-01',D],lines:[{label:'x',type:'PORTFOLIO',values:[10000,10500,11000]},{label:LABEL[code],type:'BENCHMARK',values:[10000,mid,end]}]});
   const tradeUrls=accounts.map(a=>`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`);
   // Five parts in basis points that add to the whole; QQQ and EFA stand in for the two the provider cannot supply.
-  assert.deepEqual(RATIO_SHADOW_PLAN.map(p=>[...p]),[['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]]);assert.equal(RATIO_SHADOW_PLAN.reduce((n,p)=>n+p[1],0),10000);
+  assert.deepEqual(RATIO_SHADOW_PLAN.map(p=>[...p]),[['MXUS.LSE',5720],['USSC.LSE',780],['QQQ.NASDAQ',0],['EFA.NYSE',2300],['EIMI.LSE',1200]]);assert.equal(RATIO_SHADOW_PLAN.reduce((n,p)=>n+p[1],0),10000);assert.equal(RATIO_SHADOW_PLAN.reduce((n,p)=>n+p[1],0),10000);
   const ends={'MXUS.LSE':20000,'USSC.LSE':10000,'QQQ.NASDAQ':30000,'EFA.NYSE':12000,'EIMI.LSE':5000};
   const withPlan=(extra=()=>{})=>routes((r,b)=>{
     for(const url of tradeUrls)for(const t of r.get(url).trades)t.value=100;
@@ -321,8 +321,8 @@ test('the planned stock mix is a second yardstick on top of the benchmark readin
   assert.equal(result.status,'CAPTURED');{const {status,reason,days,done,plan}=shadow;assert.deepEqual({status,reason,days,done,plan},{status:'KEPT',reason:null,days:1,done:1,plan:'KEPT'});}assert.equal(calls.filter(c=>c.url.includes('performance_index_chart')&&c.url.includes('/'+carrier+'/')).length,7);assert.match(String(shadow.rebalance),/^(HTTP|OTHER|BENCHMARK)$/);
   const raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
   assert.deepEqual(raw.allocation.shadow.plan.parts.map(p=>[p.code,p.bp,p.growth]),Object.entries(ends).map(([code,end],i)=>[code,RATIO_SHADOW_PLAN[i][1],[{from:'2020-03-04',ppm:end*100}]]));
-  // 100.00 in the mix: 0.396×2 + 0.054×1 + 0.2×3 + 0.23×1.2 + 0.12×0.5 = 1.782 times.
-  assert.equal(funds(prepared).every(h=>h.shadowCents===15000&&h.planCents===17820),true);
+  // 100.00 in the mix (plan-mix:2026-12): 0.572×2 + 0.078×1 + 0×3 + 0.23×1.2 + 0.12×0.5 = 1.558 times.
+  assert.equal(funds(prepared).every(h=>h.shadowCents===15000&&h.planCents===15580),true);assert.equal(prepared.classification.assetAllocation.planMix,'2026-12');
   createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
   // One part missing, refused, without prices at all, or without prices for its first stretch: the plan is dropped, the benchmark reading stays.
   for(const extra of [r=>r.delete(chart('2020-03-04','EFA.NYSE')),r=>{r.get(chart('2020-03-04','QQQ.NASDAQ')).lines=[];},r=>{r.get(chart('2020-03-04','USSC.LSE')).lines[1].label=LABEL['MXUS.LSE'];},r=>{r.get(chart('2020-03-04','MXUS.LSE')).lines[1].values=[10000,10000,10000];},r=>{const c=r.get(chart('2020-03-04','EIMI.LSE'));c.dates=['2020-03-04','2020-06-01',D];c.lines[1].values=[10000,10000,12000];c.lines[0].values=[1,1,1];}]){

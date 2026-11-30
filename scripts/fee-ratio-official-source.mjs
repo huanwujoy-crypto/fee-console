@@ -172,7 +172,7 @@ export function createOfficialRatioSourceCore(){
     // plan-rebalance:v1 (owner request 2026-11-30) — the planned mix is put back to its fixed parts at the start of each
     // year. Besides each flow's own growth that takes each part's growth from every 1 January to the report date; growth
     // between two days is the quotient of two such figures. Without them the mix is bought and held, as before.
-    const MIX=[3960,540,2000,2300,1200],anchors=api&&Object.hasOwn(raw,'planAnchors')?(()=>{
+    const MIX=[5720,780,0,2300,1200],anchors=api&&Object.hasOwn(raw,'planAnchors')?(()=>{
       const p=raw.planAnchors,CODES=['MXUS.LSE','USSC.LSE','QQQ.NASDAQ','EFA.NYSE','EIMI.LSE'],ok=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
       if(!includeAssetAllocation||!exact(p,['through','dates','parts'])||p.through!==c.asOf||!Array.isArray(p.dates)||p.dates.length<1||p.dates.length>40||!Array.isArray(p.parts)||p.parts.length!==CODES.length)fail();
       if(!Object.hasOwn(raw,'accountShadow')&&!Object.hasOwn(raw.shadow||{},'plan'))fail();
@@ -203,7 +203,7 @@ export function createOfficialRatioSourceCore(){
       line(s.growth,growth);
       // shadow-plan:v1 — the owner's planned stock mix as a second yardstick: fixed parts in basis points, each with its own
       // line, bought on the flow's day and held. QQQ stands in for EQAC and EFA for EXUS, whose own lines the provider lacks.
-      const PLAN=[['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]],plan=Object.hasOwn(s,'plan')?[]:null,planSums=new Map();
+      const PLAN=[['MXUS.LSE',5720],['USSC.LSE',780],['QQQ.NASDAQ',0],['EFA.NYSE',2300],['EIMI.LSE',1200]],plan=Object.hasOwn(s,'plan')?[]:null,planSums=new Map();
       if(plan){
         if(!exact(s.plan,['parts'])||!Array.isArray(s.plan.parts)||s.plan.parts.length!==PLAN.length)fail();
         for(const [i,p]of s.plan.parts.entries()){if(!exact(p,['code','bp','growth'])||p.code!==PLAN[i][0]||p.bp!==PLAN[i][1])fail();plan.push(line(p.growth,new Map()));}
@@ -228,7 +228,7 @@ export function createOfficialRatioSourceCore(){
     // flow of each day carried to the report date by the benchmark's line and by each part of the planned mix. What is kept
     // is four amounts: what the account's holdings are worth, the net money put into them, and that money's two shadows.
     if(api&&Object.hasOwn(raw,'accountShadow')){
-      const PARTS=[['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]],ppm=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
+      const PARTS=[['MXUS.LSE',5720],['USSC.LSE',780],['QQQ.NASDAQ',0],['EFA.NYSE',2300],['EIMI.LSE',1200]],ppm=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
       // rate:v1 (owner question 2026-11-30) — the yearly rate at which an account's flows would have grown to a given
       // amount: what a sum is worth says little without how long the money was there. Days are compounded one by one with
       // multiplications only, so every engine arrives at the same figure, and the daily rate is found by halving.
@@ -308,6 +308,9 @@ export function createOfficialRatioSourceCore(){
       classification.assetAllocation.accountShadow={...kept,groups};
     }
     if(anchors)classification.assetAllocation.planRebalance='yearly';
+    // plan-mix:2026-12 — which mix the planned amounts were worked out with, so the page describes the mix that was used
+    // and not the one its own code happens to know. A snapshot without the mark was worked out with the mix before it.
+    if(includeAssetAllocation&&api&&(Object.hasOwn(raw,'accountShadow')||Object.hasOwn(raw.shadow||{},'plan')))classification.assetAllocation.planMix='2026-12';
     // risk-monthly:v1 (owner request 2026-11-30) — monthly returns of each tracked account and of the same money in the
     // benchmark and in the planned mix, and four measures drawn from each: yearly volatility, the Sharpe figure over a
     // fixed 4% a year, the deepest fall from a month-end high, and the worst month. A month's return is what the month
