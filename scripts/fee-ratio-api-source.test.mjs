@@ -499,8 +499,8 @@ test('the stock card may show one account\'s holdings against what the same mone
   const build=edit=>{const m=structuredClone(result.model);m.classificationSummary.assetAllocation.accountShadow={account:'IB-HK',valueCents:431500000,netCents:396500000,shadowCents:473000000,planCents:428000000};edit?.(m.classificationSummary.assetAllocation.accountShadow);return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
   // It closes the stock card and nothing else changes.
-  assert.equal(html.split('<details class="ratio-shadow ratio-account-shadow">').length,2);assert.equal(html.replace(/<details class="ratio-shadow ratio-account-shadow">.*?<\/details><\/details>/,''),before);
-  const card=html.slice(html.indexOf('<section class="card ratio-stock-allocation">'));assert.ok(card.slice(0,card.indexOf('</section>')).includes('<summary>影子账户 · IB-HK（模拟）</summary>'));
+  assert.equal(html.split('<details class="ratio-shadow ratio-account-shadow">').length,2);assert.equal(html.replace(/<section class="card ratio-compare">.*?<\/section>/,''),before);
+  const card=html.slice(html.indexOf('<section class="card ratio-compare">'));assert.ok(card.slice(0,card.indexOf('</section>')).includes('<summary>影子账户 · IB-HK（模拟）</summary>'));
   assert.ok(html.includes('净投入证券 USD 3,965,000，现值 USD 4,315,000；同样的钱放在标普 500 为 USD 4,730,000，放在计划组合为 USD 4,280,000。'));
   // Behind one yardstick, ahead of the other: each cell says which, with the yardstick's own amount underneath.
   assert.ok(html.includes('<tbody><tr><td>IB-HK</td><td>4,315,000</td><td class="risk-bad">−415,000<small>4,730,000</small></td><td class="risk-ok">+35,000<small>4,280,000</small></td></tr></tbody>'));
@@ -620,4 +620,24 @@ test('the monthly measures show as one small table per scope under the account c
   // Refused: without the account reading, an unknown or misplaced scope, two rows, a figure out of range or not whole, another rate, too few months, dates out of order.
   for(const edit of [(r,a)=>{delete a.accountShadow;},r=>{r.scopes[0].name='NOAH-HK';},r=>{r.scopes.reverse();},r=>{r.scopes[0].rows.pop();},r=>{r.scopes[0].rows[0].drawdownBp=10001;},r=>{r.scopes[0].rows[1].volBp=-1;},r=>{r.scopes[1].rows[2].sharpeCenti=0.5;},
     r=>{r.riskFreeBp=300;},r=>{r.months=12;},r=>{r.from='2026-10-31';},r=>{r.to=asOf;},r=>{r.scopes=[];},r=>{r.scopes[0].months=54;},r=>{r.scopes[1].months=12;},r=>{r.scopes[0].rows[0].extra=1;},r=>{r.scopes[0].name='UBS';r.scopes[1].name='ANTARCTICA';}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});
+
+// compare-card:v1 and account-shadow-apart:v1 (2026-11-30). Synthetic figures only.
+test('the comparison is a card of its own after the stock card, and accounts shown apart sit in it without joining the sum',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),asOf=result.model.classificationSummary.asOf,plainHtml=f.ratio.render(result.model);
+  assert.doesNotMatch(plainHtml,/ratio-compare/);
+  const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};
+    a.accountShadowsApart=[{account:'NOAH-HK',valueCents:900000,netCents:500000,shadowCents:1200000,planCents:800000}];edit?.(a);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  // One card, right after the stock card and before the fund cards; the stock card itself is as it was.
+  assert.equal(html.split('<section class="card ratio-compare">').length,2);assert.equal(html.replace(/<section class="card ratio-compare">.*?<\/section>/,''),plainHtml);
+  const card=html.slice(html.indexOf('<section class="card ratio-compare">'));
+  assert.ok(card.startsWith('<section class="card ratio-compare"><h2>机会成本对照</h2><p>模拟 · 截至 '+asOf+' · 同样的钱若放在标普 500 或计划组合</p><details class="ratio-shadow ratio-account-shadow">'));
+  assert.ok(html.indexOf('ratio-stock-allocation')<html.indexOf('ratio-compare'));assert.ok(html.indexOf('ratio-compare')<html.indexOf('ratio-fund-distribution'));
+  const block=card.slice(card.indexOf('<details class="ratio-shadow ratio-apart-shadow">'));
+  assert.ok(block.startsWith('<details class="ratio-shadow ratio-apart-shadow"><summary>另列 · NOAH-HK（模拟）</summary><p class="ratio-shadow-sum">以 PE/VC 为主，估值滞后；只比金额，不计入上面的合计和风险指标。</p>'));
+  assert.ok(block.includes('<tbody><tr><td>NOAH-HK<small>净投入 5,000</small></td><td>9,000</td><td class="risk-bad">−3,000<small>12,000</small></td><td class="risk-ok">+1,000<small>8,000</small></td></tr></tbody></table>'));
+  assert.doesNotMatch(block.slice(0,block.indexOf('</table>')),/<tfoot>/);assert.match(block,/另列怎么读（5 条）/);assert.doesNotMatch(html,/ratio-whole-shadow|NaN|undefined|Infinity/);
+  // Refused: without the first account, an account of the other list, twice, an empty list, a figure that is not whole.
+  for(const edit of [a=>{delete a.accountShadow;},a=>{a.accountShadowsApart[0].account='IB-HK';},a=>{a.accountShadowsApart.push({...a.accountShadowsApart[0]});},a=>{a.accountShadowsApart=[];},a=>{a.accountShadowsApart[0].shadowCents=0.5;},a=>{a.accountShadowsApart[0].extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
