@@ -335,6 +335,20 @@ export function createOfficialRatioSourceCore(){
         for(const [j,f]of a.flows.entries())for(let k=0;k<n;k++)if(f.date<=R.months[k]){bench[k]+=f.cents*a.lines[0].growth[j].ppm/R.growth[0].ppm[k];plan[k]+=f.cents*mixAt(f.date,MIX.map((_,p)=>a.lines[p+1].growth[j].ppm),k);}
         return {name:a.account,flows:a.flows.filter(f=>f.date<=R.months[n-1]),series:[actual,bench,plan]};
       });
+      // risk-quarterly:v1 (owner question 2026-11-30) — two further figures that say whether a calm line is calm or only
+      // reported slowly: the Sharpe figure once more over quarters (three months compounded, counted back from the last
+      // month, at least eight of them), and how far one month's return follows the month before. Smoothed values show as
+      // a clearly positive figure there and as a quarterly Sharpe well below the monthly one.
+      const more=(row,r,mean)=>{
+        const out={...row},spread=r.reduce((a,b)=>a+(b-mean)**2,0);
+        if(spread>0){const auto=Math.round(r.slice(1).reduce((a,b,i)=>a+(b-mean)*(r[i]-mean),0)/spread*100);if(Number.isSafeInteger(auto)&&Math.abs(auto)<=100)out.autoCenti=auto;}
+        const q=Math.floor(r.length/3);
+        if(q>=8){
+          const rq=Array.from({length:q},(_,j)=>{const at=r.length-3*(q-j);return (1+r[at])*(1+r[at+1])*(1+r[at+2])-1;}),mq=rq.reduce((a,b)=>a+b,0)/q,sq=Math.sqrt(rq.reduce((a,b)=>a+(b-mq)**2,0)/(q-1));
+          const sharpe=sq>0?Math.round((mq-0.01)/sq*2*100):null;if(Number.isSafeInteger(sharpe)&&Math.abs(sharpe)<=100000)out.quarterSharpeCenti=sharpe;
+        }
+        return out;
+      };
       const measure=(values,flows)=>{
         // A scope is measured from the month of its own first flow: before it there is nothing to measure.
         const r=[],begin=R.months.findIndex(x=>flows.some(f=>f.date<=x));if(begin<0||n-begin<13)return null;
@@ -347,7 +361,7 @@ export function createOfficialRatioSourceCore(){
         const mean=r.reduce((a,b)=>a+b,0)/r.length,sd=Math.sqrt(r.reduce((a,b)=>a+(b-mean)**2,0)/(r.length-1));if(!(sd>0))return null;
         let index=1,peak=1,fall=0;for(const x of r){index*=1+x;if(index>peak)peak=index;if(1-index/peak>fall)fall=1-index/peak;}
         const row={volBp:Math.round(sd*Math.sqrt(12)*10000),sharpeCenti:Math.round((mean-0.04/12)/sd*Math.sqrt(12)*100),drawdownBp:Math.round(fall*10000),worstBp:Math.round(Math.min(...r)*10000)};
-        return Object.values(row).every(Number.isSafeInteger)&&row.volBp<=1000000&&Math.abs(row.sharpeCenti)<=100000&&row.drawdownBp<=10000&&Math.abs(row.worstBp)<=1000000?{months:r.length,row}:null;
+        return Object.values(row).every(Number.isSafeInteger)&&row.volBp<=1000000&&Math.abs(row.sharpeCenti)<=100000&&row.drawdownBp<=10000&&Math.abs(row.worstBp)<=1000000?{months:r.length,row:more(row,r,mean)}:null;
       };
       if(lines.length>1)lines.push({name:'合计',flows:lines.flatMap(l=>l.flows),series:[0,1,2].map(s=>Array.from({length:n},(_,k)=>lines.reduce((sum,l)=>sum+l.series[s][k],0)))});
       const scopes=[];
