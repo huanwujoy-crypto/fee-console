@@ -124,7 +124,7 @@ export function createOfficialRatioSourceCore(){
     // it can only ever produce the direct secondary ranking.
     const api=raw?.schemaVersion===RAW_API;let c,e,sources;
     if(api){
-      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(raw||{},'shadow')?['shadow']:[]),...(Object.hasOwn(raw||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(raw||{},'accountShadow')?['accountShadow']:[]),...(Object.hasOwn(raw||{},'accountShadows')?['accountShadows']:[]),...(Object.hasOwn(raw||{},'planAnchors')?['planAnchors']:[])])
+      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(raw||{},'shadow')?['shadow']:[]),...(Object.hasOwn(raw||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(raw||{},'accountShadow')?['accountShadow']:[]),...(Object.hasOwn(raw||{},'accountShadows')?['accountShadows']:[]),...(Object.hasOwn(raw||{},'planAnchors')?['planAnchors']:[]),...(Object.hasOwn(raw||{},'riskMonthly')?['riskMonthly']:[])])
         ||!exact(raw.source,['provider','view','transport'])||raw.source.provider!=='Sharesight'||raw.source.view!=='All Together'||raw.source.transport!=='official-api'
         ||!hex(sourceSha256)||!Number.isSafeInteger(sourceBytes)||sourceBytes<1||sourceBytes>5*1024*1024||directSecondary!==true
         ||!Array.isArray(raw.accounts)||raw.accounts.length!==10||!raw.accounts.every(text)||new Set(raw.accounts).size!==10
@@ -254,6 +254,52 @@ export function createOfficialRatioSourceCore(){
       }
     }else if(Object.hasOwn(raw||{},'accountShadows'))fail();
     if(anchors)classification.assetAllocation.planRebalance='yearly';
+    // risk-monthly:v1 (owner request 2026-11-30) — monthly returns of each tracked account and of the same money in the
+    // benchmark and in the planned mix, and four measures drawn from each: yearly volatility, the Sharpe figure over a
+    // fixed 4% a year, the deepest fall from a month-end high, and the worst month. A month's return is what the month
+    // added beyond the money put in, over the opening amount plus that money weighted by the days it was there.
+    if(api&&Object.hasOwn(raw,'riskMonthly')){
+      const R=raw.riskMonthly,CODES=['SPY.NYSE','MXUS.LSE','USSC.LSE','QQQ.NASDAQ','EFA.NYSE','EIMI.LSE'],ok=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
+      const tracked=[raw.accountShadow,...(raw.accountShadows||[])],next=x=>new Date(Date.parse(x+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+      if(!includeAssetAllocation||!Object.hasOwn(raw,'accountShadow')||!exact(R,['through','months','accounts','growth'])||R.through!==c.asOf||!Array.isArray(R.months)||R.months.length<13||R.months.length>240
+        ||!Array.isArray(R.accounts)||R.accounts.length!==tracked.length||!Array.isArray(R.growth)||R.growth.length!==CODES.length)fail();
+      const n=R.months.length,first=tracked.map(a=>a.flows[0].date).sort()[0];
+      for(const [k,x]of R.months.entries())if(!date(x)||x>=c.asOf||next(x).slice(8)!=='01'||k>0&&next(R.months[k-1]).slice(0,7)!==x.slice(0,7))fail();
+      if(R.months[0].slice(0,7)!==first.slice(0,7))fail();
+      for(const [i,a]of R.accounts.entries())if(!exact(a,['account','cents'])||a.account!==tracked[i].account||!Array.isArray(a.cents)||a.cents.length!==n||a.cents.some(v=>!Number.isSafeInteger(v)||Math.abs(v)>1e14))fail();
+      for(const [k,g]of R.growth.entries())if(!exact(g,['code','ppm'])||g.code!==CODES[k]||!Array.isArray(g.ppm)||g.ppm.length!==n||!g.ppm.every(ok))fail();
+      // What one unit put into the mix on a day was worth at month k's end: the same quotients, stopping at that month.
+      const mixAt=(from,g,k)=>{
+        const to=i=>R.growth[i+1].ppm[k],stops=anchors?anchors.dates.map((x,j)=>j).filter(j=>anchors.dates[j]>from&&anchors.dates[j]<=R.months[k]):[];
+        if(!stops.length)return MIX.reduce((sum,bp,i)=>sum+bp*g[i]/to(i),0)/10000;
+        let grown=MIX.reduce((sum,bp,i)=>sum+bp*g[i]/anchors.ppm[i][stops[0]],0)/10000;
+        for(let j=1;j<stops.length;j++)grown*=MIX.reduce((sum,bp,i)=>sum+bp*anchors.ppm[i][stops[j-1]]/anchors.ppm[i][stops[j]],0)/10000;
+        return grown*MIX.reduce((sum,bp,i)=>sum+bp*anchors.ppm[i][stops.at(-1)]/to(i),0)/10000;
+      };
+      const lines=tracked.map((a,i)=>{
+        const actual=R.accounts[i].cents,bench=Array(n).fill(0),plan=Array(n).fill(0);
+        for(const [j,f]of a.flows.entries())for(let k=0;k<n;k++)if(f.date<=R.months[k]){bench[k]+=f.cents*a.lines[0].growth[j].ppm/R.growth[0].ppm[k];plan[k]+=f.cents*mixAt(f.date,MIX.map((_,p)=>a.lines[p+1].growth[j].ppm),k);}
+        return {name:a.account,flows:a.flows.filter(f=>f.date<=R.months[n-1]),series:[actual,bench,plan]};
+      });
+      const measure=(values,flows)=>{
+        // A scope is measured from the month of its own first flow: before it there is nothing to measure.
+        const r=[],begin=R.months.findIndex(x=>flows.some(f=>f.date<=x));if(begin<0||n-begin<13)return null;
+        for(let k=begin;k<n;k++){
+          const open=k?values[k-1]:0,from=k?R.months[k-1]:'0000-00-00',days=Number(R.months[k].slice(8));let put=0,weighted=0;
+          for(const f of flows)if(f.date>from&&f.date<=R.months[k]){put+=f.cents;weighted+=f.cents*(days-Number(f.date.slice(8))+1)/days;}
+          const base=open+weighted;if(!(base>0))return null;
+          r.push((values[k]-open-put)/base);
+        }
+        const mean=r.reduce((a,b)=>a+b,0)/r.length,sd=Math.sqrt(r.reduce((a,b)=>a+(b-mean)**2,0)/(r.length-1));if(!(sd>0))return null;
+        let index=1,peak=1,fall=0;for(const x of r){index*=1+x;if(index>peak)peak=index;if(1-index/peak>fall)fall=1-index/peak;}
+        const row={volBp:Math.round(sd*Math.sqrt(12)*10000),sharpeCenti:Math.round((mean-0.04/12)/sd*Math.sqrt(12)*100),drawdownBp:Math.round(fall*10000),worstBp:Math.round(Math.min(...r)*10000)};
+        return Object.values(row).every(Number.isSafeInteger)&&row.volBp<=1000000&&Math.abs(row.sharpeCenti)<=100000&&row.drawdownBp<=10000&&Math.abs(row.worstBp)<=1000000?{months:r.length,row}:null;
+      };
+      if(lines.length>1)lines.push({name:'合计',flows:lines.flatMap(l=>l.flows),series:[0,1,2].map(s=>Array.from({length:n},(_,k)=>lines.reduce((sum,l)=>sum+l.series[s][k],0)))});
+      const scopes=[];
+      for(const l of lines){const got=l.series.map(v=>measure(v,l.flows));if(got.every(Boolean))scopes.push({name:l.name,months:got[0].months,rows:got.map(g=>g.row)});}
+      if(scopes.length)classification.assetAllocation.risk={from:R.months[0],to:R.months[n-1],months:n,riskFreeBp:400,scopes};
+    }
     // plan-track:v1 (owner question 2026-11-29) — one account's own index line, time-weighted, beside the benchmark and the
     // planned mix over the same window. The provider's lines are kept as growth figures; only the mix is combined here.
     if(api&&Object.hasOwn(raw,'planTrack')){
@@ -272,7 +318,7 @@ export function createOfficialRatioSourceCore(){
     if(api&&Object.hasOwn(raw,'monthEnd')){
       const m=raw.monthEnd,next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
       if(!includeAssetAllocation||!exact(m,['reportSha256','classification',...(Object.hasOwn(m||{},'returns')?['returns']:[])])||!hex(m.reportSha256)||!date(m.classification?.asOf)||m.classification.asOf>=c.asOf||next(m.classification.asOf)!==c.asOf.slice(0,7)+'-01')fail();
-      const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,accountShadow:_accountShadow,accountShadows:_accountShadows,planAnchors:_planAnchors,...rest}=raw;
+      const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,accountShadow:_accountShadow,accountShadows:_accountShadows,planAnchors:_planAnchors,riskMonthly:_riskMonthly,...rest}=raw;
       const prior=build({...rest,sources:[{...raw.sources[0],sha256:m.reportSha256}],classification:m.classification},{sourceSha256,sourceBytes,includeFundDistributions:false,includeAssetAllocation:true,excludeBenchmarkOnly,includeFundHoldings:false,directSecondary}).classificationSummary.assetAllocation;
       classification.assetAllocation.monthEnd={asOf:m.classification.asOf,totalCents:prior.totalCents,valueCents:prior.groups.map(g=>g.valueCents)};
       // month-end-returns:v1 — each class's own two returns at that day, taken as the provider states them. Three classes and

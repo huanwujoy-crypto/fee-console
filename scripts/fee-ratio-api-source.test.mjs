@@ -603,3 +603,21 @@ test('the notes say whether the planned mix was put back each year or held',asyn
   assert.equal(html.replaceAll('每年年初按此比例再平衡一次','买入后一直持有，不再平衡'),before);
   for(const bad of ['monthly',true,''])await assert.rejects(f.ratio.validateModel(build(a=>{a.planRebalance=bad;})));
 });
+
+// risk-monthly:v1 (owner request 2026-11-30). Synthetic figures only.
+test('the monthly measures show as one small table per scope under the account comparison, and are refused out of shape',async()=>{
+  const f=await apiSnapshot(c=>{c.accounts.find(x=>x.name==='Synthetic 6').name='ANTARCTICA';c.accounts.find(x=>x.name==='Synthetic 7').name='UBS';}),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),asOf=result.model.classificationSummary.asOf;
+  const row=(volBp,sharpeCenti,drawdownBp,worstBp)=>({volBp,sharpeCenti,drawdownBp,worstBp});
+  const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};
+    a.risk={from:'2022-05-31',to:'2026-09-30',months:53,riskFreeBp:400,scopes:[{name:'IB-HK',months:53,rows:[row(1234,56,1890,-905),row(1650,81,2412,-931),row(1502,-7,2000,-1000)]},{name:'合计',months:53,rows:[row(800,120,950,-410),row(1600,80,2400,-930),row(1500,70,2000,-880)]}]};edit?.(a.risk,a);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  const plain=build((r,a)=>{delete a.risk;});await f.ratio.validateModel(plain);const before=f.ratio.render(plain);
+  assert.equal(html.split('<details class="ratio-shadow ratio-risk">').length,2);assert.equal(html.replace(/<details class="ratio-shadow ratio-risk">.*?<\/details><\/details>/,''),before);assert.doesNotMatch(before,/ratio-risk/);
+  const block=html.slice(html.indexOf('<details class="ratio-shadow ratio-risk">'));
+  assert.ok(block.startsWith('<details class="ratio-shadow ratio-risk"><summary>风险指标 · 按月（模拟对照）</summary><p class="ratio-shadow-sum">2022-05 至 2026-09，最长 53 个月；无风险利率按年化 4% 计。</p>'));
+  assert.ok(block.includes('<thead><tr><th>IB-HK<small>53 个月</small></th><th>实际</th><th>标普</th><th>计划</th></tr></thead><tbody><tr><td>年化波动</td><td>12.3%</td><td>16.5%</td><td>15.0%</td></tr><tr><td>夏普比率</td><td>0.56</td><td>0.81</td><td>−0.07</td></tr><tr><td>最大回撤</td><td>−18.9%</td><td>−24.1%</td><td>−20.0%</td></tr><tr><td>最差单月</td><td>−9.1%</td><td>−9.3%</td><td>−10.0%</td></tr></tbody>'));
+  assert.ok(block.includes('<th>合计<small>53 个月</small></th>'));assert.match(block,/指标怎么读（7 条）/);assert.match(block,/夏普比率偏高，不能和每日有价的资产直接比。/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  // Refused: without the account reading, an unknown or misplaced scope, two rows, a figure out of range or not whole, another rate, too few months, dates out of order.
+  for(const edit of [(r,a)=>{delete a.accountShadow;},r=>{r.scopes[0].name='NOAH-HK';},r=>{r.scopes.reverse();},r=>{r.scopes[0].rows.pop();},r=>{r.scopes[0].rows[0].drawdownBp=10001;},r=>{r.scopes[0].rows[1].volBp=-1;},r=>{r.scopes[1].rows[2].sharpeCenti=0.5;},
+    r=>{r.riskFreeBp=300;},r=>{r.months=12;},r=>{r.from='2026-10-31';},r=>{r.to=asOf;},r=>{r.scopes=[];},r=>{r.scopes[0].months=54;},r=>{r.scopes[1].months=12;},r=>{r.scopes[0].rows[0].extra=1;},r=>{r.scopes[0].name='UBS';r.scopes[1].name='ANTARCTICA';}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});
