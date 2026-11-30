@@ -657,7 +657,7 @@ test('yearly rates and the two-part split of the gap sit under the amounts, and 
   // Without rates the split still shows, since it follows from the amounts alone.
   {const m=build(a=>{delete a.accountShadow.rateBp;delete a.accountShadowSum.rateBp;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/ratio-shadow-rate/);assert.equal(plain.split('ratio-shadow-split').length,3);}
   // Refused: a sum that is not the amounts added, a sum without further accounts or further accounts without a sum, rates out of shape.
-  for(const edit of [a=>{a.accountShadowSum.valueCents++;},a=>{a.accountShadowSum.planCents=0;},a=>{delete a.accountShadows;},a=>{delete a.accountShadowSum;},a=>{a.accountShadow.rateBp=[1,2];},a=>{a.accountShadowSum.rateBp=[1,2,0.5];},a=>{a.accountShadows[0].rateBp=[1,2,2000000];},a=>{a.accountShadowSum.extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
+  for(const edit of [a=>{a.accountShadowSum.valueCents++;},a=>{a.accountShadowSum.planCents=0;},a=>{delete a.accountShadows;},a=>{a.accountShadow.rateBp=[1,2];},a=>{a.accountShadowSum.rateBp=[1,2,0.5];},a=>{a.accountShadows[0].rateBp=[1,2,2000000];},a=>{a.accountShadowSum.extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
 
 // account-payouts:v1 and gap-attribution:v1 (2026-11-30). Synthetic figures only.
@@ -680,4 +680,24 @@ test('payouts move every gap of the account by their amount, and the group table
   {const m=build(s=>{delete s.payoutCents;delete s.groups;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/另收派息|ratio-gap-groups/);assert.match(plain,/与标普的差额 −500 ＝/);}
   // Refused: groups that do not add up, are out of order or out of shape; a payout that is not whole.
   for(const edit of [s=>{s.groups[0].valueCents++;},s=>{s.groups[1].netCents--;},s=>{s.groups[2].shadowCents+=100;},s=>{s.groups.reverse();},s=>{s.groups[0].name='';},s=>{s.groups[0].extra=1;},s=>{s.groups=[];},s=>{s.payoutCents=1.5;},s=>{s.payoutCents='300';}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});
+
+// Regression, 2026-11-30: the page of one version must read the snapshot the version before it published. A change made
+// the sum of accounts mandatory beside the further accounts; the live snapshot had the accounts and no sum, so the new
+// page refused it and the publisher, which reads the live snapshot first, refused to publish over it.
+test('a snapshot published before the sum of accounts existed is still read, with the sum worked out on the page',async()=>{
+  const f=await apiSnapshot(c=>{c.accounts.find(x=>x.name==='Synthetic 6').name='ANTARCTICA';c.accounts.find(x=>x.name==='Synthetic 7').name='UBS';}),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
+  const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;
+  // Exactly the shape published on 2026-11-30 afternoon: five keys per account, no rates, no payouts, no sum, with the measures and the yearly flag.
+  a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};
+  a.accountShadows=[{account:'ANTARCTICA',valueCents:200000,netCents:180000,shadowCents:190000,planCents:210000},{account:'UBS',valueCents:300000,netCents:290000,shadowCents:330000,planCents:320000}];
+  a.planRebalance='yearly';
+  a.risk={from:'2022-05-31',to:'2026-09-30',months:53,riskFreeBp:400,scopes:[{name:'IB-HK',months:53,rows:[1,2,3].map(()=>({volBp:1500,sharpeCenti:50,drawdownBp:1500,worstBp:-900}))}]};
+  await f.ratio.validateModel(m);const html=f.ratio.render(m);
+  const whole=html.slice(html.indexOf('<details class="ratio-shadow ratio-whole-shadow">'));
+  assert.ok(whole.includes('净投入 USD 8,200，现值 USD 9,000；同样的钱放在标普 500 为 USD 9,700，放在计划组合为 USD 9,100。'));
+  assert.ok(whole.includes('<tfoot><tr><td>合计</td><td>9,000</td><td class="risk-bad">−700<small>9,700</small></td><td class="risk-bad">−100<small>9,100</small></td></tr></tfoot>'));
+  assert.doesNotMatch(html,/ratio-shadow-rate|NaN|undefined/);
+  // The sum is still never accepted on its own.
+  {const x=structuredClone(m),b=x.classificationSummary.assetAllocation;delete b.accountShadows;b.accountShadowSum={valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};await assert.rejects(f.ratio.validateModel(x));}
 });
