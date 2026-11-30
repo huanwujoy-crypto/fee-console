@@ -590,3 +590,16 @@ test('further accounts join the first as rows of one table with their sum, and a
   // The fund tables say what they answer.
   assert.doesNotMatch(html,/<summary>影子账户 · 标普/);
 });
+
+// plan-rebalance:v1 (owner request 2026-11-30). Synthetic figures only.
+test('the notes say whether the planned mix was put back each year or held',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
+  const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};edit?.(a);return m;};
+  const held=build();await f.ratio.validateModel(held);const before=f.ratio.render(held);
+  assert.match(before,/EIMI 12%，买入后一直持有，不再平衡；QQQ 代替 EQAC、EFA 代替 EXUS。/);assert.doesNotMatch(before,/每年年初按此比例再平衡一次/);
+  const yearly=build(a=>{a.planRebalance='yearly';});await f.ratio.validateModel(yearly);const html=f.ratio.render(yearly);
+  assert.match(html,/EIMI 12%，每年年初按此比例再平衡一次；QQQ 代替 EQAC、EFA 代替 EXUS。/);assert.doesNotMatch(html,/买入后一直持有，不再平衡/);
+  // Nothing but that wording changes.
+  assert.equal(html.replaceAll('每年年初按此比例再平衡一次','买入后一直持有，不再平衡'),before);
+  for(const bad of ['monthly',true,''])await assert.rejects(f.ratio.validateModel(build(a=>{a.planRebalance=bad;})));
+});

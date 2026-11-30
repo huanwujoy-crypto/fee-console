@@ -124,7 +124,7 @@ export function createOfficialRatioSourceCore(){
     // it can only ever produce the direct secondary ranking.
     const api=raw?.schemaVersion===RAW_API;let c,e,sources;
     if(api){
-      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(raw||{},'shadow')?['shadow']:[]),...(Object.hasOwn(raw||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(raw||{},'accountShadow')?['accountShadow']:[]),...(Object.hasOwn(raw||{},'accountShadows')?['accountShadows']:[])])
+      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(raw||{},'shadow')?['shadow']:[]),...(Object.hasOwn(raw||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(raw||{},'accountShadow')?['accountShadow']:[]),...(Object.hasOwn(raw||{},'accountShadows')?['accountShadows']:[]),...(Object.hasOwn(raw||{},'planAnchors')?['planAnchors']:[])])
         ||!exact(raw.source,['provider','view','transport'])||raw.source.provider!=='Sharesight'||raw.source.view!=='All Together'||raw.source.transport!=='official-api'
         ||!hex(sourceSha256)||!Number.isSafeInteger(sourceBytes)||sourceBytes<1||sourceBytes>5*1024*1024||directSecondary!==true
         ||!Array.isArray(raw.accounts)||raw.accounts.length!==10||!raw.accounts.every(text)||new Set(raw.accounts).size!==10
@@ -169,6 +169,30 @@ export function createOfficialRatioSourceCore(){
       const k=key(r.account,r.name,'cash');if(cashByKey.has(k))fail();const p={...r,fourClass:'二级市场'};cashByKey.set(k,p);cash.push(p);
     }
     const sourceDates={classification:c.asOf,exposure:e.asOf},assetPositions=excludeBenchmarkOnly?positions.filter(r=>!benchmarkOnly(r)):positions,classification=overview(assetPositions,cash,c.asOf,includeFundDistributions,includeAssetAllocation,excludeBenchmarkOnly,includeFundHoldings),allRows=[],cash30=[],direct30=new Map(),parents=new Map(),ids=new Set(),benchmarkRows=new Set();
+    // plan-rebalance:v1 (owner request 2026-11-30) — the planned mix is put back to its fixed parts at the start of each
+    // year. Besides each flow's own growth that takes each part's growth from every 1 January to the report date; growth
+    // between two days is the quotient of two such figures. Without them the mix is bought and held, as before.
+    const MIX=[3960,540,2000,2300,1200],anchors=api&&Object.hasOwn(raw,'planAnchors')?(()=>{
+      const p=raw.planAnchors,CODES=['MXUS.LSE','USSC.LSE','QQQ.NASDAQ','EFA.NYSE','EIMI.LSE'],ok=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
+      if(!includeAssetAllocation||!exact(p,['through','dates','parts'])||p.through!==c.asOf||!Array.isArray(p.dates)||p.dates.length<1||p.dates.length>40||!Array.isArray(p.parts)||p.parts.length!==CODES.length)fail();
+      if(!Object.hasOwn(raw,'accountShadow')&&!Object.hasOwn(raw.shadow||{},'plan'))fail();
+      for(const [i,x]of p.dates.entries())if(!date(x)||!x.endsWith('-01-01')||x>c.asOf||i>0&&Number(x.slice(0,4))!==Number(p.dates[i-1].slice(0,4))+1)fail();
+      if(p.dates.at(-1).slice(0,4)!==c.asOf.slice(0,4))fail();
+      for(const [k,part]of p.parts.entries())if(!exact(part,['code','ppm'])||part.code!==CODES[k]||!Array.isArray(part.ppm)||part.ppm.length!==p.dates.length||!part.ppm.every(ok))fail();
+      return {dates:p.dates,ppm:p.parts.map(x=>x.ppm)};
+    })():null;
+    // What one unit put into the mix on a day has grown to: g is each part's own growth from that day, in millionths.
+    const mixGrowth=(from,g)=>{
+      const held=MIX.reduce((n,bp,i)=>n+bp*g[i],0)/10000000000;
+      if(!anchors)return held;
+      const at=anchors.dates.findIndex(x=>x>from);
+      if(at<0)return held;
+      // The first new year after the flow must be among the anchors, or a year would pass without its rebalancing.
+      if(at===0&&Number(anchors.dates[0].slice(0,4))!==Number(from.slice(0,4))+1)fail();
+      let grown=MIX.reduce((n,bp,i)=>n+bp*g[i]/anchors.ppm[i][at],0)/10000;
+      for(let j=at+1;j<anchors.dates.length;j++)grown*=MIX.reduce((n,bp,i)=>n+bp*anchors.ppm[i][j-1]/anchors.ppm[i][j],0)/10000;
+      return grown*MIX.reduce((n,bp,i)=>n+bp*anchors.ppm[i].at(-1),0)/10000000000;
+    };
     // shadow:v1 (owner request 2026-11-29) — a simulation, not a provider figure: each held hedge or evergreen fund's own buys
     // and sells, moved day for day and amount for amount into the fixed benchmark and carried to the report date by the
     // provider's benchmark line. Only the resulting amount is kept, on the fund's own row; a fund without flows has none.
@@ -186,7 +210,7 @@ export function createOfficialRatioSourceCore(){
       }
       for(const f of classification.fundDistributions)for(const g of f.groups)for(const h of g.holdings)held.set(h.sourceRow,h);
       for(const f of s.flows){if(!exact(f,['sourceRow','date','cents'])||!held.has(f.sourceRow)||!growth.has(f.date)||!Number.isSafeInteger(f.cents)||f.cents===0||Math.abs(f.cents)>1e14||plan&&plan.some(m=>!m.has(f.date)))fail();sums.set(f.sourceRow,(sums.get(f.sourceRow)||0)+f.cents*growth.get(f.date)/1000000);
-        if(plan)planSums.set(f.sourceRow,(planSums.get(f.sourceRow)||0)+f.cents*plan.reduce((n,m,i)=>n+PLAN[i][1]*m.get(f.date),0)/10000000000);}
+        if(plan)planSums.set(f.sourceRow,(planSums.get(f.sourceRow)||0)+f.cents*mixGrowth(f.date,plan.map(m=>m.get(f.date))));}
       // shadow-scope:v1 (after an independent recheck, 2026-11-29) — what is not a comparison is left out, and what is compared
       // says how old its own figure is. A holding named as a prepayment is money waiting to be invested, and a fund not
       // priced since its first purchase has nothing yet to set beside a benchmark; neither carries a simulated amount.
@@ -214,7 +238,7 @@ export function createOfficialRatioSourceCore(){
         for(const [i,g]of l.growth.entries())if(!exact(g,['from','ppm'])||g.from!==a.flows[i].date||!ppm(g.ppm)||g.from===c.asOf&&g.ppm!==1000000)fail();
       }
       let net=0,shadow=0,plan=0,value=0;
-      for(const [i,f]of a.flows.entries()){net+=f.cents;shadow+=f.cents*a.lines[0].growth[i].ppm/1000000;plan+=f.cents*PARTS.reduce((n,p,k)=>n+p[1]*a.lines[k+1].growth[i].ppm,0)/10000000000;}
+      for(const [i,f]of a.flows.entries()){net+=f.cents;shadow+=f.cents*a.lines[0].growth[i].ppm/1000000;plan+=f.cents*mixGrowth(f.date,PARTS.map((p,k)=>a.lines[k+1].growth[i].ppm));}
       for(const r of positions)if(r.account===a.account)value+=cents(r.valueUSD);
       const whole=n=>{const v=Math.round(n);if(!Number.isSafeInteger(v)||Math.abs(v)>1e14)fail();return v;};
       return {account:a.account,valueCents:whole(value),netCents:whole(net),shadowCents:whole(shadow),planCents:whole(plan)};
@@ -229,6 +253,7 @@ export function createOfficialRatioSourceCore(){
         classification.assetAllocation.accountShadows=kept;
       }
     }else if(Object.hasOwn(raw||{},'accountShadows'))fail();
+    if(anchors)classification.assetAllocation.planRebalance='yearly';
     // plan-track:v1 (owner question 2026-11-29) — one account's own index line, time-weighted, beside the benchmark and the
     // planned mix over the same window. The provider's lines are kept as growth figures; only the mix is combined here.
     if(api&&Object.hasOwn(raw,'planTrack')){
@@ -247,7 +272,7 @@ export function createOfficialRatioSourceCore(){
     if(api&&Object.hasOwn(raw,'monthEnd')){
       const m=raw.monthEnd,next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
       if(!includeAssetAllocation||!exact(m,['reportSha256','classification',...(Object.hasOwn(m||{},'returns')?['returns']:[])])||!hex(m.reportSha256)||!date(m.classification?.asOf)||m.classification.asOf>=c.asOf||next(m.classification.asOf)!==c.asOf.slice(0,7)+'-01')fail();
-      const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,accountShadow:_accountShadow,accountShadows:_accountShadows,...rest}=raw;
+      const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,accountShadow:_accountShadow,accountShadows:_accountShadows,planAnchors:_planAnchors,...rest}=raw;
       const prior=build({...rest,sources:[{...raw.sources[0],sha256:m.reportSha256}],classification:m.classification},{sourceSha256,sourceBytes,includeFundDistributions:false,includeAssetAllocation:true,excludeBenchmarkOnly,includeFundHoldings:false,directSecondary}).classificationSummary.assetAllocation;
       classification.assetAllocation.monthEnd={asOf:m.classification.asOf,totalCents:prior.totalCents,valueCents:prior.groups.map(g=>g.valueCents)};
       // month-end-returns:v1 — each class's own two returns at that day, taken as the provider states them. Three classes and
