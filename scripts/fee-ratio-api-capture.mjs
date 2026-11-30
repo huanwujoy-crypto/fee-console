@@ -225,7 +225,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
     // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
-    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountMore:0,accountRequests:0,accountRetries:0,rebalance:null,library:0,accountSkip:null,risk:null,accountApart:0};state.shadow=shadowNote;
+    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountMore:0,accountRequests:0,accountRetries:0,rebalance:null,library:0,accountSkip:null,risk:null,accountApart:0,attribution:null,payouts:null};state.shadow=shadowNote;
     // The first real run of the account reading was refused by the provider after some four hundred requests in a row.
     // An optional chart request the provider refuses is therefore asked once more after a pause, while there is still time.
     const pause=typeof sleep==='function'?sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -605,6 +605,67 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
       if(error instanceof BoundedJsonError&&shadowNote.risk==='REPORT')shadowNote.risk=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
+    }
+    // account-payouts:v1 (2026-11-30) — the benchmark's amount counts the dividends it paid as cash, so the account's side
+    // must count the payouts it received, or the comparison is tilted against the account. The all-time report already
+    // read carries each holding's payouts so far, closed holdings included; they are added up per account. No request.
+    try{
+      const list=[allocationRaw.accountShadow,...(allocationRaw.accountShadows||[]),...(allocationRaw.accountShadowsApart||[])].filter(Boolean),rows=reports['asset.all']?.report?.holdings;
+      if(list.length&&Array.isArray(rows)){
+        shadowNote.payouts='SHAPE';
+        const names=new Map(list.map(a=>[accounts.find(x=>x.name===a.account)?.id,a.account])),paid=new Map(list.map(a=>[a.account,0]));
+        if(names.has(undefined))fail('SHAPE');
+        for(const h of rows){
+          const name=names.get(object(h?.portfolio)?id(h.portfolio.id):null);if(!name)continue;
+          if(typeof h.payout_gain!=='number'||!Number.isFinite(h.payout_gain))fail('SHAPE');
+          paid.set(name,paid.get(name)+Math.round(h.payout_gain*100));
+        }
+        const withPayouts={...allocationRaw,accountPayouts:list.map(a=>({account:a.account,cents:paid.get(a.account)}))};
+        shadowNote.payouts='BUILD';
+        createOfficialRatioSourceCore().build(withPayouts,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+        allocationRaw=withPayouts;shadowNote.payouts='KEPT';
+      }
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+    }
+    // gap-attribution:v1 (owner question 2026-11-30) — where the first account's gap to the benchmark comes from: its daily
+    // net buys and sells once more, this time per group of the owner's own classification. The group of every holding,
+    // closed ones included, is in the all-time report already read, and every day's growth is already known, so this
+    // asks nothing. It only ever adds.
+    try{
+      const A=allocationRaw.accountShadow,rows=reports['asset.all']?.report?.holdings;
+      if(A&&Array.isArray(rows)){
+        shadowNote.attribution='SHAPE';
+        const own=accounts.find(x=>x.name===A.account)?.id,groupOf=new Map();if(!own)fail('SHAPE');
+        for(const h of rows)if(object(h?.portfolio)&&id(h.portfolio.id)===own){
+          const hid=id(h.id);if(!hid||typeof h.group_name!=='string'||!h.group_name||h.group_name.length>80||groupOf.has(hid))fail('SHAPE');
+          groupOf.set(hid,h.group_name);
+        }
+        const per=new Map();
+        for(const t of shadowTrades)if(t.portfolioId===own){
+          if(t.kind==='SPLIT'&&t.state==='confirmed')continue;
+          const cents=typeof t.value==='number'&&Number.isFinite(t.value)?Math.round(t.value*100):null,name=groupOf.get(t.holdingId);
+          if(cents===null||!name)fail('SHAPE');
+          if(cents===0)continue;
+          const days=per.get(name)||new Map();days.set(t.date,(days.get(t.date)||0)+cents);per.set(name,days);
+        }
+        const dates=[...new Set([...per.values()].flatMap(days=>[...days].filter(([,cents])=>cents!==0).map(([day])=>day)))].sort();
+        if(!dates.length||dates.length>RATIO_ACCOUNT_BUDGET.days||per.size>40)fail('SHAPE');
+        shadowNote.attribution='GROWTH';
+        const ppm=[];
+        for(const day of dates){
+          // Never a window of its own: a day neither the library nor the account reading answers drops the breakdown.
+          if(day!==d&&!inLibrary(day)&&!Number.isSafeInteger(sharedGrowth.get(RATIO_SHADOW_BENCHMARK)?.get(day)))fail('SHAPE');
+          ppm.push((await one(day,RATIO_SHADOW_BENCHMARK)).ppm);
+        }
+        const groups=[...per].map(([name,days])=>({name,cents:dates.map(day=>days.get(day)||0)})).filter(g=>g.cents.some(Boolean)).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
+        const split={...allocationRaw,attribution:{account:A.account,through:d,dates,ppm,groups}};
+        shadowNote.attribution='BUILD';
+        createOfficialRatioSourceCore().build(split,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+        allocationRaw=split;shadowNote.attribution='KEPT';
+      }
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
     }
     // plan-track:v1 was withdrawn on 2026-11-29, the day it was added. The provider's index line of an account is not
     // time-weighted: it is the gain so far over the money put in so far, so later deposits dilute it, and setting it

@@ -297,7 +297,7 @@ test('the shadow reading carries each held fund\'s own buys and sells to the rep
   // Dropped whole, with the capture otherwise identical: no benchmark line, a refused line, a line that is not positive, no flows at all.
   for(const extra of [r=>r.delete(chart('2020-03-04')),r=>{r.get(chart('2020-03-04')).lines=[];},r=>{r.get(chart('2020-03-04')).lines[1].values=[0,12000,15000];},r=>{r.get(chart('2020-03-04')).lines[1].values=[10000,10000,10000];},r=>{r.get(chart('2020-03-04')).dates=['2020-03-04',D];},r=>{r.get(chart('2020-03-04')).lines[1].label=LABEL['MXUS.LSE'];},r=>{delete r.get(chart('2020-03-04')).lines[1].label;},r=>{r.get(chart('2020-03-04')).lines.push({type:'BENCHMARK',values:[1,2]});},r=>{for(const url of tradeUrls)for(const t of r.get(url).trades)delete t.value;}]){
     const {result,objects,shadow}=await run(withFlows(extra)),raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
-    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['account','accountApart','accountDays','accountMore','accountRequests','accountRetries','accountSkip','days','done','library','plan','reason','rebalance','retries','risk','status','track']);assert.equal(shadow.plan,null);
+    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['account','accountApart','accountDays','accountMore','accountRequests','accountRetries','accountSkip','attribution','days','done','library','payouts','plan','reason','rebalance','retries','risk','status','track']);assert.equal(shadow.plan,null);
     assert.deepEqual([result.status,result.code],['CAPTURED',null]);assert.equal(Object.hasOwn(raw.allocation,'shadow'),false);assert.equal(funds(prepared).some(h=>Object.hasOwn(h,'shadowCents')),false);
     assert.equal(Object.hasOwn(raw.allocation,'monthEnd'),true);
   }
@@ -399,7 +399,11 @@ test('every trade of the tracked account is carried into the benchmark and the p
   }
   // What is kept beside the six classes: the holdings' value, the net money, and its two simulated amounts.
   const kept=prepared.classification.assetAllocation.accountShadow,cents=a.flows.map(x=>x.cents),sum=k=>cents.reduce((n,c,i)=>n+c*a.lines[k].growth[i].ppm/1000000,0);
-  assert.deepEqual(Object.keys(kept).sort(),['account','netCents','planCents','shadowCents','valueCents']);assert.equal(kept.account,'IB-HK');
+  assert.deepEqual(Object.keys(kept).filter(k=>k!=='groups').sort(),['account','netCents','planCents','rateBp','shadowCents','valueCents']);assert.equal(kept.account,'IB-HK');
+  // rate:v1 — each amount's yearly rate solves the flows grown day by day to that amount; checked here by growing them back.
+  {const days=x=>Math.round((Date.parse(D)-Date.parse(x))/86400000),grown=bp=>a.flows.reduce((n,f)=>n+f.cents*Math.pow(1+bp/10000,days(f.date)/365),0);
+    assert.equal(kept.rateBp.length,3);for(const [i,amount]of [kept.valueCents,kept.shadowCents,kept.planCents].entries()){assert.ok(Number.isSafeInteger(kept.rateBp[i]));assert.ok(Math.abs(grown(kept.rateBp[i])-amount)<=Math.abs(grown(kept.rateBp[i]+1)-grown(kept.rateBp[i]-1))+2,String(i));}
+    assert.ok(kept.rateBp[0]<kept.rateBp[1]);}
   assert.equal(kept.netCents,cents.reduce((n,c)=>n+c,0));assert.equal(kept.shadowCents,Math.round(sum(0)));
   assert.equal(kept.planCents,Math.round(RATIO_SHADOW_PLAN.reduce((n,p,k)=>n+p[1]*sum(k+1),0)/10000));assert.notEqual(kept.planCents,kept.shadowCents);
   assert.equal(kept.valueCents,Math.round(base().report.holdings.filter(h=>String(h.portfolio.id)===String(ib.id)).reduce((n,h)=>n+h.value*100,0)));
@@ -754,4 +758,41 @@ test('accounts shown apart are read from the library alone, stay out of the sum 
   const build=edit=>{const a=structuredClone(raw);edit(a);return ()=>createOfficialRatioSourceCore().build(a,{sourceSha256:'0'.repeat(64),sourceBytes:1});};
   assert.doesNotThrow(build(()=>{}));
   for(const edit of [a=>{delete a.accountShadow;delete a.riskMonthly;delete a.planAnchors;},a=>{a.accountShadowsApart[0].account='UBS';},a=>{a.accountShadowsApart.push(structuredClone(a.accountShadowsApart[0]));},a=>{a.accountShadowsApart=[];},a=>{a.accountShadowsApart[0].extra=1;}])assert.throws(build(edit));
+});
+
+// account-payouts:v1 and gap-attribution:v1 (2026-11-30). Synthetic figures only.
+test('payouts received are counted on the account\'s side, and the gap is cut by the owner\'s groups without a request more',async()=>{
+  const {map,close,shift,url,answer,codes,ib}=accountFixture(),E='2026-11-01',days=[];for(let x='2020-01-01';x<=E;x=shift(x,1))days.push(x);
+  const library={through:E,calendars:{ALL:days},lines:Object.fromEntries(codes.map(code=>[code,{calendar:'ALL',price:days.map(x=>Math.round(close(code,E)/close(code,x)*1000000)),cash:null}]))};
+  const tails=r=>{for(const code of codes)for(const from of [shift(E,1),'2026-11-05','2026-11-03'])r.set(url(code,from,D),answer(code,from,D));};
+  const all=r=>r.get(route('asset','2019-05-06',true)).report.holdings;
+  const before=await run(map(tails),{benchmarkLines:library}),b=JSON.parse(before.objects.get(before.result.input.name)).classification.assetAllocation.accountShadow;
+  // The fixture's report has no payout figures: the payouts are simply absent. The breakdown needs none.
+  assert.deepEqual([before.shadow.account,before.shadow.attribution],['KEPT','KEPT']);assert.notEqual(before.shadow.payouts,'KEPT');assert.equal(Object.hasOwn(b,'payoutCents'),false);
+  // Each group's flows carried into the benchmark; the groups add up to the account day by day and in every amount.
+  const raw0=JSON.parse(before.objects.get(before.result.original.name)).allocation,T=raw0.attribution;
+  assert.deepEqual(Object.keys(T).sort(),['account','dates','groups','ppm','through']);assert.deepEqual([T.account,T.through],['IB-HK',D]);assert.deepEqual(T.groups.map(g=>g.name),[...T.groups.map(g=>g.name)].sort());
+  for(const [i,day]of T.dates.entries()){const own=raw0.accountShadow.flows.find(x=>x.date===day);assert.equal(T.groups.reduce((n,g)=>n+g.cents[i],0),own?own.cents:0);}
+  assert.equal(raw0.accountShadow.flows.every(x=>T.dates.includes(x.date)),true);
+  assert.deepEqual(b.groups.map(g=>Object.keys(g)),b.groups.map(()=>['name','valueCents','netCents','shadowCents']));
+  assert.equal(b.groups.reduce((n,g)=>n+g.valueCents,0),b.valueCents);assert.equal(b.groups.reduce((n,g)=>n+g.netCents,0),b.netCents);assert.ok(Math.abs(b.groups.reduce((n,g)=>n+g.shadowCents,0)-b.shadowCents)<=b.groups.length+1);
+  // With payout figures: added up per account, closed holdings included, and counted in the account's rate.
+  const got=await run(map(r=>{tails(r);for(const [i,h]of all(r).entries())h.payout_gain=String(h.portfolio.id)===String(ib.id)?1.25+i:7;}),{benchmarkLines:library});
+  assert.deepEqual([got.result.status,got.shadow.account,got.shadow.payouts,got.shadow.attribution],['CAPTURED','KEPT','KEPT','KEPT']);assert.equal(got.result.requests,before.result.requests);
+  const raw=JSON.parse(got.objects.get(got.result.original.name)).allocation,k=JSON.parse(got.objects.get(got.result.input.name)).classification.assetAllocation.accountShadow;
+  const expected=Math.round(routes().get(route('asset','2019-05-06',true)).report.holdings.reduce((n,h,i)=>n+(String(h.portfolio.id)===String(ib.id)?1.25+i:0),0)*100);
+  assert.deepEqual(raw.accountPayouts,[{account:'IB-HK',cents:expected}]);assert.ok(expected>0);assert.equal(k.payoutCents,expected);
+  assert.deepEqual([k.valueCents,k.netCents,k.shadowCents,k.planCents],[b.valueCents,b.netCents,b.shadowCents,b.planCents]);assert.ok(k.rateBp[0]>b.rateBp[0]);assert.deepEqual(k.rateBp.slice(1),b.rateBp.slice(1));assert.deepEqual(k.groups,b.groups);
+  createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(JSON.parse(got.objects.get(got.result.original.name)),JSON.parse(got.objects.get(got.result.input.name)),{scopeHash:scopeSha,now:NOW});
+  // One payout figure that is not a number: the payouts are absent, everything else as it was.
+  {const lost=await run(map(r=>{tails(r);for(const h of all(r))h.payout_gain=7;all(r).find(h=>String(h.portfolio.id)===String(ib.id)).payout_gain=null;}),{benchmarkLines:library});
+    assert.notEqual(lost.shadow.payouts,'KEPT');assert.deepEqual(JSON.parse(lost.objects.get(lost.result.input.name)).classification.assetAllocation.accountShadow,b);}
+  // A trade of a holding the report does not know: the breakdown is absent and the account's reading stands.
+  {const lost=await run(map((r,b0,list)=>{tails(r);list.push({id:1,holding_id:424242,transaction_date:'2026-10-22',description_code:'BUY',state:'confirmed',value:3});}),{benchmarkLines:library}),a=JSON.parse(lost.objects.get(lost.result.input.name)).classification.assetAllocation.accountShadow;
+    assert.deepEqual([lost.result.status,lost.shadow.account],['CAPTURED','KEPT']);assert.notEqual(lost.shadow.attribution,'KEPT');assert.equal(Object.hasOwn(a,'groups'),false);assert.equal(a.netCents,b.netCents+300);}
+  // The builder refuses a breakdown that does not add up to the account, and payouts that do not name exactly the accounts read.
+  const build=edit=>{const a=structuredClone(raw);edit(a);return ()=>createOfficialRatioSourceCore().build(a,{sourceSha256:'0'.repeat(64),sourceBytes:1});};
+  assert.doesNotThrow(build(()=>{}));
+  for(const edit of [a=>{a.attribution.groups[0].cents[0]+=1;},a=>{a.attribution.ppm[0]+=1;},a=>{a.attribution.dates.pop();a.attribution.ppm.pop();a.attribution.groups.forEach(g=>g.cents.pop());},a=>{a.attribution.groups.reverse();},a=>{a.attribution.account='UBS';},a=>{a.attribution.extra=1;},
+    a=>{a.accountPayouts=[];},a=>{a.accountPayouts.push({account:'UBS',cents:1});},a=>{a.accountPayouts[0].account='NOAH-HK';},a=>{a.accountPayouts[0].cents=1.5;},a=>{a.accountPayouts[0].extra=1;}])assert.throws(build(edit));
 });

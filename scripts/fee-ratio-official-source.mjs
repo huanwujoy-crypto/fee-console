@@ -124,7 +124,7 @@ export function createOfficialRatioSourceCore(){
     // it can only ever produce the direct secondary ranking.
     const api=raw?.schemaVersion===RAW_API;let c,e,sources;
     if(api){
-      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(raw||{},'shadow')?['shadow']:[]),...(Object.hasOwn(raw||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(raw||{},'accountShadow')?['accountShadow']:[]),...(Object.hasOwn(raw||{},'accountShadows')?['accountShadows']:[]),...(Object.hasOwn(raw||{},'planAnchors')?['planAnchors']:[]),...(Object.hasOwn(raw||{},'riskMonthly')?['riskMonthly']:[]),...(Object.hasOwn(raw||{},'accountShadowsApart')?['accountShadowsApart']:[])])
+      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(raw||{},'shadow')?['shadow']:[]),...(Object.hasOwn(raw||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(raw||{},'accountShadow')?['accountShadow']:[]),...(Object.hasOwn(raw||{},'accountShadows')?['accountShadows']:[]),...(Object.hasOwn(raw||{},'planAnchors')?['planAnchors']:[]),...(Object.hasOwn(raw||{},'riskMonthly')?['riskMonthly']:[]),...(Object.hasOwn(raw||{},'accountShadowsApart')?['accountShadowsApart']:[]),...(Object.hasOwn(raw||{},'attribution')?['attribution']:[]),...(Object.hasOwn(raw||{},'accountPayouts')?['accountPayouts']:[])])
         ||!exact(raw.source,['provider','view','transport'])||raw.source.provider!=='Sharesight'||raw.source.view!=='All Together'||raw.source.transport!=='official-api'
         ||!hex(sourceSha256)||!Number.isSafeInteger(sourceBytes)||sourceBytes<1||sourceBytes>5*1024*1024||directSecondary!==true
         ||!Array.isArray(raw.accounts)||raw.accounts.length!==10||!raw.accounts.every(text)||new Set(raw.accounts).size!==10
@@ -229,6 +229,27 @@ export function createOfficialRatioSourceCore(){
     // is four amounts: what the account's holdings are worth, the net money put into them, and that money's two shadows.
     if(api&&Object.hasOwn(raw,'accountShadow')){
       const PARTS=[['MXUS.LSE',3960],['USSC.LSE',540],['QQQ.NASDAQ',2000],['EFA.NYSE',2300],['EIMI.LSE',1200]],ppm=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
+      // rate:v1 (owner question 2026-11-30) — the yearly rate at which an account's flows would have grown to a given
+      // amount: what a sum is worth says little without how long the money was there. Days are compounded one by one with
+      // multiplications only, so every engine arrives at the same figure, and the daily rate is found by halving.
+      const power=(q,n)=>{let r=1,b=q;for(let k=n;k>0;k=Math.floor(k/2)){if(k%2)r*=b;b*=b;}return r;};
+      const daysTo=x=>Math.round((Date.parse(c.asOf+'T00:00:00Z')-Date.parse(x+'T00:00:00Z'))/86400000);
+      const rateOf=(flows,amount)=>{
+        if(!(amount>0))return null;
+        const over=q=>flows.reduce((n,x)=>n+x.cents*power(q,daysTo(x.date)),0)-amount;
+        let lo=0.99,hi=1.01;if(!(over(lo)<0)||!(over(hi)>0))return null;
+        for(let i=0;i<80;i++){const mid=(lo+hi)/2;if(over(mid)>0)hi=mid;else lo=mid;}
+        const bp=Math.round((power((lo+hi)/2,365)-1)*10000);return Number.isSafeInteger(bp)&&Math.abs(bp)<=1000000?bp:null;
+      };
+      // account-payouts:v1 — what each account received in payouts so far, counted on its side as the benchmark's dividends are
+      // on the benchmark's. Present for every account read or for none.
+      const paid=Object.hasOwn(raw,'accountPayouts')?new Map():null,seen=[];
+      if(paid){
+        if(!Array.isArray(raw.accountPayouts)||raw.accountPayouts.length<1||raw.accountPayouts.length>8)fail();
+        for(const p of raw.accountPayouts){if(!exact(p,['account','cents'])||!text(p.account)||paid.has(p.account)||!Number.isSafeInteger(p.cents)||Math.abs(p.cents)>1e14)fail();paid.set(p.account,p.cents);}
+      }
+      const rated=(item,flows)=>{const r=[item.valueCents+(item.payoutCents||0),item.shadowCents,item.planCents].map(v=>rateOf(flows,v));return r.every(x=>x!==null)?{...item,rateBp:r}:item;};
+      const flowsOf=new Map();
       const carried=(a,names)=>{
       if(!includeAssetAllocation||!exact(a,['account','through','flows','lines'])||!names.includes(a.account)||!raw.accounts.includes(a.account)||a.through!==c.asOf||!Array.isArray(a.flows)||a.flows.length<1||a.flows.length>1500
         ||!Array.isArray(a.lines)||a.lines.length!==PARTS.length+1)fail();
@@ -241,7 +262,8 @@ export function createOfficialRatioSourceCore(){
       for(const [i,f]of a.flows.entries()){net+=f.cents;shadow+=f.cents*a.lines[0].growth[i].ppm/1000000;plan+=f.cents*mixGrowth(f.date,PARTS.map((p,k)=>a.lines[k+1].growth[i].ppm));}
       for(const r of positions)if(r.account===a.account)value+=cents(r.valueUSD);
       const whole=n=>{const v=Math.round(n);if(!Number.isSafeInteger(v)||Math.abs(v)>1e14)fail();return v;};
-      return {account:a.account,valueCents:whole(value),netCents:whole(net),shadowCents:whole(shadow),planCents:whole(plan)};
+      flowsOf.set(a.account,a.flows);seen.push(a.account);if(paid&&!paid.has(a.account))fail();
+      return rated({account:a.account,valueCents:whole(value),netCents:whole(net),shadowCents:whole(shadow),planCents:whole(plan),...(paid?{payoutCents:paid.get(a.account)}:{})},a.flows);
       };
       classification.assetAllocation.accountShadow=carried(raw.accountShadow,['IB-HK']);
       // account-shadow-more:v1 (owner request 2026-11-30) — further accounts read the same way, in a fixed order.
@@ -251,6 +273,10 @@ export function createOfficialRatioSourceCore(){
         const kept=list.map(a=>carried(a,MORE));
         if(kept.some((k,i)=>i>0&&MORE.indexOf(k.account)<=MORE.indexOf(kept[i-1].account)))fail();
         classification.assetAllocation.accountShadows=kept;
+        // The accounts together: the four amounts added, and the rates of all their flows taken as one account's.
+        const all=[classification.assetAllocation.accountShadow,...kept],sum={};
+        for(const k of ['valueCents','netCents','shadowCents','planCents',...(paid?['payoutCents']:[])])sum[k]=all.reduce((n,x)=>n+x[k],0);
+        classification.assetAllocation.accountShadowSum=rated(sum,all.flatMap(x=>flowsOf.get(x.account)));
       }
       // account-shadow-apart:v1 (owner request 2026-11-30) — accounts set beside the others but not among them.
       if(Object.hasOwn(raw,'accountShadowsApart')){
@@ -260,7 +286,27 @@ export function createOfficialRatioSourceCore(){
         if(kept.some((k,i)=>i>0&&APART.indexOf(k.account)<=APART.indexOf(kept[i-1].account)))fail();
         classification.assetAllocation.accountShadowsApart=kept;
       }
-    }else if(Object.hasOwn(raw||{},'accountShadows')||Object.hasOwn(raw||{},'accountShadowsApart'))fail();
+      if(paid&&(paid.size!==seen.length||seen.some(name=>!paid.has(name))))fail();
+    }else if(Object.hasOwn(raw||{},'accountShadows')||Object.hasOwn(raw||{},'accountShadowsApart')||Object.hasOwn(raw||{},'accountPayouts'))fail();
+    // gap-attribution:v1 (owner question 2026-11-30) — the first account's flows once more, per group of the owner's own
+    // classification, each carried into the benchmark. The groups' flows must add up to the account's own day by day,
+    // and their amounts to the account's, so the breakdown is the same reading cut another way and nothing besides.
+    if(api&&Object.hasOwn(raw,'attribution')){
+      const T=raw.attribution,A=raw.accountShadow,ok=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
+      if(!includeAssetAllocation||!A||!exact(T,['account','through','dates','ppm','groups'])||T.account!==A.account||T.through!==c.asOf||!Array.isArray(T.dates)||T.dates.length<1||T.dates.length>1500||!Array.isArray(T.ppm)||T.ppm.length!==T.dates.length
+        ||!Array.isArray(T.groups)||T.groups.length<1||T.groups.length>40)fail();
+      const own=new Map(A.flows.map((f,i)=>[f.date,[f.cents,A.lines[0].growth[i].ppm]]));
+      for(const [i,x]of T.dates.entries())if(!date(x)||x>c.asOf||i>0&&x<=T.dates[i-1]||!ok(T.ppm[i])||x===c.asOf&&T.ppm[i]!==1000000||own.has(x)&&own.get(x)[1]!==T.ppm[i])fail();
+      for(const [i,g]of T.groups.entries())if(!exact(g,['name','cents'])||!text(g.name)||g.name.length>80||i>0&&g.name<=T.groups[i-1].name||!Array.isArray(g.cents)||g.cents.length!==T.dates.length||g.cents.some(v=>!Number.isSafeInteger(v)||Math.abs(v)>1e14)||!g.cents.some(Boolean))fail();
+      for(const [i,x]of T.dates.entries())if(T.groups.reduce((n,g)=>n+g.cents[i],0)!==(own.has(x)?own.get(x)[0]:0))fail();
+      if(A.flows.some(f=>!T.dates.includes(f.date)))fail();
+      const value=new Map();for(const r of positions)if(r.account===A.account)value.set(r.sharesightCategory,(value.get(r.sharesightCategory)||0)+cents(r.valueUSD));
+      const flows=new Map(T.groups.map(g=>[g.name,g])),names=[...new Set([...flows.keys(),...value.keys()])].sort(),kept=classification.assetAllocation.accountShadow;
+      const groups=names.map(name=>{const g=flows.get(name),net=g?g.cents.reduce((n,v)=>n+v,0):0,shadow=g?Math.round(g.cents.reduce((n,v,i)=>n+v*T.ppm[i]/1000000,0)):0;return {name,valueCents:Math.round(value.get(name)||0),netCents:net,shadowCents:shadow};});
+      if(groups.some(g=>!Number.isSafeInteger(g.valueCents)||!Number.isSafeInteger(g.shadowCents)||Math.abs(g.shadowCents)>1e14)||groups.reduce((n,g)=>n+g.valueCents,0)!==kept.valueCents||groups.reduce((n,g)=>n+g.netCents,0)!==kept.netCents
+        ||Math.abs(groups.reduce((n,g)=>n+g.shadowCents,0)-kept.shadowCents)>groups.length+1)fail();
+      classification.assetAllocation.accountShadow={...kept,groups};
+    }
     if(anchors)classification.assetAllocation.planRebalance='yearly';
     // risk-monthly:v1 (owner request 2026-11-30) — monthly returns of each tracked account and of the same money in the
     // benchmark and in the planned mix, and four measures drawn from each: yearly volatility, the Sharpe figure over a
@@ -326,7 +372,7 @@ export function createOfficialRatioSourceCore(){
     if(api&&Object.hasOwn(raw,'monthEnd')){
       const m=raw.monthEnd,next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
       if(!includeAssetAllocation||!exact(m,['reportSha256','classification',...(Object.hasOwn(m||{},'returns')?['returns']:[])])||!hex(m.reportSha256)||!date(m.classification?.asOf)||m.classification.asOf>=c.asOf||next(m.classification.asOf)!==c.asOf.slice(0,7)+'-01')fail();
-      const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,accountShadow:_accountShadow,accountShadows:_accountShadows,planAnchors:_planAnchors,riskMonthly:_riskMonthly,accountShadowsApart:_accountShadowsApart,...rest}=raw;
+      const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,accountShadow:_accountShadow,accountShadows:_accountShadows,planAnchors:_planAnchors,riskMonthly:_riskMonthly,accountShadowsApart:_accountShadowsApart,attribution:_attribution,accountPayouts:_accountPayouts,...rest}=raw;
       const prior=build({...rest,sources:[{...raw.sources[0],sha256:m.reportSha256}],classification:m.classification},{sourceSha256,sourceBytes,includeFundDistributions:false,includeAssetAllocation:true,excludeBenchmarkOnly,includeFundHoldings:false,directSecondary}).classificationSummary.assetAllocation;
       classification.assetAllocation.monthEnd={asOf:m.classification.asOf,totalCents:prior.totalCents,valueCents:prior.groups.map(g=>g.valueCents)};
       // month-end-returns:v1 — each class's own two returns at that day, taken as the provider states them. Three classes and
