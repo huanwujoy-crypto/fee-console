@@ -43,7 +43,7 @@ export const RATIO_BENCHMARK_NAMES=Object.freeze({'SPY.NYSE':'S&P 500','MXUS.LSE
 // readings may start until 320 s; the job around it allows ten.
 // account-shadow:v1 — the one account whose every trade is carried into the benchmark and the planned mix. A window of
 // `tileDays` days answers with one figure per day, so a busy stretch is read as overlapping windows rather than day by day.
-export const RATIO_ACCOUNT_SHADOW='IB-HK',RATIO_ACCOUNT_BUDGET=Object.freeze({days:1500,tileDays:18,parallel:3,retries:8,retryPauseMs:3000,moreWindows:40});
+export const RATIO_ACCOUNT_SHADOW='IB-HK',RATIO_ACCOUNT_BUDGET=Object.freeze({days:1500,tileDays:18,parallel:3,retries:8,retryPauseMs:3000,moreWindows:6});
 // account-shadow-more:v1 (owner request 2026-11-30) — further accounts read the same way from the same lines, so the page
 // can set several accounts and their sum beside what the same money would be worth elsewhere. They only ever add: one
 // that cannot be read, or that would cost many more windows, is left out and the first account's reading is unchanged.
@@ -218,7 +218,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
     // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
-    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountMore:0,accountRequests:0,accountRetries:0};state.shadow=shadowNote;
+    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountMore:0,accountRequests:0,accountRetries:0,rebalance:null};state.shadow=shadowNote;
     // The first real run of the account reading was refused by the provider after some four hundred requests in a row.
     // An optional chart request the provider refuses is therefore asked once more after a pause, while there is still time.
     const pause=typeof sleep==='function'?sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -236,103 +236,10 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         return get(route,RATIO_CAPTURE_BUDGET.reportBytes);
       }
     };
-    try{
-      const fundRows=new Map();
-      projection.positions.forEach((p,i)=>{if(['对冲基金','常青基金'].includes(p.sharesightCategory)){const hid=id(report.holdings[i]?.id);if(hid)fundRows.set(hid,p.sourceRow);}});
-      const byHolding=new Map();
-      for(const t of shadowTrades)if(t.holdingId&&fundRows.has(t.holdingId)){const list=byHolding.get(t.holdingId)||[];list.push(t);byHolding.set(t.holdingId,list);}
-      const flows=[],days=new Set();
-      for(const [hid,list]of byHolding){
-        const own=[];
-        for(const t of list){
-          const cents=typeof t.value==='number'&&Number.isFinite(t.value)?Math.round(t.value*100):null;
-          if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!(['BUY','OPENING_BALANCE'].includes(t.kind)&&cents>0||t.kind==='SELL'&&cents<0)){own.length=0;break;}
-          own.push({sourceRow:fundRows.get(hid),date:t.date,cents});
-        }
-        for(const f of own){flows.push(f);days.add(f.date);}
-      }
-      shadowNote.days=days.size;
-      if(!flows.length)fail('SHAPE');
-      if(days.size>RATIO_SHADOW_BUDGET.days){shadowNote.reason='DAYS';fail('SHAPE');}
-      shadowNote.reason='BENCHMARK';
-      const one=async(from,code)=>{
-        if(from===d)return {from,ppm:1000000};
-        const got=await chart(`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`);
-        const line=(Array.isArray(got?.lines)?got.lines:[]).filter(l=>object(l)&&l.type==='BENCHMARK'),v=line.length===1&&Array.isArray(line[0].values)?line[0].values:[],at=Array.isArray(got?.dates)?got.dates:[];
-        if(!named(line,code))fail('SHAPE');
-        if(!v.length||!v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0)||at.length!==v.length||!at.every(date))fail('SHAPE');
-        // A line that does not move for its first month, or at all over more than ten days, is a benchmark without prices
-        // for that stretch. Its growth would silently read as nothing, so the reading is refused instead.
-        const moved=v.findIndex(n=>n!==v[0]),apart=(a,b)=>(Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000;
-        if(moved<0?apart(from,d)>10:apart(at[0],at[moved-1])>30)fail('SHAPE');
-        const ppm=Math.round(v.at(-1)/v[0]*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000)fail('SHAPE');
-        return {from,ppm};
-      };
-      // A real run lost the planned mix to one refused request among some three hundred. A line that fails, in transport
-      // or in content, is asked once more after a short pause: a few times in a run at most, never a third time.
-      let fundRetries=RATIO_SHADOW_BUDGET.retries;
-      const twice=async(from,code)=>{
-        try{return await one(from,code);}
-        catch(error){
-          if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted||fundRetries<=0||clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests>=RATIO_CAPTURE_BUDGET.requests-4)throw error;
-          fundRetries--;shadowNote.retries++;await pause(RATIO_ACCOUNT_BUDGET.retryPauseMs);
-          return one(from,code);
-        }
-      };
-      const read=async(code,count)=>{
-        const out=[],pending=[...days].sort();
-        while(pending.length){
-          const batch=pending.splice(0,RATIO_SHADOW_BUDGET.parallel);
-          // Stop while there is still room for everything that must follow; this never spends the capture's own budget.
-          if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote[count==='done'?'reason':'plan']='TIME';fail('SHAPE');}
-          if(result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4){shadowNote[count==='done'?'reason':'plan']='BUDGET';fail('SHAPE');}
-          out.push(...await Promise.all(batch.map(from=>twice(from,code))));if(count==='done')shadowNote.done=out.length;
-        }
-        return out;
-      };
-      const growth=await read(RATIO_SHADOW_BENCHMARK,'done');
-      // shadow-scope:v1 (after an independent recheck, 2026-11-29) — the day each compared fund's value was last priced, so
-      // the page can say how old the figure set beside a daily benchmark is, and a fund not yet priced since it was bought
-      // can be left out. One small request per fund; any trouble leaves the dates out and the reading as it was.
-      let priced=[];
-      try{
-        const instrument=new Map();projection.positions.forEach((p,i)=>{const iid=id(report.holdings[i]?.instrument?.id);if(iid)instrument.set(p.sourceRow,iid);});
-        const rows=[...new Set(flows.map(f=>f.sourceRow))].sort((a,b)=>a-b);
-        for(let i=0;i<rows.length;i+=RATIO_SHADOW_BUDGET.parallel){
-          const batch=rows.slice(i,i+RATIO_SHADOW_BUDGET.parallel);
-          if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4)fail('SHAPE');
-          priced.push(...await Promise.all(batch.map(async row=>{
-            if(!instrument.has(row))return null;
-            const got=await chart(`/api/v3/custom_investment/${instrument.get(row)}/prices?end_date=${d}&per_page=5`);
-            const days=(Array.isArray(got?.prices)?got.prices:[]).map(p=>p?.last_traded_on).filter(x=>date(x)&&x<=d).sort();
-            return days.length?{sourceRow:row,on:days.at(-1)}:null;
-          })));
-        }
-        priced=priced.filter(Boolean);
-      }catch(error){
-        if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
-        priced=[];
-      }
-      const candidate={...allocationRaw,shadow:{benchmark:RATIO_SHADOW_BENCHMARK,through:d,flows:flows.sort((a,b)=>a.sourceRow-b.sourceRow||a.date.localeCompare(b.date)||a.cents-b.cents),growth,...(priced.length?{prices:priced}:{})}};
-      shadowNote.reason='BUILD';
-      createOfficialRatioSourceCore().build(candidate,{sourceSha256:'0'.repeat(64),sourceBytes:1});
-      allocationRaw=candidate;shadowNote.status='KEPT';shadowNote.reason=null;
-      // shadow-plan:v1 — the planned mix is a further reading on top: its own refusal leaves the benchmark reading as it is.
-      try{
-        shadowNote.plan='BENCHMARK';
-        const parts=[];for(const [code,bp]of RATIO_SHADOW_PLAN)parts.push({code,bp,growth:await read(code,'plan')});
-        const planned={...allocationRaw,shadow:{...allocationRaw.shadow,plan:{parts}}};
-        shadowNote.plan='BUILD';
-        createOfficialRatioSourceCore().build(planned,{sourceSha256:'0'.repeat(64),sourceBytes:1});
-        allocationRaw=planned;shadowNote.plan='KEPT';
-      }catch(error){
-        if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
-        if(error instanceof BoundedJsonError&&shadowNote.plan==='BENCHMARK')shadowNote.plan=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
-      }
-    }catch(error){
-      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
-      if(error instanceof BoundedJsonError&&shadowNote.reason==='BENCHMARK')shadowNote.reason=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
-    }
+    // shared-lines:v1 (2026-11-30) — a real run asked some nine hundred windows and ran out of time before the account
+    // reading finished. The account reading now goes first, and every close it reads is kept here per benchmark, so a
+    // fund day that falls inside those daily windows is answered from them and asks nothing.
+    const sharedClose=new Map(),sharedGrowth=new Map();
     // account-shadow:v1 (owner request 2026-11-29) — the fund simulation for one whole account, which answers what its money
     // would be worth elsewhere and is not diluted by later deposits: every confirmed buy, sale and transfer out of the
     // account, netted per day, carried into the benchmark and into each part of the planned mix. It only ever adds.
@@ -428,6 +335,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
           const batch=single.slice(i,i+P);room(batch.length);
           for(const [from,w]of await Promise.all(batch.map(async from=>[from,await window(code,from,d)])))growth.set(from,ppmOf(w.v.at(-1)/w.v[0]));
         }
+        sharedGrowth.set(code,growth);
         if(tiles.length){
           const read=[];
           for(let i=0;i<tiles.length;i+=P){const batch=tiles.slice(i,i+P);room(batch.length);read.push(...await Promise.all(batch.map(([s,e])=>window(code,s,e))));}
@@ -443,6 +351,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
             for(let i=1;i<w.v.length;i++)close.set(w.at[i],w.v[i]*scale);
           }
           if(!close.has(d)){stick('LINK');fail('SHAPE');}
+          sharedClose.set(code,close);
           for(const x of tiled){const before=shift(x,-1);if(!close.has(before)){stick('LINK');fail('SHAPE');}growth.set(x,ppmOf(close.get(d)/close.get(before)));}
         }
         growths.push(growth);lines.push({code,growth:flows.map(f=>({from:f.date,ppm:f.date===d?1000000:growth.get(f.date)}))});
@@ -462,6 +371,138 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
       if(error instanceof BoundedJsonError&&shadowNote.account==='BENCHMARK')shadowNote.account=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
+    }
+    const one=async(from,code)=>{
+      if(from===d)return {from,ppm:1000000};
+      // The same arithmetic as a window of its own: the report date's close over the close of the day before.
+      // A day the account reading asked as a window of its own is the very same window: it is not asked twice.
+      if(Number.isSafeInteger(sharedGrowth.get(code)?.get(from)))return {from,ppm:sharedGrowth.get(code).get(from)};
+      const have=sharedClose.get(code),before=new Date(Date.parse(from+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+      if(have&&have.has(before)&&have.has(d)){const ppm=Math.round(have.get(d)/have.get(before)*1000000);if(Number.isSafeInteger(ppm)&&ppm>=1&&ppm<=1000000000)return {from,ppm};}
+      const got=await chart(`/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${d}&grouping=ungrouped&start_date=${from}`);
+      const line=(Array.isArray(got?.lines)?got.lines:[]).filter(l=>object(l)&&l.type==='BENCHMARK'),v=line.length===1&&Array.isArray(line[0].values)?line[0].values:[],at=Array.isArray(got?.dates)?got.dates:[];
+      if(!named(line,code))fail('SHAPE');
+      if(!v.length||!v.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0)||at.length!==v.length||!at.every(date))fail('SHAPE');
+      // A line that does not move for its first month, or at all over more than ten days, is a benchmark without prices
+      // for that stretch. Its growth would silently read as nothing, so the reading is refused instead.
+      const moved=v.findIndex(n=>n!==v[0]),apart=(a,b)=>(Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000;
+      if(moved<0?apart(from,d)>10:apart(at[0],at[moved-1])>30)fail('SHAPE');
+      const ppm=Math.round(v.at(-1)/v[0]*1000000);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000)fail('SHAPE');
+      return {from,ppm};
+    };
+    try{
+      const fundRows=new Map();
+      projection.positions.forEach((p,i)=>{if(['对冲基金','常青基金'].includes(p.sharesightCategory)){const hid=id(report.holdings[i]?.id);if(hid)fundRows.set(hid,p.sourceRow);}});
+      const byHolding=new Map();
+      for(const t of shadowTrades)if(t.holdingId&&fundRows.has(t.holdingId)){const list=byHolding.get(t.holdingId)||[];list.push(t);byHolding.set(t.holdingId,list);}
+      const flows=[],days=new Set();
+      for(const [hid,list]of byHolding){
+        const own=[];
+        for(const t of list){
+          const cents=typeof t.value==='number'&&Number.isFinite(t.value)?Math.round(t.value*100):null;
+          if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!(['BUY','OPENING_BALANCE'].includes(t.kind)&&cents>0||t.kind==='SELL'&&cents<0)){own.length=0;break;}
+          own.push({sourceRow:fundRows.get(hid),date:t.date,cents});
+        }
+        for(const f of own){flows.push(f);days.add(f.date);}
+      }
+      shadowNote.days=days.size;
+      if(!flows.length)fail('SHAPE');
+      if(days.size>RATIO_SHADOW_BUDGET.days){shadowNote.reason='DAYS';fail('SHAPE');}
+      shadowNote.reason='BENCHMARK';
+      // A real run lost the planned mix to one refused request among some three hundred. A line that fails, in transport
+      // or in content, is asked once more after a short pause: a few times in a run at most, never a third time.
+      let fundRetries=RATIO_SHADOW_BUDGET.retries;
+      const twice=async(from,code)=>{
+        try{return await one(from,code);}
+        catch(error){
+          if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted||fundRetries<=0||clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests>=RATIO_CAPTURE_BUDGET.requests-4)throw error;
+          fundRetries--;shadowNote.retries++;await pause(RATIO_ACCOUNT_BUDGET.retryPauseMs);
+          return one(from,code);
+        }
+      };
+      const read=async(code,count)=>{
+        const out=[],pending=[...days].sort();
+        while(pending.length){
+          const batch=pending.splice(0,RATIO_SHADOW_BUDGET.parallel);
+          // Stop while there is still room for everything that must follow; this never spends the capture's own budget.
+          if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote[count==='done'?'reason':'plan']='TIME';fail('SHAPE');}
+          if(result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4){shadowNote[count==='done'?'reason':'plan']='BUDGET';fail('SHAPE');}
+          out.push(...await Promise.all(batch.map(from=>twice(from,code))));if(count==='done')shadowNote.done=out.length;
+        }
+        return out;
+      };
+      const growth=await read(RATIO_SHADOW_BENCHMARK,'done');
+      // shadow-scope:v1 (after an independent recheck, 2026-11-29) — the day each compared fund's value was last priced, so
+      // the page can say how old the figure set beside a daily benchmark is, and a fund not yet priced since it was bought
+      // can be left out. One small request per fund; any trouble leaves the dates out and the reading as it was.
+      let priced=[];
+      try{
+        const instrument=new Map();projection.positions.forEach((p,i)=>{const iid=id(report.holdings[i]?.instrument?.id);if(iid)instrument.set(p.sourceRow,iid);});
+        const rows=[...new Set(flows.map(f=>f.sourceRow))].sort((a,b)=>a-b);
+        for(let i=0;i<rows.length;i+=RATIO_SHADOW_BUDGET.parallel){
+          const batch=rows.slice(i,i+RATIO_SHADOW_BUDGET.parallel);
+          if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4)fail('SHAPE');
+          priced.push(...await Promise.all(batch.map(async row=>{
+            if(!instrument.has(row))return null;
+            const got=await chart(`/api/v3/custom_investment/${instrument.get(row)}/prices?end_date=${d}&per_page=5`);
+            const days=(Array.isArray(got?.prices)?got.prices:[]).map(p=>p?.last_traded_on).filter(x=>date(x)&&x<=d).sort();
+            return days.length?{sourceRow:row,on:days.at(-1)}:null;
+          })));
+        }
+        priced=priced.filter(Boolean);
+      }catch(error){
+        if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+        priced=[];
+      }
+      const candidate={...allocationRaw,shadow:{benchmark:RATIO_SHADOW_BENCHMARK,through:d,flows:flows.sort((a,b)=>a.sourceRow-b.sourceRow||a.date.localeCompare(b.date)||a.cents-b.cents),growth,...(priced.length?{prices:priced}:{})}};
+      shadowNote.reason='BUILD';
+      createOfficialRatioSourceCore().build(candidate,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+      allocationRaw=candidate;shadowNote.status='KEPT';shadowNote.reason=null;
+      // shadow-plan:v1 — the planned mix is a further reading on top: its own refusal leaves the benchmark reading as it is.
+      try{
+        shadowNote.plan='BENCHMARK';
+        const parts=[];for(const [code,bp]of RATIO_SHADOW_PLAN)parts.push({code,bp,growth:await read(code,'plan')});
+        const planned={...allocationRaw,shadow:{...allocationRaw.shadow,plan:{parts}}};
+        shadowNote.plan='BUILD';
+        createOfficialRatioSourceCore().build(planned,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+        allocationRaw=planned;shadowNote.plan='KEPT';
+      }catch(error){
+        if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+        if(error instanceof BoundedJsonError&&shadowNote.plan==='BENCHMARK')shadowNote.plan=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
+      }
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+      if(error instanceof BoundedJsonError&&shadowNote.reason==='BENCHMARK')shadowNote.reason=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
+    }
+    // plan-rebalance:v1 (owner request 2026-11-30) — the planned mix put back to its fixed parts at the start of each year.
+    // Besides each flow's own growth that needs each part's growth from every 1 January since the first flow; most of
+    // those days lie inside the windows already read and ask nothing. It only ever adds: without it the mix is held.
+    try{
+      const firsts=[];
+      if(Object.hasOwn(allocationRaw.shadow||{},'plan'))firsts.push(...allocationRaw.shadow.flows.map(f=>f.date));
+      for(const a of [allocationRaw.accountShadow,...(allocationRaw.accountShadows||[])])if(a)firsts.push(a.flows[0].date);
+      const dates=[];
+      if(firsts.length)for(let y=Number(firsts.sort()[0].slice(0,4))+1;y+'-01-01'<=d;y++)dates.push(y+'-01-01');
+      if(dates.length){
+        shadowNote.rebalance='BENCHMARK';
+        const parts=[];
+        for(const [code]of RATIO_SHADOW_PLAN){
+          const ppm=[];
+          for(const from of dates){
+            if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote.rebalance='TIME';fail('SHAPE');}
+            if(result.requests>=RATIO_CAPTURE_BUDGET.requests-4){shadowNote.rebalance='BUDGET';fail('SHAPE');}
+            ppm.push((await one(from,code)).ppm);
+          }
+          parts.push({code,ppm});
+        }
+        const anchored={...allocationRaw,planAnchors:{through:d,dates,parts}};
+        shadowNote.rebalance='BUILD';
+        createOfficialRatioSourceCore().build(anchored,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+        allocationRaw=anchored;shadowNote.rebalance='KEPT';
+      }
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+      if(error instanceof BoundedJsonError&&shadowNote.rebalance==='BENCHMARK')shadowNote.rebalance=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
     }
     // plan-track:v1 was withdrawn on 2026-11-29, the day it was added. The provider's index line of an account is not
     // time-weighted: it is the gain so far over the money put in so far, so later deposits dilute it, and setting it
