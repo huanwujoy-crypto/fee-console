@@ -229,7 +229,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
     // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
-    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountMore:0,accountRequests:0,accountRetries:0,rebalance:null,library:0,accountSkip:null,risk:null,accountApart:0,attribution:null,payouts:null};state.shadow=shadowNote;
+    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountMore:0,accountRequests:0,accountRetries:0,rebalance:null,library:0,accountSkip:null,risk:null,accountApart:0,attribution:null,payouts:null,compare:null};state.shadow=shadowNote;
     // The first real run of the account reading was refused by the provider after some four hundred requests in a row.
     // An optional chart request the provider refuses is therefore asked once more after a pause, while there is still time.
     const pause=typeof sleep==='function'?sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -250,7 +250,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // shared-lines:v1 (2026-11-30) — a real run asked some nine hundred windows and ran out of time before the account
     // reading finished. The account reading now goes first, and every close it reads is kept here per benchmark, so a
     // fund day that falls inside those daily windows is answered from them and asks nothing.
-    const sharedClose=new Map(),sharedGrowth=new Map();
+    const sharedClose=new Map(),sharedGrowth=new Map(),fundPrices=new Map();
     // benchmark-library:v1 (2026-11-30) — even with shared lines a run asked some seven hundred windows and took five
     // minutes, with nothing to spare. The closes of past days do not change, so they are kept in the repository as
     // derived public figures, and the provider is asked only for the stretch after the library's last day: one window
@@ -505,8 +505,9 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
           if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4)fail('SHAPE');
           priced.push(...await Promise.all(batch.map(async row=>{
             if(!instrument.has(row))return null;
-            const got=await chart(`/api/v3/custom_investment/${instrument.get(row)}/prices?end_date=${d}&per_page=5`);
+            const got=await chart(`/api/v3/custom_investment/${instrument.get(row)}/prices?end_date=${d}&per_page=100`);
             const days=(Array.isArray(got?.prices)?got.prices:[]).map(p=>p?.last_traded_on).filter(x=>date(x)&&x<=d).sort();
+            fundPrices.set(instrument.get(row),got?.prices);
             return days.length?{sourceRow:row,on:days.at(-1)}:null;
           })));
         }
@@ -667,6 +668,81 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         shadowNote.attribution='BUILD';
         createOfficialRatioSourceCore().build(split,{sourceSha256:'0'.repeat(64),sourceBytes:1});
         allocationRaw=split;shadowNote.attribution='KEPT';
+      }
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+    }
+    // fund-compare:v1 (owner request 2026-12-01) — every hedge and evergreen fund, sold ones included, with its own buys and
+    // sells, the day its value was last known, its payouts and the values already read for it, and each benchmark's growth
+    // on the days that takes. The sold funds come from the all-time report already read; each costs one small request for
+    // its values, and without them it is shown without the figure drawn from them. It only ever adds.
+    try{
+      const rows=reports['asset.all']?.report?.holdings;
+      if(Array.isArray(rows)&&allocationRaw.shadow&&Object.hasOwn(allocationRaw.shadow,'prices')){
+        shadowNote.compare='SHAPE';
+        const after=x=>new Date(Date.parse(x+'T00:00:00Z')+86400000).toISOString().slice(0,10),sourceRow=new Map(),trades=new Map(),items=[];
+        projection.positions.forEach((p,i)=>{const hid=id(report.holdings[i]?.id);if(hid)sourceRow.set(hid,p);});
+        for(const t of shadowTrades)if(t.holdingId){const list=trades.get(t.holdingId)||[];list.push(t);trades.set(t.holdingId,list);}
+        const values=got=>{const byDay=new Map();for(const p of Array.isArray(got)?got:[])if(date(p?.last_traded_on)&&p.last_traded_on<=d&&typeof p.last_traded_price==='number'&&Number.isFinite(p.last_traded_price)&&p.last_traded_price>0&&p.last_traded_price<=1e12)byDay.set(p.last_traded_on,p.last_traded_price);return [...byDay].sort((a,b)=>a[0]<b[0]?-1:1);};
+        const wanted=[];
+        for(const h of rows){
+          if(!['对冲基金','常青基金'].includes(h?.group_name))continue;
+          const hid=id(h.id),iid=id(h.instrument?.id),account=accounts.find(a=>a.id===(object(h.portfolio)?id(h.portfolio.id):null)),held=sourceRow.get(hid),list=trades.get(hid)||[];
+          if(!hid||!iid||!account||!list.length||typeof h.payout_gain!=='number'||!Number.isFinite(h.payout_gain)||typeof h.instrument.name!=='string'||!h.instrument.name.trim()||h.instrument.name.includes('预付款')||typeof h.instrument.code!=='string'||!h.instrument.code.trim())continue;
+          if(!held&&h.value!==0||held&&held.sharesightCategory!==h.group_name)continue;
+          const flows=[];
+          for(const t of list){
+            // A record that moved no money (units cancelled for a fee, say) is not a flow and no reason to drop the fund.
+            if(t.state==='confirmed'&&['BUY','SELL'].includes(t.kind)&&t.value===0&&date(t.date)&&t.date<=d)continue;
+            const cents=typeof t.value==='number'&&Number.isFinite(t.value)?Math.round(t.value*100):null;
+            if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!(['BUY','OPENING_BALANCE'].includes(t.kind)&&cents>0||t.kind==='SELL'&&cents<0)){flows.length=0;break;}
+            flows.push({date:t.date,cents});
+          }
+          if(!flows.length)continue;
+          flows.sort((a,b)=>a.date.localeCompare(b.date)||b.cents-a.cents);
+          if(flows[0].cents<0)continue;
+          wanted.push({iid,held,flows,item:{sourceRow:held?held.sourceRow:null,category:h.group_name,account:account.name,name:held?held.name:h.instrument.name,securityCode:held?held.securityCode:h.instrument.code,to:null,payoutCents:Math.round(h.payout_gain*100),flows,prices:[]}});
+        }
+        const missing=wanted.filter(w=>!w.held&&!fundPrices.has(w.iid));
+        for(let i=0;i<missing.length;i+=RATIO_SHADOW_BUDGET.parallel){
+          const batch=missing.slice(i,i+RATIO_SHADOW_BUDGET.parallel);
+          if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4)break;
+          await Promise.all(batch.map(async w=>{
+            try{fundPrices.set(w.iid,(await get(`/api/v3/custom_investment/${w.iid}/prices?end_date=${d}&per_page=100`,RATIO_CAPTURE_BUDGET.reportBytes))?.prices);}
+            catch(error){if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;}
+          }));
+        }
+        const needed=new Set(),months=new Set();
+        for(const w of wanted){
+          const series=values(fundPrices.get(w.iid)),lastFlow=w.flows.at(-1).date,priced=series.at(-1)?.[0];
+          // A fund not priced since it was first bought has nothing yet to compare; a sold one ends on the day it was sold.
+          if(w.held&&!(priced&&priced>w.flows[0].date))continue;
+          w.item.to=w.held&&priced>lastFlow?priced:lastFlow;w.item.prices=series;
+          if(after(w.item.to)<=d)needed.add(after(w.item.to));
+          for(const f of w.flows)needed.add(f.date);
+          for(const [day]of series)if(after(day)<=d)months.add(after(day));
+          items.push(w.item);
+        }
+        if(!items.length)fail('SHAPE');
+        // Days the library does not answer are asked only when few; the monthly days beyond it are simply not used.
+        const ready=x=>x===d||inLibrary(x)||SHADOW_CODES.every(code=>Number.isSafeInteger(sharedGrowth.get(code)?.get(x)));
+        shadowNote.compare='COST';
+        if([...needed].filter(x=>!ready(x)).length>12)fail('SHAPE');
+        const days=[...new Set([...needed,...[...months].filter(ready)])].sort();
+        shadowNote.compare='GROWTH';
+        const growth=[];
+        for(const code of SHADOW_CODES){
+          const ppm=[];
+          for(const x of days){
+            if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests>=RATIO_CAPTURE_BUDGET.requests-4){shadowNote.compare='TIME';fail('SHAPE');}
+            ppm.push((await one(x,code)).ppm);
+          }
+          growth.push({code,ppm});
+        }
+        const compared={...allocationRaw,fundCompare:{through:d,days,growth,items}};
+        shadowNote.compare='BUILD';
+        createOfficialRatioSourceCore().build(compared,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+        allocationRaw=compared;shadowNote.compare='KEPT';
       }
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
