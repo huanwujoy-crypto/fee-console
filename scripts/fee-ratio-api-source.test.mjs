@@ -346,11 +346,11 @@ test('the cash class may total below zero and is shown with its sign; no other c
   const f=await apiSnapshot(loan),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),html=f.ratio.render(result.model),groups=result.model.classificationSummary.assetAllocation.groups;
   assert.deepEqual(groups.map(g=>[g.name,g.valueCents<0]),[['PE/VC',false],['对冲基金',false],['常青基金',false],['股票市场',false],['现金类',true],['主题投资',false]]);
   const cash=groups[4];assert.equal(cash.valueCents,-28800);
-  assert.match(html,/-7\.06%／8%<\/small><\/td><td><span class="ratio-money-precise">-288\.00<\/span><small class="ratio-target-gap"[^>]*>\(\+614\.30\)<\/small>/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  assert.match(html,/-7\.06%／10%<\/small><\/td><td><span class="ratio-money-precise">-288\.00<\/span><small class="ratio-target-gap"[^>]*>\(\+695\.88\)<\/small>/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
   assert.match(html,/data-exit-rows="[^"]*-28800[^"]*"/);
   // cash-borrowed:v1 — the loan is kept beside the net figure, and the row adds the class before borrowing (12.00).
   assert.equal(cash.borrowedCents,-30000);assert.deepEqual(groups.map(g=>Object.hasOwn(g,'borrowedCents')),[false,false,false,false,true,false]);
-  assert.match(html,/-7\.06%／8%<\/small><\/td>/);assert.ok(html.includes('</tr><tr class="ratio-adjust-row"><td colspan="3"><span class="ratio-adjust"><span>不含借款</span><b>0.29%</b><b>12.00</b></span></td></tr>'));assert.equal(html.split('不含借款').length,2);assert.doesNotMatch(html,/ratio-cash-gross/);
+  assert.match(html,/-7\.06%／10%<\/small><\/td>/);assert.ok(html.includes('</tr><tr class="ratio-adjust-row"><td colspan="3"><span class="ratio-adjust"><span>不含借款</span><b>0.29%</b><b>12.00</b></span></td></tr>'));assert.equal(html.split('不含借款').length,2);assert.doesNotMatch(html,/ratio-cash-gross/);
   // A snapshot published before this field still validates and simply has no second line.
   {const old=structuredClone(result.model);delete old.classificationSummary.assetAllocation.groups[4].borrowedCents;await f.ratio.validateModel(old);assert.doesNotMatch(f.ratio.render(old),/不含借款/);}
   // The field is refused anywhere else, when it is not below zero, and when it would leave the rest of the class negative.
@@ -427,7 +427,7 @@ test('a snapshot may carry the six totals of the previous month end, shown as a 
   assert.equal(bodies.length,3);assert.ok(bodies[1].startsWith('>'));assert.ok(bodies[2].startsWith(' class="ratio-month-end">'));
   assert.equal(bodies[2].split('<tr>').length,7);assert.doesNotMatch(bodies[2],/ratio-adjust-row|ratio-return-compact/);
   assert.match(bodies[2],/PE\/VC<small class="ratio-overview-weights">30\.00%／0%<\/small><\/td><td><span class="ratio-money-precise">300\.00<\/span><small class="ratio-target-gap"[^>]*>\(-300\.00\)<\/small><\/td><td><\/td><\/tr>/);
-  assert.match(bodies[2],/-5\.00%／8%<\/small><\/td><td><span class="ratio-money-precise">-50\.00<\/span><small class="ratio-target-gap"[^>]*>\(\+130\.00\)<\/small>/);
+  assert.match(bodies[2],/-5\.00%／10%<\/small><\/td><td><span class="ratio-money-precise">-50\.00<\/span><small class="ratio-target-gap"[^>]*>\(\+150\.00\)<\/small>/);
   assert.ok(html.includes('<div class="ratio-total-summary ratio-month-end"><div class="ratio-total-heading"><h3>总资产（USD）· 截至 '+prior+'</h3><div class="ratio-total-value"><span class="ratio-money-precise">1,000.00</span></div></div></div>'));
   assert.equal(f.ratio.render(result.model),html.replace(/<div class="ratio-month-switch".*?<\/div>/,'').replace(/<tbody class="ratio-month-end">.*?<\/tbody>/,'').replace(/<div class="ratio-total-summary ratio-month-end">.*?<\/div><\/div><\/div>/,''));
   assert.doesNotMatch(html,/NaN|undefined|Infinity/);
