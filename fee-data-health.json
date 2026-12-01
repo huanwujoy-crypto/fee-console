@@ -1,13 +1,13 @@
 {
   "schema": "fee-console.daily-health.v1",
-  "checkedAt": "2026-11-28T00:00:49.042Z",
-  "targetDate": "2026-11-27",
+  "checkedAt": "2026-12-01T06:25:45.500Z",
+  "targetDate": "2026-11-30",
   "sourceDates": {
-    "schwab": "2026-11-27",
-    "webull": "2026-11-27",
-    "benchmark": "2026-11-27"
+    "schwab": "2026-11-30",
+    "webull": "2026-11-30",
+    "benchmark": "2026-11-30"
   },
   "outcome": "updated",
-  "dataSha256": "aff8812ccf5e1a5285c77ca30e7adbf9aef4c2318226c51880acc14ad2e07a43",
+  "dataSha256": "40bce3a7a07a5e4b4008e1556947b3bf7cac82730eed0940bea38e3766f2ad47",
   "errorCode": null
 }
