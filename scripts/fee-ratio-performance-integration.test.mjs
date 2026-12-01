@@ -383,7 +383,10 @@ function total(html){return html.split('<div class="ratio-total-summary">')[1].s
 
 test('six-class and IB-only targets use distinct existing bases, preserving models',()=>{
  const m=model(),before=structuredClone(m),html=core.render(m);
- assert.deepEqual(gaps(table(html,'ratio-overview-table')),[-1000n,0n,1000n,0n,0n,0n]);
+ // asset-targets:2026-12 — the page shows the targets in force (0, 15, 15, 60, 10, 0 of 10,000), whatever the snapshot's own field says.
+ assert.deepEqual(gaps(table(html,'ratio-overview-table')),[-1000n,0n,-1000n,2000n,200n,-200n]);assert.match(table(html,'ratio-overview-table'),/25\.00%／15%/);assert.match(table(html,'ratio-overview-table'),/40\.00%／60%/);assert.doesNotMatch(table(html,'ratio-overview-table'),/／(?:35|40|8|2)%/);
+ assert.deepEqual(m.classificationSummary.assetAllocation.groups.map(g=>g.targetPct),[0,15,35,40,8,2]);
+ assert.match(html,/组合参考目标：15%（占总资产）/);assert.doesNotMatch(html,/组合参考目标：35%/);
  // stock-targets:2026-12 — the page shows the targets in force (65, 0, 23, 12 of 10,000), whatever the snapshot's own field says.
  assert.deepEqual(gaps(table(html,'ratio-stock-table')),[1500n,-2000n,300n,200n]);assert.match(table(html,'ratio-stock-table'),/／65%/);assert.match(table(html,'ratio-stock-table'),/／0%/);assert.doesNotMatch(table(html,'ratio-stock-table'),/／45%|／20%/);
  assert.deepEqual(m.book.allocation.categories.map(c=>c.targetPct),[45,20,23,12]);
@@ -408,8 +411,8 @@ test('BigInt allocations conserve every cent for tiny and maximum supported tota
 });
 test('equal remainder assigns cents in fixed classification order and zero never gains a sign',()=>{
  const m=model([10,0,0,0,0,0]);
- assert.deepEqual(gaps(table(core.render(m),'ratio-overview-table')),[-10n,2n,3n,4n,1n,0n]);
- const exact=model([0,15,35,40,8,2],[65,0,23,12]),html=core.render(exact);
+ assert.deepEqual(gaps(table(core.render(m),'ratio-overview-table')),[-10n,2n,1n,6n,1n,0n]);
+ const exact=model([0,15,15,60,10,0],[65,0,23,12]),html=core.render(exact);
  assert.equal((html.match(/>\(0\.00\)<\/small>/g)||[]).length,10);assert.doesNotMatch(html,/\(-0\.00\)|\(\+0\.00\)/);
 });
 test('missing or invalid comparison basis yields a dash without weakening model validation',()=>{
