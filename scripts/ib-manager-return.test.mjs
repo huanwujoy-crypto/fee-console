@@ -484,6 +484,43 @@ test('the fund hurdle card also reads each fund against the same days, sold fund
   assert.match(block,/actual&&mode==="actual"\?fundActualView/);assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);
 });
 
+// cash-arrival:v1 (owner request 2026-12-01). Synthetic figures only.
+test('the six classes show what the recorded redemptions would do once their money arrives, and nothing is moved twice',()=>{
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* cash-arrival:start */'),html.indexOf('/* cash-arrival:end */')),box={};vm.createContext(box);
+  vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;'),usd=(v,n)=>'$'+Number(v).toFixed(n??2);"+block+';globalThis.P=cashArrivalPlan;globalThis.V=cashArrivalView;globalThis.M=cashArrivalMount;',box);
+  const plain=v=>JSON.parse(JSON.stringify(v)),text=v=>v.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+  const rows=[['PE/VC',500000,0],['对冲基金',150000,15],['常青基金',160000,15],['股票市场',190000,60],['现金防御类',-10000,10],['主题投资',10000,0]];
+  const funds=[{key:'A|H1',name:'H1',kind:'hedge',cents:20000},{key:'A|E1',name:'E1 <x>',kind:'evergreen',cents:30000}],item=(key,cents,date,extra={})=>({key,name:key.slice(2),label:'首笔',cents,date,late:date,...extra});
+  const forecast={items:[item('A|H1',15000,'2026-12-14'),item('A|E1',10000,'2027-02-04',{est:true,late:'2027-06-30'}),item('A|H1',4000,'2027-08-16',{planned:true})],undated:[item('A|E1',5000,'')]};
+  const all=plain(box.P(rows,forecast,funds,{by:'',plans:true}));
+  // Money leaves the two fund classes and joins cash; the rest and the total are what they were.
+  assert.deepEqual(all.lines.map(l=>[l.label,l.move,l.after]),[['对冲基金',-19000,131000],['常青基金',-15000,145000],['现金防御类',34000,24000]]);assert.deepEqual([all.moved,all.total,all.left,all.planned,all.est],[34000,1000000,0,1,1]);assert.ok(Math.abs(all.lines[2].beforePct+1)<1e-9&&Math.abs(all.lines[2].afterPct-2.4)<1e-9);
+  // By a day: later and undated payments wait; the latest dates give the cautious figure; a plan can be left out.
+  const by=plain(box.P(rows,forecast,funds,{by:'2027-03-31',plans:true}));assert.deepEqual([by.moved,by.safe,by.left],[25000,15000,2]);
+  assert.deepEqual([plain(box.P(rows,forecast,funds,{by:'',plans:false})).moved,plain(box.P(rows,forecast,funds,{by:'',plans:false})).left],[30000,1]);
+  // A fund never pays out more than it is now worth: what a recorded sale already took off is not taken off again.
+  const over=plain(box.P(rows,{items:[item('A|H1',15000,'2026-12-14'),item('A|H1',15000,'2026-12-20')],undated:[]},funds,{by:'',plans:true}));assert.deepEqual([over.moved,over.capped,over.parts.map(p=>p.cents)],[20000,['H1'],[15000,5000]]);
+  // An amount not known is listed and not counted; a fund no longer held is neither.
+  const odd=plain(box.P(rows,{items:[item('A|H1',null,'2026-12-14'),item('A|Gone',9000,'2026-12-14')],undated:[]},funds,{by:'',plans:true}));assert.deepEqual([odd.moved,odd.blank,odd.parts.length],[0,1,1]);
+  for(const bad of [null,[],rows.slice(0,3),rows.map(r=>[r[0],'1',r[2]]),rows.map(r=>[r[0],0,r[2]])])assert.equal(box.P(bad,forecast,funds,{by:'',plans:true}),null);
+  const view=box.V(box.P(rows,forecast,funds,{by:'2027-03-31',plans:true}),[{name:'W',cents:700},{name:'X',cents:null}],{days:90,plans:true,open:false,list:false,asOf:'2026-11-30'}),t=text(view);assert.match(t,/以 2026-11-30 市值为基数。/);
+  assert.match(t,/赎回到账后的变化 现金 −1\.0% → 1\.5%/);assert.match(t,/对冲基金 15\.0% → 13\.5%／目标 15% −\$150/);assert.match(t,/常青基金 16\.0% → 15\.0%／目标 15% −\$100/);assert.match(t,/现金防御类 −1\.0% → 1\.5%／目标 10% \+\$250/);
+  assert.match(t,/到 2027-03-31 预计到账 \$250/);assert.match(t,/每笔都拖到最晚日期：\$150。/);assert.match(t,/1 笔为参考估算，之后或未计入还有 2 笔。/);assert.match(t,/另有 1 笔待处理（\$7）未排期，未计入。/);assert.match(t,/不构成买卖建议/);
+  assert.match(view,/data-cash-arrival-days="90" aria-pressed="true"/);assert.doesNotMatch(view,/NaN|undefined|null|<details[^>]* open/);assert.match(box.V(box.P(rows,{items:[item('A|E1',1000,'2026-12-14',{name:'E <x>'})],undated:[]},funds,{by:'',plans:true}),[],{days:0,plans:false,open:true,list:true}),/E &lt;x>/);
+  // It reads the fund page's own forecast and stores, sends and asks for nothing.
+  assert.match(block,/evergreenCashModel\(evergreenDeskModel\(list,evergreenLabels\(\),today\)\.funds,evergreenRedeems\(\),evergreenTerms\(\),today\)/);assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|setItem|XMLHttpRequest|sendBeacon/);
+  // Mounted only once the report is in its final form, so the card never disturbs what reads the report's own rows.
+  assert.equal(box.M({querySelector:()=>({}),classList:{contains:()=>false}},[]),undefined);assert.match(html,/if\(typeof cashArrivalMount==='function'\)try\{cashArrivalMount\(report,rows\);\}catch\{\}/);
+});
+
+// alloc-bar:v2 (owner 2026-12-01).
+test('a class below zero is left out of the bar and named, and the month-end reading has its own pair of bars',()=>{
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('// alloc-bar:v2'),html.indexOf('// stock-bars:v1'));
+  assert.match(block,/shares\.every\(n=>Number\.isFinite\(n\)\)&&shares\.some\(n=>n>0\)/);assert.match(block,/if\(shares\[i\]<0\)below\.push\(/);assert.match(block,/else\{segment\.setAttribute\('style','flex:'\+shares\[i\]\+' 0 0'\);bar\.append\(segment\);\}/);assert.match(block,/为负，未画进条里。/);
+  assert.match(block,/if\(monthly\)now\.textContent='上月末';/);assert.doesNotMatch(block,/toFixed|Math\.|innerHTML|valueCents/);
+  assert.match(html,/\.ratio-report\.ratio-monthly \.ratio-alloc-bar:not\(\.ratio-month-end\),\.ratio-report\.ratio-monthly \.ratio-alloc-cap:not\(\.ratio-month-end\),\.ratio-report\.ratio-monthly \.ratio-alloc-note:not\(\.ratio-month-end\),/);
+});
+
 // ratio-month:v1 (owner request 2026-11-29). The owner reads the asset page once a month; the manager's page stays daily.
 test('the asset page shows the previous month end first when the snapshot carries it, and never hides a margin-call warning',()=>{
   const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* ratio-month:start */'),html.indexOf('/* ratio-month:end */')),box={};vm.createContext(box);

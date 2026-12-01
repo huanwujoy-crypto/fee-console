@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.96">
+<meta name="fee-console-build" content="4.10.97">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -162,7 +162,7 @@ section.pane{display:none} section.pane.on{display:block}
 .ratio-rank-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}.ratio-rank-chips::-webkit-scrollbar{display:none}
 .ratio-rank-chip{flex:1 0 auto;text-align:center;border:1px solid var(--border);background:var(--surface-1);color:var(--ink-2);border-radius:999px;padding:8px 8px;font-size:13px;font-family:inherit;cursor:pointer;white-space:nowrap}.ratio-rank-chip[aria-selected="true"]{background:var(--chip);border-color:var(--series-1);color:var(--ink-1);font-weight:600}
 .ratio-holding-tap{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--ink-muted)}.ratio-holding-fullname{display:block;font-size:12px;color:var(--ink-2);margin-top:2px;overflow-wrap:anywhere}.ratio-holding-fullname[hidden]{display:none}
-.ratio-alloc-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:10px 0 6px;background:var(--grid)}.ratio-alloc-seg{min-width:2px}.ratio-alloc-cap{font-size:11px;color:var(--ink-2);margin:8px 0 -6px}.ratio-alloc-target{margin-bottom:10px}.ratio-alloc-target .ratio-alloc-seg{min-width:0}.ratio-alloc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+.ratio-alloc-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:10px 0 6px;background:var(--grid)}.ratio-alloc-seg{min-width:2px}.ratio-alloc-cap{font-size:11px;color:var(--ink-2);margin:8px 0 -6px}.ratio-alloc-target{margin-bottom:10px}.ratio-alloc-note{font-size:11px;line-height:1.4;color:var(--ink-2);margin:2px 0 4px}.cash-arrival{margin-top:10px;border-top:1px solid var(--border);padding-top:4px}.cash-arrival>summary{cursor:pointer;font-size:13px;line-height:1.5;padding:8px 0}.cash-arrival>summary b{float:right;font-variant-numeric:tabular-nums;font-weight:600}.cash-arrival .risk-chips button[aria-pressed="true"]{border-color:var(--ink-2);color:var(--ink-1);font-weight:600}.cash-arrival-plans{display:flex;align-items:center;gap:8px;font-size:12.5px;min-height:36px}.cash-arrival-plans input{width:18px;height:18px;margin:0}.cash-arrival-list>summary{cursor:pointer;font-size:12px;line-height:32px;color:var(--ink-2)}.cash-arrival-list ul{list-style:none;margin:0;padding:0}.cash-arrival-list li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:12.5px;font-variant-numeric:tabular-nums}.cash-arrival-list li small{display:block;font-size:11px;color:var(--ink-2)}.cash-arrival-list li span:last-child{text-align:right}.ratio-alloc-target .ratio-alloc-seg{min-width:0}.ratio-alloc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:baseline}
 .ratio-alloc-c0{background:#2a78d6}.ratio-alloc-c1{background:#eb6834}.ratio-alloc-c2{background:#1f9d8b}.ratio-alloc-c3{background:#7a5cd6}.ratio-alloc-c4{background:#b8a038}.ratio-alloc-c5{background:#d0506e}
 .ratio-holding-list{margin-top:8px}.ratio-holding-row{padding:9px 0;border-top:1px solid var(--grid)}
 .ratio-holding-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;font-variant-numeric:tabular-nums}
@@ -310,7 +310,7 @@ code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:12px}
 .ratio-return-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ratio-return-period{display:flex;flex-direction:column;gap:5px;min-width:0}.ratio-return-period small{font-size:12px;line-height:1.4;overflow-wrap:anywhere}.ratio-return-badge{display:inline-block;color:var(--muted,#555)}.ratio-return-part-note{display:block;margin-top:4px;font-size:11px;line-height:1.4;color:var(--ink-muted);overflow-wrap:anywhere}.ratio-returns{margin:6px 0 10px}.ratio-returns p{font-size:12px;line-height:1.4;overflow-wrap:anywhere}.ratio-performance-class{margin:12px 0}@media(max-width:420px){.ratio-return-pair{grid-template-columns:1fr}}
 
 .ratio-overview-disclosures{position:relative;padding-top:44px;margin-top:8px;min-width:0}#p-ratio .ratio-overview-disclosures>details{margin-top:0}#p-ratio .ratio-overview-disclosures>details>summary{position:absolute;top:0;left:0;box-sizing:border-box;width:calc(50% - 6px);min-height:44px;white-space:nowrap}#p-ratio .ratio-overview-disclosures>.ratio-asset-notes>summary{left:calc(50% + 6px)}#p-ratio .ratio-overview-disclosures>details:only-child>summary{left:0}.ratio-overview-disclosures>details[open]{padding-bottom:8px}.ratio-return-note-list{margin:6px 0;padding-left:22px}.ratio-return-note-list li{margin:6px 0;overflow-wrap:anywhere}.ratio-returns-inline{margin:8px 0;min-width:0}.ratio-return-inline-label{font-size:11px;color:var(--ink-2);margin:0 0 4px}.ratio-returns-inline .ratio-return-compact{font-variant-numeric:tabular-nums}.ratio-returns-inline .ratio-return-compact-line{overflow-wrap:anywhere}.ratio-returns-inline>.ratio-returns{margin-bottom:0}
-.ratio-overview-table{width:100%;table-layout:fixed}#p-ratio .ratio-overview-table th:first-child,#p-ratio .ratio-overview-table td:first-child{width:24%}#p-ratio .ratio-overview-table th:nth-child(2),#p-ratio .ratio-overview-table td:nth-child(2){width:39%}#p-ratio .ratio-overview-table th:nth-child(3),#p-ratio .ratio-overview-table td:nth-child(3){width:37%}.ratio-overview-table td,.ratio-overview-table th{padding:7px 4px;vertical-align:top}.ratio-overview-weights{display:block;font-size:10px;color:var(--ink-2);white-space:nowrap}#p-ratio .ratio-overview-table tr:has(+tr.ratio-adjust-row)>td{border-bottom:0;padding-bottom:3px}#p-ratio .ratio-overview-table tr.ratio-adjust-row>td{width:auto;padding:0 3px 8px}.ratio-adjust{display:flex;align-items:baseline;gap:12px;padding:5px 8px;border-radius:6px;background:var(--plane);font-size:11px;line-height:1.4;color:var(--ink-2);font-variant-numeric:tabular-nums}.ratio-adjust>span{flex:1 1 auto;min-width:0;text-align:left}.ratio-adjust>b{font-weight:600;color:var(--ink-1);white-space:nowrap}.ratio-track{margin-top:10px;border-top:1px solid var(--grid);padding-top:8px}.ratio-track>summary{font-size:13px;font-weight:600;cursor:pointer}.ratio-track-note{font-size:12px;line-height:1.6;color:var(--ink-2);margin:8px 0}#p-ratio .ratio-track-table{width:100%;table-layout:fixed;font-size:12px;font-variant-numeric:tabular-nums}#p-ratio .ratio-track-table th:first-child,#p-ratio .ratio-track-table td:first-child{width:30%;text-align:left}#p-ratio .ratio-track-table td,#p-ratio .ratio-track-table th{padding:6px 3px;white-space:nowrap}.ratio-track-table td small{display:block;font-size:10px}.ratio-shadow{margin-top:10px;border-top:1px solid var(--grid);padding-top:8px}.ratio-shadow>summary{font-size:13px;font-weight:600;cursor:pointer}.ratio-shadow-sum,.ratio-shadow-note{font-size:12px;line-height:1.6;color:var(--ink-2);margin:8px 0}#p-ratio .ratio-shadow-table{width:100%;table-layout:fixed;font-size:11px;font-variant-numeric:tabular-nums}#p-ratio .ratio-shadow-table th:first-child,#p-ratio .ratio-shadow-table td:first-child{width:34%;text-align:left}#p-ratio .ratio-shadow-table td,#p-ratio .ratio-shadow-table th{padding:6px 3px}#p-ratio .ratio-shadow-table td:not(:first-child){white-space:nowrap;overflow-wrap:normal}.ratio-shadow-table td small{display:block;font-size:10px;color:var(--ink-2)}.ratio-shadow-table tfoot td{font-weight:600;border-bottom:0}#p-ratio .ratio-shadow-both th:first-child,#p-ratio .ratio-shadow-both td:first-child{width:31%}.ratio-shadow-both td:not(:first-child) small{font-weight:400}.ratio-month-switch{display:flex;gap:6px;margin:8px 0 6px}.ratio-month-switch button{flex:1 1 0;min-width:0;border:1px solid var(--border);background:var(--surface-1);color:var(--ink-1);border-radius:999px;padding:7px 6px;font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums;cursor:pointer}.ratio-month-switch button[aria-pressed="true"]{background:var(--series-1);border-color:transparent;color:#fff;font-weight:600}.ratio-month-alert{margin:6px 0;font-size:12.5px}.ratio-month-note,.fold-note{margin:8px 0 2px;font-size:12px;color:var(--ink-2)}.ratio-month-note>summary,.fold-note>summary{cursor:pointer;padding:4px 0;font-size:12px;font-weight:400}.ratio-month-note ol,.fold-note ol{margin:4px 0 6px;padding-left:1.5em;line-height:1.55;text-align:left}.ratio-month-note li,.fold-note li{margin:3px 0;text-wrap:pretty}.ratio-report:not(.ratio-monthly) .ratio-month-end,.ratio-report.ratio-monthly .ratio-overview-table tbody:not(.ratio-month-end),.ratio-report.ratio-monthly .ratio-total-summary:not(.ratio-month-end),.ratio-report.ratio-monthly .ratio-alloc-bar,.ratio-report.ratio-monthly .ratio-alloc-cap,.ratio-report.ratio-monthly .ratio-month-stock,.ratio-report.ratio-monthly .ratio-exit-plan,.ratio-report.ratio-monthly>.ratio-stock-allocation{display:none}.ratio-overview-units{font-size:11px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}.ratio-money-precise{font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.ratio-return-compact{display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.4}.ratio-return-compact-line{display:block}.ratio-return-compact-line>span:first-child,.ratio-return-compact-line>strong{white-space:nowrap}
+.ratio-overview-table{width:100%;table-layout:fixed}#p-ratio .ratio-overview-table th:first-child,#p-ratio .ratio-overview-table td:first-child{width:24%}#p-ratio .ratio-overview-table th:nth-child(2),#p-ratio .ratio-overview-table td:nth-child(2){width:39%}#p-ratio .ratio-overview-table th:nth-child(3),#p-ratio .ratio-overview-table td:nth-child(3){width:37%}.ratio-overview-table td,.ratio-overview-table th{padding:7px 4px;vertical-align:top}.ratio-overview-weights{display:block;font-size:10px;color:var(--ink-2);white-space:nowrap}#p-ratio .ratio-overview-table tr:has(+tr.ratio-adjust-row)>td{border-bottom:0;padding-bottom:3px}#p-ratio .ratio-overview-table tr.ratio-adjust-row>td{width:auto;padding:0 3px 8px}.ratio-adjust{display:flex;align-items:baseline;gap:12px;padding:5px 8px;border-radius:6px;background:var(--plane);font-size:11px;line-height:1.4;color:var(--ink-2);font-variant-numeric:tabular-nums}.ratio-adjust>span{flex:1 1 auto;min-width:0;text-align:left}.ratio-adjust>b{font-weight:600;color:var(--ink-1);white-space:nowrap}.ratio-track{margin-top:10px;border-top:1px solid var(--grid);padding-top:8px}.ratio-track>summary{font-size:13px;font-weight:600;cursor:pointer}.ratio-track-note{font-size:12px;line-height:1.6;color:var(--ink-2);margin:8px 0}#p-ratio .ratio-track-table{width:100%;table-layout:fixed;font-size:12px;font-variant-numeric:tabular-nums}#p-ratio .ratio-track-table th:first-child,#p-ratio .ratio-track-table td:first-child{width:30%;text-align:left}#p-ratio .ratio-track-table td,#p-ratio .ratio-track-table th{padding:6px 3px;white-space:nowrap}.ratio-track-table td small{display:block;font-size:10px}.ratio-shadow{margin-top:10px;border-top:1px solid var(--grid);padding-top:8px}.ratio-shadow>summary{font-size:13px;font-weight:600;cursor:pointer}.ratio-shadow-sum,.ratio-shadow-note{font-size:12px;line-height:1.6;color:var(--ink-2);margin:8px 0}#p-ratio .ratio-shadow-table{width:100%;table-layout:fixed;font-size:11px;font-variant-numeric:tabular-nums}#p-ratio .ratio-shadow-table th:first-child,#p-ratio .ratio-shadow-table td:first-child{width:34%;text-align:left}#p-ratio .ratio-shadow-table td,#p-ratio .ratio-shadow-table th{padding:6px 3px}#p-ratio .ratio-shadow-table td:not(:first-child){white-space:nowrap;overflow-wrap:normal}.ratio-shadow-table td small{display:block;font-size:10px;color:var(--ink-2)}.ratio-shadow-table tfoot td{font-weight:600;border-bottom:0}#p-ratio .ratio-shadow-both th:first-child,#p-ratio .ratio-shadow-both td:first-child{width:31%}.ratio-shadow-both td:not(:first-child) small{font-weight:400}.ratio-month-switch{display:flex;gap:6px;margin:8px 0 6px}.ratio-month-switch button{flex:1 1 0;min-width:0;border:1px solid var(--border);background:var(--surface-1);color:var(--ink-1);border-radius:999px;padding:7px 6px;font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums;cursor:pointer}.ratio-month-switch button[aria-pressed="true"]{background:var(--series-1);border-color:transparent;color:#fff;font-weight:600}.ratio-month-alert{margin:6px 0;font-size:12.5px}.ratio-month-note,.fold-note{margin:8px 0 2px;font-size:12px;color:var(--ink-2)}.ratio-month-note>summary,.fold-note>summary{cursor:pointer;padding:4px 0;font-size:12px;font-weight:400}.ratio-month-note ol,.fold-note ol{margin:4px 0 6px;padding-left:1.5em;line-height:1.55;text-align:left}.ratio-month-note li,.fold-note li{margin:3px 0;text-wrap:pretty}.ratio-report:not(.ratio-monthly) .ratio-month-end,.ratio-report.ratio-monthly .ratio-overview-table tbody:not(.ratio-month-end),.ratio-report.ratio-monthly .ratio-total-summary:not(.ratio-month-end),.ratio-report.ratio-monthly .ratio-alloc-bar:not(.ratio-month-end),.ratio-report.ratio-monthly .ratio-alloc-cap:not(.ratio-month-end),.ratio-report.ratio-monthly .ratio-alloc-note:not(.ratio-month-end),.ratio-report.ratio-monthly .ratio-month-stock,.ratio-report.ratio-monthly .ratio-exit-plan,.ratio-report.ratio-monthly>.ratio-stock-allocation{display:none}.ratio-overview-units{font-size:11px;line-height:1.4;color:var(--ink-2);text-wrap:pretty}.ratio-money-precise{font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.ratio-return-compact{display:flex;flex-direction:column;gap:4px;font-size:11px;line-height:1.4}.ratio-return-compact-line{display:block}.ratio-return-compact-line>span:first-child,.ratio-return-compact-line>strong{white-space:nowrap}
 /* Compact fund and ranked returns retain one column per period at narrow widths. */
 .ratio-fund-distribution .ratio-returns-inline>.ratio-return-compact,.ratio-holding-row .ratio-returns-inline>.ratio-return-compact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:4px}
 .ratio-fund-distribution .ratio-return-compact-line,.ratio-holding-row .ratio-return-compact-line{min-width:0;overflow-wrap:anywhere}
@@ -1211,7 +1211,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.96";
+const UI_VERSION_LABEL=" · v4.10.97";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4579,6 +4579,7 @@ function renderEvergreenDesk(root){
     fund.apply=evergreenApplyDue(redeems[fund.key],terms[fund.key],evergreenCents(fund.amount),fund.kind,today,{planned:fund.label?.state==='prepare',lots:fund.lotList});}
   model.funds.sort((a,b)=>(b.apply?1:0)-(a.apply?1:0));
   const cashHtml=evergreenCashView(evergreenCashModel(model.funds,redeems,terms,today),today,_evergreenCashBy,{open:true,tab:_evergreenCashTab,month:_evergreenCashMonth});
+  if(typeof cashArrivalMount==='function')try{cashArrivalMount(report,rows);}catch{}
   const head=evergreenSectionView(_evergreenSection,cashHtml);desk.setAttribute('data-evergreen-part',head.section);
   if(head.section==='cash'){desk.innerHTML=head.html;_evergreenRows=rows;return;}
   desk.innerHTML=head.html+evergreenDeskView(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'')+evergreenReadingView(evergreenReading())+evergreenRemoteView(evergreenStored(EVERGREEN_REMOTE_KEY,{}))+(typeof evergreenSyncView==='function'?evergreenSyncView(evergreenSyncStamps(),_evergreenSyncNote):'')+evergreenPackView(_evergreenPackOpen,_evergreenPackMessage);
@@ -5238,23 +5239,33 @@ function styleRatioReport(root){
     groups.classList.add('ratio-rank-switch');groups.insertBefore(chips,groups.firstChild);
   }
   // A bar of the six classes from the percentages already shown in the table; nothing is recalculated.
-  const allocation=overview.querySelector('.ratio-overview-table'),allocationRows=Array.from(allocation?.tBodies?.[0]?.rows||[]).filter(row=>!row.classList.contains('ratio-adjust-row'));
+  // alloc-bar:v2 (owner 2026-12-01) — a class below zero (cash after borrowing) has no width: it is left out of the bar and
+  // named under it, instead of the whole bar going away. The month-end reading gets its own pair.
+  const allocation=overview.querySelector('.ratio-overview-table');
+  for(const body of Array.from(allocation?.tBodies||[])){
+  const monthly=body.classList.contains('ratio-month-end'),mark=n=>{if(monthly)n.classList.add('ratio-month-end');return n;};
+  const allocationRows=Array.from(body.rows||[]).filter(row=>!row.classList.contains('ratio-adjust-row'));
   const shares=allocationRows.map(row=>Number.parseFloat(row.cells[0]?.querySelector('.ratio-overview-weights')?.textContent));
-  if(allocationRows.length>1&&allocationRows.length<=6&&shares.every(n=>Number.isFinite(n)&&n>=0)&&shares.some(n=>n>0)){
-    const bar=make('div','ratio-alloc-bar');bar.setAttribute('role','img');bar.setAttribute('aria-label','各类资产当前占比');
+  if(allocationRows.length>1&&allocationRows.length<=6&&shares.every(n=>Number.isFinite(n))&&shares.some(n=>n>0)){
+    const bar=mark(make('div','ratio-alloc-bar')),below=[];bar.setAttribute('role','img');bar.setAttribute('aria-label','各类资产当前占比');
     for(const [i,row] of allocationRows.entries()){
       const segment=make('span','ratio-alloc-seg ratio-alloc-c'+i),dot=make('span','ratio-alloc-dot ratio-alloc-c'+i);
-      segment.setAttribute('style','flex:'+shares[i]+' 0 0');bar.append(segment);row.cells[0].insertBefore(dot,row.cells[0].firstChild);
+      if(shares[i]<0)below.push(String(row.cells[0].firstChild?.textContent||'')+'（'+String(row.cells[0].querySelector('.ratio-overview-weights')?.textContent||'').split('／')[0].replace('-','−')+'）');
+      else{segment.setAttribute('style','flex:'+shares[i]+' 0 0');bar.append(segment);}
+      row.cells[0].insertBefore(dot,row.cells[0].firstChild);
     }
     allocation.parentNode.insertBefore(bar,allocation);
+    if(below.length){const note=mark(make('p','ratio-alloc-note'));note.textContent=below.join('、')+'为负，未画进条里。';allocation.parentNode.insertBefore(note,allocation);}
     // alloc-target:v1 — a second bar for the reference targets already printed beside each share, so the drift is visible at a glance.
     const targets=allocationRows.map(row=>Number.parseFloat(String(row.cells[0]?.querySelector('.ratio-overview-weights')?.textContent||'').split('／')[1]));
     if(targets.every(n=>Number.isFinite(n)&&n>=0)&&targets.some(n=>n>0)){
-      const goal=make('div','ratio-alloc-bar ratio-alloc-target'),now=make('div','ratio-alloc-cap'),aim=make('div','ratio-alloc-cap');
+      const goal=mark(make('div','ratio-alloc-bar ratio-alloc-target')),now=mark(make('div','ratio-alloc-cap')),aim=mark(make('div','ratio-alloc-cap'));
       goal.setAttribute('role','img');goal.setAttribute('aria-label','各类资产参考目标占比');now.textContent='当前';aim.textContent='参考目标';
+      if(monthly)now.textContent='上月末';
       for(const [i] of allocationRows.entries()){const segment=make('span','ratio-alloc-seg ratio-alloc-c'+i);segment.setAttribute('style','flex:'+targets[i]+' 0 0');goal.append(segment);}
       allocation.parentNode.insertBefore(now,bar);allocation.parentNode.insertBefore(aim,allocation);allocation.parentNode.insertBefore(goal,allocation);
     }
+  }
   }
   // stock-bars:v1 — the same pair of bars for the four stock classes, from the "current／target" text of that table's third column.
   const stock=report.querySelector('.ratio-stock-table'),stockRows=Array.from(stock?.tBodies?.[0]?.rows||[]);
@@ -7044,6 +7055,62 @@ function peExitMount(root){
   }
 }
 /* pe-exit:end */
+/* cash-arrival:start */
+// cash-arrival:v1 (owner request 2026-12-01) — what the redemptions recorded on the fund page would do to the six classes
+// once their money arrives: the amount leaves the hedge or evergreen class and joins the cash class; the total does not
+// change. The payments, their dates and what each rests on are the fund page's own forecast, read again and not redone.
+// A payment on hold or already received is not in it. Display only: nothing is stored, sent or asked for.
+const CASH_ARRIVAL_DAYS=[30,90,180,0];let _cashArrivalDays=180,_cashArrivalPlans=true,_cashArrivalOpen=false,_cashArrivalList=false;
+function cashArrivalPlan(rows,forecast,funds,opts){
+  const list=Array.isArray(rows)?rows.map(r=>({label:String(Array.isArray(r)?r[0]??"":""),value:Array.isArray(r)?r[1]:NaN,target:Array.isArray(r)?r[2]:NaN})):[],at=name=>list.findIndex(r=>r.label.startsWith(name));
+  const to=at("现金"),from={hedge:at("对冲基金"),evergreen:at("常青基金")};
+  if(to<0||from.hedge<0||from.evergreen<0||list.some(r=>!Number.isSafeInteger(r.value)||!Number.isSafeInteger(r.target)))return null;
+  const total=list.reduce((n,r)=>n+r.value,0);if(!Number.isSafeInteger(total)||total<=0)return null;
+  const by=opts?.by||"",all=[...(forecast?.items||[]),...(forecast?.undated||[])],used=all.filter(x=>(opts?.plans||!x.planned)&&(!by||x.date&&x.date<=by)),left=all.length-used.length;
+  const own=new Map((Array.isArray(funds)?funds:[]).map(f=>[f.key,f])),taken=new Map(),moved=list.map(()=>0),parts=[],capped=new Set();
+  let blank=0,safe=0;
+  for(const x of used){
+    const f=own.get(x.key);if(!f||!Object.hasOwn(from,f.kind))continue;
+    if(!Number.isSafeInteger(x.cents)){blank++;parts.push({...x,kind:f.kind});continue;}
+    // A fund cannot pay out more than it is now worth here: what was already taken off its holding is not taken off twice.
+    const room=Math.max(0,(Number.isSafeInteger(f.cents)?f.cents:0)-(taken.get(x.key)||0)),cents=Math.min(x.cents,room);if(cents<x.cents)capped.add(f.name);
+    taken.set(x.key,(taken.get(x.key)||0)+cents);moved[from[f.kind]]-=cents;moved[to]+=cents;if(!by||x.late&&x.late<=by)safe+=cents;
+    parts.push({...x,kind:f.kind,cents});
+  }
+  const pct=v=>v/total*100,line=i=>({label:list[i].label,index:i,target:list[i].target,move:moved[i],after:list[i].value+moved[i],beforePct:pct(list[i].value),afterPct:pct(list[i].value+moved[i])});
+  return {by,total,moved:moved[to],safe,lines:[from.hedge,from.evergreen,to].map(line),parts,blank,left,est:parts.filter(p=>p.est).length,planned:parts.filter(p=>p.planned).length,capped:[...capped]};
+}
+function cashArrivalView(plan,held,state){
+  const p1=v=>(v<0&&Math.abs(v)>=.05?"−":"")+Math.abs(v).toFixed(1)+"%",money=c=>usd(c/100,0),cash=plan.lines[2];
+  const lines=plan.lines.map(l=>`<div class="line pe-exit-line"><span><i class="ratio-alloc-dot ratio-alloc-c${l.index}"></i>${esc(l.label)}<small>${p1(l.beforePct)} → ${p1(l.afterPct)}／目标 ${l.target}%</small></span><span>${l.move===0?"不变":(l.move>0?"+":"−")+money(Math.abs(l.move))}</span></div>`).join("");
+  const rows=plan.parts.map(x=>`<li><span>${x.date?esc(x.date.slice(2)):"待定"}</span><span><b>${esc(x.name)}</b> · ${esc(x.label)}<small>${x.kind==="hedge"?"对冲":"常青"}${x.planned?" · 计划，尚未申请":""}${x.overdue?" · 已过最晚日期，请核对":""}</small></span><span>${Number.isSafeInteger(x.cents)?money(x.cents)+(x.est?"<small>估</small>":""):"金额未填"}</span></li>`).join("");
+  const notes=[plan.planned?`${plan.planned} 笔为计划（尚未申请）`:"",plan.est?`${plan.est} 笔为参考估算`:"",plan.blank?`${plan.blank} 笔金额未知，未计入`:"",plan.left?`之后或未计入还有 ${plan.left} 笔`:""].filter(Boolean).join("，");
+  const holds=held.filter(h=>Number.isSafeInteger(h.cents));
+  return `<details class="cash-arrival"${state.open?" open":""}><summary><span>赎回到账后的变化</span><b>现金 ${p1(cash.beforePct)} → ${p1(cash.afterPct)}</b></summary>
+<div class="risk-chips cash-arrival-days" role="group" aria-label="到账期限">${CASH_ARRIVAL_DAYS.map(d=>`<button type="button" data-cash-arrival-days="${d}"${d===state.days?' aria-pressed="true"':""}>${d?d+" 天内":"全部"}</button>`).join("")}</div>
+<label class="cash-arrival-plans"><input type="checkbox" data-cash-arrival-plans${state.plans?" checked":""}>计入尚未申请的计划</label>
+<div class="res" aria-live="polite">${lines}<div class="line tot"><span>${plan.by?"到 "+esc(plan.by)+" 预计到账":"全部预计到账"}</span><span>${money(plan.moved)}</span></div></div>
+<p class="hint">${state.asOf?`以 ${esc(state.asOf)} 市值为基数。`:""}${plan.by&&plan.safe!==plan.moved?`每笔都拖到最晚日期：${money(plan.safe)}。`:""}${notes?notes+"。":""}${holds.length?`另有 ${holds.length} 笔待处理（${money(holds.reduce((n,h)=>n+h.cents,0))}）未排期，未计入。`:""}${plan.capped.length?`${plan.capped.map(n=>esc(n)).join("、")} 登记的金额超过现有市值，按市值计。`:""}</p>
+${plan.parts.length?`<details class="cash-arrival-list"${state.list?" open":""}><summary>每笔（${plan.parts.length}）</summary><ul>${rows}</ul></details>`:""}
+<details class="fold-note"><summary>怎么算（4 条）</summary><ol><li>取自“基金”页的赎回到账预测，同一套日期和金额，以最新一期市值为基数。</li><li>到账只是从对冲或常青移到现金防御类，总资产不变；未计期间涨跌、费用、新申购和 PE/VC 出资。</li><li>已到账和待处理的不计入。Sharesight 若已先记卖出、现金还没到，这里会略微多减一次，最多减到该基金的现有市值为止。</li><li>方向性估计，以平台通知为准，不构成买卖建议。</li></ol></details></details>`;
+}
+function cashArrivalMount(report,rows){
+  const source=report?.querySelector?.(".ratio-exit-plan[data-exit-rows]");if(!source||!report.classList.contains("ratio-styled"))return;
+  let data=null;try{data=JSON.parse(source.getAttribute("data-exit-rows")||"null");}catch{}
+  const today=todayStr(),list=Array.isArray(rows)?rows:[],model=evergreenCashModel(evergreenDeskModel(list,evergreenLabels(),today).funds,evergreenRedeems(),evergreenTerms(),today),funds=list.map(r=>({key:r.key,name:r.name,kind:r.kind,cents:evergreenCents(r.amount)}));
+  let box=report.querySelector(".ratio-arrival");
+  const plan=model.items.length||model.undated.length?cashArrivalPlan(data,model,funds,{by:_cashArrivalDays?evergreenAddDays(today,_cashArrivalDays):"",plans:_cashArrivalPlans}):null;
+  if(!plan){box?.remove();return;}
+  if(!box){box=document.createElement("div");box.className="ratio-arrival";source.after(box);}
+  box.innerHTML=cashArrivalView(plan,model.held||[],{days:_cashArrivalDays,plans:_cashArrivalPlans,open:_cashArrivalOpen,list:_cashArrivalList,asOf:String(report.querySelector('.ratio-month-switch [data-ratio-month="0"]')?.textContent||"").match(/\d{4}-\d{2}-\d{2}/)?.[0]||""});
+}
+if(typeof document!=="undefined"&&typeof document.addEventListener==="function"){
+  const again=el=>cashArrivalMount(el.closest(".ratio-report"),_evergreenRows);
+  document.addEventListener("click",event=>{const b=event.target?.closest?.("[data-cash-arrival-days]");if(!b)return;_cashArrivalDays=Number(b.getAttribute("data-cash-arrival-days"));_cashArrivalOpen=true;again(b);});
+  document.addEventListener("change",event=>{const b=event.target?.closest?.("[data-cash-arrival-plans]");if(!b)return;_cashArrivalPlans=b.checked;_cashArrivalOpen=true;again(b);});
+  document.addEventListener("toggle",event=>{const c=event.target?.classList;if(c?.contains("cash-arrival"))_cashArrivalOpen=event.target.open;if(c?.contains("cash-arrival-list"))_cashArrivalList=event.target.open;},true);
+}
+/* cash-arrival:end */
 /* payable-forecast:start */
 // payable-forecast:v1 — a directional month-end estimate of the payable fee. Display only; the receipt stays the only source of the real figure.
 // The month in progress has not crystallized, so a loss can take back Carry it has accrued so far; earlier months cannot be taken back.
