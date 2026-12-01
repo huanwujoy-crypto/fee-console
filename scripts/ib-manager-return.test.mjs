@@ -455,6 +455,35 @@ test('the fund hurdle table compares each annualised fund return with an assumed
   assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);
 });
 
+// fund-hurdle:v4 (owner request 2026-12-01). Synthetic figures only.
+test('the fund hurdle card also reads each fund against the same days, sold funds included, with its own share of the market',()=>{
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* fund-hurdle:start */'),html.indexOf('/* fund-hurdle:end */')),box={};vm.createContext(box);
+  box.store=null;vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');"+block+';globalThis.R=fundActualRead;globalThis.M=fundActualModel;globalThis.V=fundActualView;',box);
+  const plain=v=>JSON.parse(JSON.stringify(v)),a={stock:8,cash:4,credit:6.5,premium:2.5},section=rows=>({querySelector:q=>q==='ul.ratio-fund-compare'?{children:rows.map(dataset=>({dataset}))}:null}),text=v=>v.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+  const rows=[{group:'all',count:'4',rates:'885 1900 1800',beta:'30'},{group:'held',count:'2',rates:'1240 1900 1800',beta:'25'},{group:'sold',count:'2',rates:'489 1900 1800'},
+    {fund:'held',strategy:'多策略',name:'Fund <A>',from:'2023-06-15',to:'2026-10-31',rates:'1250 1900 1800',beta:'10',months:'37'},{fund:'held',strategy:'量化',name:'Fund B',from:'2026-07-01',to:'2026-09-30',rates:'3300 900 800'},
+    {fund:'sold',strategy:'宏观',name:'Fund C',from:'2024-01-27',to:'2025-11-15',rates:'-40 2000 1900',beta:'-20',months:'20'},{fund:'sold',strategy:'宏观',name:'Fund D',from:'2024-01-27',to:'2025-11-15',rates:'400 2000 1900'}];
+  const data=plain(box.R(section(rows)));assert.deepEqual([Object.keys(data.groups),data.funds.length],[['all','held','sold'],4]);
+  const m=plain(box.M('对冲基金',data,a));
+  // Cash plus the fund's own share of the market: 4 + 0.1 × 15; never less than cash for a fund that moved against it.
+  assert.ok(Math.abs(m.held[0].pct-5.5)<1e-9&&Math.abs(m.held[0].gap-7)<1e-9);assert.deepEqual([m.held.length,m.young],[1,1]);
+  assert.ok(m.sold[0].pct===4&&m.sold[0].proxy==='现金'&&m.sold[0].name==='Fund C');assert.deepEqual([m.sold[1].name,m.sold[1].pct,m.sold[1].gap],['Fund D',null,null]);
+  assert.deepEqual([m.heldTally,m.soldTally],[{n:1,above:1},{n:1,above:0}]);assert.ok(Math.abs(m.groups[0].pct-8.5)<1e-9);assert.equal(m.groups[2].pct,null);
+  const view=box.V(box.M('对冲基金',data,a),a),t=text(view);
+  assert.match(t,/含已清仓 4 笔 同期标普 19\.0% · β 0\.30 8\.8% 8\.5% \+0\.3/);assert.match(t,/已清仓 2 笔 同期标普 19\.0% 4\.9% — —/);
+  assert.match(t,/现持有 · 满一年 1 笔，1 笔可比，1 笔不低于替身/);assert.match(t,/已清仓 · 满一年 2 笔，1 笔可比，0 笔不低于替身/);assert.match(t,/宏观 · 24-01—25-11 · β −0\.20（20 个月，短）/);assert.match(t,/−0\.4%/);assert.match(t,/未满一年的 1 笔只计入整体。/);
+  assert.match(view,/Fund &lt;A>/);assert.doesNotMatch(view,/Fund B|NaN|undefined|null/);assert.match(t,/仅供比较，不构成买卖建议。/);assert.equal(view.split('<details class="fund-actual-list">').length,3);
+  // The viewer's own cash rate moves a hedge fund's stand-in and nothing else.
+  assert.ok(Math.abs(plain(box.M('对冲基金',data,{...a,cash:0})).held[0].pct-1.9)<1e-9);assert.deepEqual(plain(box.M('对冲基金',data,{...a,stock:30,credit:30,premium:30})),m);
+  // An evergreen fund is set beside the planned stock mix; its monthly movement is shown and never used, and what has no stand-in is not compared.
+  const ever=plain(box.R(section([{group:'all',count:'2',rates:'910 1900 1800',beta:'7'},{fund:'held',strategy:'软件PE',name:'E1',from:'2024-04-01',to:'2026-09-30',rates:'1700 1700 1790',beta:'1',months:'30'},{fund:'held',strategy:'私募债',name:'E2',from:'2024-04-01',to:'2026-09-30',rates:'590 1700 1790'}]))),e=plain(box.M('常青基金',ever,a));
+  assert.deepEqual(e.held.map(r=>[r.name,r.pct,r.gap===null?null:Math.round(r.gap*100)]),[['E1',17.9,-90],['E2',null,null]]);assert.equal(e.groups[0].pct,18);
+  {const v=text(box.V(box.M('常青基金',ever,a),a));assert.match(v,/2024-04 起 · 账面 β 0\.01（30 个月）/);assert.match(v,/全球股票（计划组合）/);assert.doesNotMatch(v,/现金＋β/);}
+  // No figures, or figures out of shape: no second reading, and the first is as it was.
+  for(const bad of [{querySelector:()=>null},section([]),section([rows[0]]),section([rows[3]]),section([rows[0],{...rows[3],rates:'1 2'}]),section([rows[0],{...rows[3],rates:'1 2 x'}])])assert.equal(box.R(bad),null);
+  assert.match(block,/actual&&mode==="actual"\?fundActualView/);assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);
+});
+
 // ratio-month:v1 (owner request 2026-11-29). The owner reads the asset page once a month; the manager's page stays daily.
 test('the asset page shows the previous month end first when the snapshot carries it, and never hides a margin-call warning',()=>{
   const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* ratio-month:start */'),html.indexOf('/* ratio-month:end */')),box={};vm.createContext(box);

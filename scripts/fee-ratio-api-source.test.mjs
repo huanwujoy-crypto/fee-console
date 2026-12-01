@@ -731,3 +731,18 @@ test('the notes describe the mix the amounts were worked out with: the earlier o
   assert.match(html,/计划组合＝MXUS 57\.2%、USSC 7\.8%、EFA 23%、EIMI 12%（不再额外加美国科技），每年年初按此比例再平衡一次；EFA 代替 EXUS。/);{const note=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));assert.doesNotMatch(note.slice(0,note.indexOf('</details></details>')),/QQQ|EQAC/);}
   for(const bad of ['2026-11',1,''])await assert.rejects(f.ratio.validateModel(build(a=>{a.planMix=bad;})));
 });
+
+// fund-compare:v1 (owner request 2026-12-01). Synthetic figures only.
+test('the report carries each fund\'s figures over the same days out of sight, only on its own class card, and an earlier snapshot none',async()=>{
+  const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),account=result.model.exposure.summary.accounts[0];
+  const fund=(extra={})=>({held:true,account,name:'Synthetic Fund <1>',securityCode:'多策略-2024-01-One',from:'2024-01-05',to:'2025-01-31',rateBp:[885,1900,1800],betaCenti:30,betaMonths:14,...extra}),{betaCenti:_b,betaMonths:_m,...bare}=fund({held:false,name:'Synthetic Sold',securityCode:'宏观-2023-01-Two',rateBp:[-40,2000,1900]});
+  const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.fundCompare={classes:[{name:'对冲基金',all:{count:2,rateBp:[500,1950,1850],betaCenti:30},held:{count:1,rateBp:[885,1900,1800],betaCenti:30},sold:{count:1,rateBp:[-40,2000,1900]},items:[fund(),bare]}]};edit?.(a.fundCompare,a);return m;};
+  await f.ratio.validateModel(result.model);const before=f.ratio.render(result.model);assert.doesNotMatch(before,/ratio-fund-compare/);
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model),list=html.match(/<ul class="ratio-fund-compare" hidden>.*?<\/ul>/g);
+  // Out of sight, once, on the hedge card; everything else on the page is what it was.
+  assert.equal(list.length,1);assert.equal(html.replace(list[0],''),before);
+  assert.ok(list[0].includes('<li data-group="all" data-count="2" data-rates="500 1950 1850" data-beta="30"></li>'));assert.ok(list[0].includes('<li data-group="sold" data-count="1" data-rates="-40 2000 1900"></li>'));
+  assert.match(list[0],/<li data-fund="held" data-strategy="多策略" data-name="[^"<>]*" data-from="2024-01-05" data-to="2025-01-31" data-rates="885 1900 1800" data-beta="30" data-months="14"><\/li>/);assert.match(list[0],/<li data-fund="sold" data-strategy="宏观" [^>]*data-rates="-40 2000 1900"><\/li>/);
+  for(const edit of [F=>{F.extra=1;},F=>{F.classes=[];},F=>{F.classes[0].name='PE/VC';},F=>{F.classes.push(structuredClone(F.classes[0]));},F=>{delete F.classes[0].all;},F=>{F.classes[0].all.count=3;},F=>{F.classes[0].sold.count=0;},F=>{F.classes[0].items=[];},F=>{F.classes[0].items[0].account='Another';},
+    F=>{F.classes[0].items[0].to='2099-01-01';},F=>{F.classes[0].items[0].from='2025-02-01';},F=>{F.classes[0].items[0].rateBp=[1,2];},F=>{F.classes[0].items[0].rateBp[0]=1.5;},F=>{F.classes[0].items[0].betaCenti=1001;},F=>{delete F.classes[0].items[0].betaMonths;},F=>{F.classes[0].items[0].betaMonths=11;},F=>{F.classes[0].items[0].held=1;},F=>{F.classes[0].items[0].name='';},F=>{F.classes[0].held.betaCenti=0.5;}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});

@@ -297,7 +297,7 @@ test('the shadow reading carries each held fund\'s own buys and sells to the rep
   // Dropped whole, with the capture otherwise identical: no benchmark line, a refused line, a line that is not positive, no flows at all.
   for(const extra of [r=>r.delete(chart('2020-03-04')),r=>{r.get(chart('2020-03-04')).lines=[];},r=>{r.get(chart('2020-03-04')).lines[1].values=[0,12000,15000];},r=>{r.get(chart('2020-03-04')).lines[1].values=[10000,10000,10000];},r=>{r.get(chart('2020-03-04')).dates=['2020-03-04',D];},r=>{r.get(chart('2020-03-04')).lines[1].label=LABEL['MXUS.LSE'];},r=>{delete r.get(chart('2020-03-04')).lines[1].label;},r=>{r.get(chart('2020-03-04')).lines.push({type:'BENCHMARK',values:[1,2]});},r=>{for(const url of tradeUrls)for(const t of r.get(url).trades)delete t.value;}]){
     const {result,objects,shadow}=await run(withFlows(extra)),raw=JSON.parse(objects.get(result.original.name)),prepared=JSON.parse(objects.get(result.input.name));
-    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['account','accountApart','accountDays','accountMore','accountRequests','accountRetries','accountSkip','attribution','days','done','library','payouts','plan','reason','rebalance','retries','risk','status','track']);assert.equal(shadow.plan,null);
+    assert.equal(shadow.status,'DROPPED');assert.match(shadow.reason,/^(NO_FLOWS|BENCHMARK|HTTP|TYPE|SIZE|BODY|JSON|TIMEOUT|ABORTED|CONFIG|OTHER)$/);assert.deepEqual(Object.keys(shadow).sort(),['account','accountApart','accountDays','accountMore','accountRequests','accountRetries','accountSkip','attribution','compare','days','done','library','payouts','plan','reason','rebalance','retries','risk','status','track']);assert.equal(shadow.plan,null);
     assert.deepEqual([result.status,result.code],['CAPTURED',null]);assert.equal(Object.hasOwn(raw.allocation,'shadow'),false);assert.equal(funds(prepared).some(h=>Object.hasOwn(h,'shadowCents')),false);
     assert.equal(Object.hasOwn(raw.allocation,'monthEnd'),true);
   }
@@ -464,7 +464,7 @@ test('a compared fund says when it was last priced; a prepayment and a fund not 
   const chart=code=>`${API}/api/v3/portfolios/${carrier}/performance_index_chart?benchmark_code=${code}&consolidated=false&end_date=${D}&grouping=ungrouped&start_date=2020-03-04`;
   const line=code=>({dates:['2020-03-04','2023-01-01',D],lines:[{label:'x',type:'PORTFOLIO',values:[10000,10500,11000]},{label:LABEL[code],type:'BENCHMARK',values:[10000,12000,15000]}]});
   const tradeUrls=accounts.map(a=>`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`),codes=['SPY.NYSE',...RATIO_SHADOW_PLAN.map(p=>p[0])];
-  const price=iid=>`${API}/api/v3/custom_investment/${iid}/prices?end_date=${D}&per_page=5`;
+  const price=iid=>`${API}/api/v3/custom_investment/${iid}/prices?end_date=${D}&per_page=100`;
   const funds=b=>b.report.holdings.filter(h=>['对冲基金','常青基金'].includes(h.group_name));
   // Every fund gets an instrument id and a price history: the newest figure first, as the provider lists it.
   const map=(more=()=>{})=>routes((r,b)=>{
@@ -724,6 +724,64 @@ test('monthly measures: an account worth exactly what the benchmark would be wor
   assert.doesNotThrow(build(()=>{}));
   for(const edit of [R=>{R.months.splice(5,1);R.accounts[0].cents.splice(5,1);R.growth.forEach(g=>g.ppm.splice(5,1));},R=>{R.months.shift();R.accounts[0].cents.shift();R.growth.forEach(g=>g.ppm.shift());},R=>{R.months[79]='2026-10-30';},R=>{R.accounts[0].cents[3]=1.5;},R=>{R.growth[2].ppm[7]=0;},
     R=>{R.growth.pop();},R=>{R.accounts[0].account='UBS';},R=>{R.through='2026-11-09';},R=>{R.extra=1;},(R,a)=>{delete a.accountShadow;}])assert.throws(build(edit));
+});
+
+// fund-compare:v1 (owner request 2026-12-01). Synthetic figures only.
+test('every hedge and evergreen fund, sold ones included, is set beside the same money in the benchmark over the same days',async()=>{
+  const {map,close,shift,url,answer,codes}=accountFixture(),E='2026-11-01',P='2026-09-30',days=[];for(let x='2020-01-01';x<=E;x=shift(x,1))days.push(x);
+  const library={through:E,calendars:{ALL:days},lines:Object.fromEntries(codes.map(code=>[code,{calendar:'ALL',price:days.map(x=>Math.round(close(code,E)/close(code,x)*1000000)),cash:null}]))};
+  const tails=r=>{for(const code of codes)for(const from of [shift(E,1),'2026-11-05','2026-11-03'])r.set(url(code,from,D),answer(code,from,D));};
+  const price=iid=>`${API}/api/v3/custom_investment/${iid}/prices?end_date=${D}&per_page=100`,funds=b=>b.report.holdings.filter(h=>['对冲基金','常青基金'].includes(h.group_name));
+  const ends=[];for(let y=2020,m=3;;m===12?(m=1,y++):m++){const end=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);if(end>P)break;ends.push(end);}
+  // A fund that is the benchmark: its values are the benchmark's closes, and it was bought for what it is now worth, carried back.
+  const series=(n=1)=>[...ends].reverse().map((on,i)=>({id:i+1,last_traded_price:close('SPY.NYSE',on)**n,last_traded_on:on})),back=close('SPY.NYSE',P)/close('SPY.NYSE','2020-03-03');
+  const all=r=>r.get(route('asset','2019-05-06',true)).report.holdings;
+  const build=(more=()=>{})=>map((r,b)=>{tails(r);
+    funds(b).forEach((h,i)=>{h.instrument.id=880000+i;r.set(price(880000+i),{id:880000+i,prices:series()});});
+    for(const h of all(r)){h.payout_gain=0;const own=b.report.holdings.find(x=>x.id===h.id);if(own)h.instrument={...own.instrument};}
+    for(const a of accounts)for(const t of r.get(`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`).trades){const h=funds(b).find(x=>x.id===t.holding_id);if(h)t.value=Math.round(h.value/back*100)/100;}
+    more(r,b);});
+  const got=await run(build(),{benchmarkLines:library});
+  assert.deepEqual([got.result.status,got.result.code,got.shadow.compare],['CAPTURED',null,'KEPT']);
+  const raw=JSON.parse(got.objects.get(got.result.original.name)),prepared=JSON.parse(got.objects.get(got.result.input.name)),F=prepared.classification.assetAllocation.fundCompare;
+  createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
+  const items=F.classes.flatMap(k=>k.items),year=Math.round((Math.exp(0.0004*365)-1)*10000);assert.ok(items.length>1);
+  // The same yearly rate as the benchmark, and a monthly movement that is the benchmark's own.
+  for(const x of items){assert.equal(x.held,true);assert.deepEqual([x.from,x.to],['2020-03-04',P]);assert.ok(Math.abs(x.rateBp[0]-x.rateBp[1])<=2&&Math.abs(x.rateBp[1]-year)<=4);assert.ok(x.rateBp[2]<x.rateBp[1]);assert.ok(Math.abs(x.betaCenti-100)<=3);assert.equal(x.betaMonths,ends.length-1);}
+  for(const k of F.classes){assert.equal(k.all.count,k.items.length);assert.deepEqual(k.all,k.held);assert.equal(Object.hasOwn(k,'sold'),false);}
+  // The values were already being read, one request per fund; nothing more is asked while none has been sold.
+  assert.equal(got.calls.filter(c=>c.url.includes('/custom_investment/')).length,items.length);
+  // A sold fund comes from the all-time report: it ends on the day it was sold, counts in the whole, and costs one request.
+  const sold=(edit=()=>{})=>build((r,b)=>{const like=funds(b)[0],row={...like,id:990001,value:0,quantity:0,payout_gain:5,instrument:{...like.instrument,id:890001,code:'多策略-2022-01-Sold',name:'Synthetic Sold'},group_name:like.group_name};
+    all(r).push(row);
+    // A sold fund is in every report of the same window, in that report's own grouping.
+    for(const g of ['income','top','stock'])r.get(route(g,'2019-05-06',true)).report.holdings.push({...row,group_name:GROUPING[g](like.group_name)});
+    r.get(combinedRoute('2019-05-06')).report.holdings.push({...row,group_name:GROUPING.top(like.group_name)});
+    r.get(`${API}/api/v3/portfolios/${like.portfolio.id}/holdings?consolidated=false`).holdings.push({id:990001,inception_date:'2022-01-03'});r.get(`${API}/api/v3/portfolios/${like.portfolio.id}/trades.json?consolidated=false&end_date=${D}`).trades.push({id:77,holding_id:990001,transaction_date:'2022-01-03',description_code:'BUY',state:'confirmed',value:100},{id:78,holding_id:990001,transaction_date:'2023-06-30',description_code:'SELL',state:'confirmed',value:-101},{id:79,holding_id:990001,transaction_date:'2022-06-30',description_code:'SELL',state:'confirmed',value:0});
+    r.set(price(890001),{id:890001,prices:series(-1).filter(p=>p.last_traded_on>='2022-01-31'&&p.last_traded_on<='2023-06-30')});edit(r,b,row);});
+  {const s=await run(sold(),{benchmarkLines:library});
+    assert.deepEqual([s.result.code,s.shadow.compare],[null,'KEPT']);assert.equal(s.calls.filter(c=>c.url.includes('/custom_investment/')).length,items.length+1);
+    const k=JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation.fundCompare.classes.find(x=>Object.hasOwn(x,'sold')),x=k.items.find(i=>!i.held);
+    assert.deepEqual([k.sold.count,k.all.count,k.held.count,x.name,x.securityCode,x.from,x.to],[1,k.held.count+1,k.items.length-1,'Synthetic Sold','多策略-2022-01-Sold','2022-01-03','2023-06-30']);
+    // In 100, out 101 and 5 paid: 6 gained over 543 days, carried forward at one daily rate. It moves against the benchmark.
+    assert.ok(Math.abs(x.rateBp[0]-Math.round((1.06**(365/543)-1)*10000))<=1);assert.ok(Math.abs(x.rateBp[1]-year)<=4);assert.ok(Math.abs(x.betaCenti+100)<=4);assert.equal(x.betaMonths,17);
+    assert.ok(k.all.rateBp[0]<k.held.rateBp[0]);assert.ok(Math.abs(k.sold.betaCenti+100)<=4);}
+  // Without the sold fund's values it is still compared, only without the movement; a record out of shape leaves that one fund out.
+  {const s=await run(sold(r=>r.delete(price(890001))),{benchmarkLines:library}),x=JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation.fundCompare.classes.flatMap(k=>k.items).find(i=>!i.held);assert.equal(s.shadow.compare,'KEPT');assert.equal(Object.hasOwn(x,'betaCenti'),false);}
+  for(const edit of [(r,b)=>{r.get(`${API}/api/v3/portfolios/${funds(b)[0].portfolio.id}/trades.json?consolidated=false&end_date=${D}`).trades.at(-2).state='unconfirmed';},(r,b,row)=>{row.instrument.name='Synthetic - 申购预付款';},(r,b,row)=>{row.value=1;},(r,b,row)=>{delete row.payout_gain;}]){
+    const s=await run(sold(edit),{benchmarkLines:library});assert.deepEqual([s.result.code,s.shadow.compare],[null,'KEPT']);assert.equal(JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation.fundCompare.classes.some(k=>k.items.some(i=>!i.held)),false);}
+  // A first value far from the rest is a placeholder and not a month's movement; fewer than twelve months give no figure.
+  {const s=await run(build((r,b)=>{r.get(price(880000)).prices.at(-1).last_traded_price=0.01;r.get(price(880001)).prices.splice(12);}),{benchmarkLines:library}),list=JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation.fundCompare.classes.flatMap(k=>k.items);
+    assert.deepEqual(list.map(x=>x.betaMonths??0).sort((a,b)=>a-b).slice(0,2),[0,ends.length-2]);assert.ok(list.every(x=>!Object.hasOwn(x,'betaCenti')||Math.abs(x.betaCenti-100)<=3));}
+  // It only ever adds: without dates of value there is nothing to compare up to, and the rest of the capture is what it was.
+  {const s=await run(build((r,b)=>r.delete(price(funds(b)[0].instrument.id))),{benchmarkLines:library}),p=JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation;assert.deepEqual([s.result.code,s.shadow.status],[null,'KEPT']);assert.equal(Object.hasOwn(p,'fundCompare'),false);const {fundCompare:_,...rest}=prepared.classification.assetAllocation;assert.deepEqual(p,rest);}
+  // The builder refuses a comparison that is not its own report's.
+  const build2=edit=>{const a=structuredClone(raw.allocation);edit(a.fundCompare,a);return ()=>createOfficialRatioSourceCore().build(a,{sourceSha256:'0'.repeat(64),sourceBytes:1});};
+  assert.doesNotThrow(build2(()=>{}));
+  for(const edit of [f=>{f.through='2026-11-09';},f=>{f.extra=1;},f=>{f.days.reverse();},f=>{f.growth.pop();},f=>{f.growth[0].ppm.pop();},f=>{f.growth[1].ppm[0]=0;},f=>{f.items=[];},f=>{f.items.push(structuredClone(f.items[0]));},f=>{f.items[0].account='Another';},
+    f=>{f.items[0].category='PE/VC';},f=>{f.items[0].sourceRow=99999;},f=>{f.items[0].to='2026-11-11';},f=>{f.items[0].to='2020-01-01';},f=>{f.items[0].flows[0].cents=0;},f=>{f.items[0].flows[0].cents=-100;},f=>{f.items[0].flows[0].date='2020-03-05';},f=>{f.items[0].prices[0][1]=0;},f=>{f.items[0].prices.reverse();},f=>{f.items[0].payoutCents=1.5;},f=>{f.items[0].name='';}])assert.throws(build2(edit));
+  // An earlier snapshot has no such comparison and is read as before.
+  assert.doesNotThrow(build2((f,a)=>{delete a.fundCompare;}));
 });
 
 // account-shadow-apart:v1 (owner request 2026-11-30). Synthetic figures only.
