@@ -426,13 +426,13 @@ test('missing or invalid comparison basis yields a dash without weakening model 
 test('the stock card shows the owner\'s plan: three rows without targets, and what the United States part is made of',()=>{
  const m=model(),before=structuredClone(m),html=core.render(m),stock=table(html,'ratio-stock-table');
  for(const [label,note,share]of [['美国','底仓＋科技','70.00%'],['非美发达','已买 ETF · 不增不减','20.00%'],['新兴市场','已买 ETF · 不增不减','10.00%']])assert.ok(stock.includes('<td>'+label+'<span class="ratio-stock-ref">'+note+'</span></td>')&&stock.includes('<td>'+share+'</td>'),label);
- assert.equal(stock.match(/<tr><td>/g).length,3);assert.match(html,/<p class="ratio-stock-plan">方针：长期持有 CSPX 和已买的非美发达、新兴市场 ETF；不设比例。<\/p>/);
+ assert.equal(stock.match(/<tr><td>/g).length,3);assert.match(html,/<p class="ratio-stock-plan">方针：只增加 CSPX；已买的其它指数 ETF 和非美发达、新兴市场 ETF 不增不减；不设比例。<\/p>/);
  // Without the holdings there is no split; with them, and only when they add up to the two classes, the three parts are shown.
  assert.doesNotMatch(html,/ratio-stock-split/);
  const held=(symbol,valueCents,category)=>({name:symbol,symbol,valueCents,category});
  m.book.holdings=[held('CSPX',1400,'美国底仓'),held('MXUS',2100,'美国底仓'),held('AAA',1500,'美国底仓'),held('EQAC',700,'美国科技'),held('BBB.X',900,'美国科技'),held('CCC',400,'美国科技'),held('EXUS',2000,'非美发达'),held('EIMI',1000,'新兴市场'),held('TLT',300,'防御资产')];
  const split=core.render(m).split('<div class="ratio-stock-split">')[1].split('</section>')[0];
- assert.deepEqual([...split.matchAll(/<li><i class="ratio-stock-split-(\w+)"><\/i><span>([^<]+)<small>([^<]+)<\/small><\/span><b>([\d.]+%)<\/b><span>([\d,]+)<\/span><\/li>/g)].map(x=>x.slice(1)),[['core','CSPX','长期持有','20.0%','14'],['index','其它指数 ETF','MXUS · EQAC','40.0%','28'],['rest','非指数','择机换成 CSPX','40.0%','28']]);
+ assert.deepEqual([...split.matchAll(/<li><i class="ratio-stock-split-(\w+)"><\/i><span>([^<]+)<small>([^<]+)<\/small><\/span><b>([\d.]+%)<\/b><span>([\d,]+)<\/span><\/li>/g)].map(x=>x.slice(1)),[['core','CSPX','只增加这一只','20.0%','14'],['index','其它指数 ETF','不增不减 · MXUS · EQAC','40.0%','28'],['rest','非指数','择机换成 CSPX','40.0%','28']]);
  assert.deepEqual([...split.matchAll(/style="flex:(\d+) 0 0"/g)].map(x=>x[1]),['1400','2800','2800']);
  assert.match(split,/<summary>非指数持仓（3 只）<\/summary><ul><li><span>AAA<\/span><span>15<\/span><span>21\.4%<\/span><\/li><li><span>BBB<\/span><span>9<\/span><span>12\.9%<\/span><\/li><li><span>CCC<\/span>/);
  // Holdings that do not add up to the two classes, or none at all: the rows stay and the split is left out.
@@ -440,7 +440,7 @@ test('the stock card shows the owner\'s plan: three rows without targets, and wh
  m.book.holdings=null;assert.doesNotMatch(core.render(m),/ratio-stock-split|NaN|undefined/);
  delete m.book.holdings;assert.deepEqual(m,before);
  // The card lays out what is there. It names no trade and gives no instruction.
- assert.match(html,/换不换、何时换由你决定，不构成买卖建议。/);
+ assert.match(html,/换不换、何时换由你决定，不构成买卖建议。/);assert.match(html,/<li>美国部分只增加 CSPX；已买的其它指数 ETF 不增不减。<\/li>/);
 });
 test('stock currency is in header and the stock rows show exact current values',()=>{
  const html=core.render(model()),stock=table(html,'ratio-stock-table');
