@@ -749,6 +749,9 @@ test('every hedge and evergreen fund, sold ones included, is set beside the same
   // The same yearly rate as the benchmark, and a monthly movement that is the benchmark's own.
   for(const x of items){assert.equal(x.held,true);assert.deepEqual([x.from,x.to],['2020-03-04',P]);assert.ok(Math.abs(x.rateBp[0]-x.rateBp[1])<=2&&Math.abs(x.rateBp[1]-year)<=4);assert.ok(x.rateBp[2]<x.rateBp[1]);assert.ok(Math.abs(x.betaCenti-100)<=3);assert.equal(x.betaMonths,ends.length-1);}
   for(const k of F.classes){assert.equal(k.all.count,k.items.length);assert.deepEqual(k.all,k.held);assert.equal(Object.hasOwn(k,'sold'),false);}
+  // now-estimate:v1 (owner question 2026-12-02) - each held fund is carried from its last priced day to the report date the way
+  // its twin moved. These funds move one for one with the benchmark, so the estimate is the benchmark's own growth over those days.
+  {const lag=Math.round((Date.parse(D+'T00:00:00Z')-Date.parse(P+'T00:00:00Z'))/86400000),grown=Math.exp(0.0004*lag);assert.ok(lag>0);for(const x of items){assert.ok(Number.isSafeInteger(x.valueCents)&&x.valueCents>0&&Number.isSafeInteger(x.estCents));assert.ok(Math.abs(x.estCents/x.valueCents-grown)<=0.002,'estimate '+x.estCents/x.valueCents+' '+grown);}}
   // The values were already being read, one request per fund; nothing more is asked while none has been sold.
   assert.equal(got.calls.filter(c=>c.url.includes('/custom_investment/')).length,items.length);
   // A sold fund comes from the all-time report: it ends on the day it was sold, counts in the whole, and costs one request.
@@ -765,7 +768,9 @@ test('every hedge and evergreen fund, sold ones included, is set beside the same
     assert.deepEqual([k.sold.count,k.all.count,k.held.count,x.name,x.securityCode,x.from,x.to],[1,k.held.count+1,k.items.length-1,'Synthetic Sold','多策略-2022-01-Sold','2022-01-03','2023-06-30']);
     // In 100, out 101 and 5 paid: 6 gained over 543 days, carried forward at one daily rate. It moves against the benchmark.
     assert.ok(Math.abs(x.rateBp[0]-Math.round((1.06**(365/543)-1)*10000))<=1);assert.ok(Math.abs(x.rateBp[1]-year)<=4);assert.ok(Math.abs(x.betaCenti+100)<=4);assert.equal(x.betaMonths,17);
-    assert.ok(k.all.rateBp[0]<k.held.rateBp[0]);assert.ok(Math.abs(k.sold.betaCenti+100)<=4);}
+    assert.ok(k.all.rateBp[0]<k.held.rateBp[0]);assert.ok(Math.abs(k.sold.betaCenti+100)<=4);
+    // A fund no longer held has no value to carry forward.
+    assert.equal(Object.hasOwn(x,'estCents')||Object.hasOwn(x,'valueCents'),false);assert.ok(k.items.filter(i=>i.held).every(i=>Object.hasOwn(i,'estCents')));}
   // Without the sold fund's values it is still compared, only without the movement; a record out of shape leaves that one fund out.
   {const s=await run(sold(r=>r.delete(price(890001))),{benchmarkLines:library}),x=JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation.fundCompare.classes.flatMap(k=>k.items).find(i=>!i.held);assert.equal(s.shadow.compare,'KEPT');assert.equal(Object.hasOwn(x,'betaCenti'),false);}
   for(const edit of [(r,b)=>{r.get(`${API}/api/v3/portfolios/${funds(b)[0].portfolio.id}/trades.json?consolidated=false&end_date=${D}`).trades.at(-2).state='unconfirmed';},(r,b,row)=>{row.instrument.name='Synthetic - 申购预付款';},(r,b,row)=>{row.value=1;},(r,b,row)=>{delete row.payout_gain;}]){

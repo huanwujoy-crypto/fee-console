@@ -420,9 +420,22 @@ export function createOfficialRatioSourceCore(){
         for(const [i,f]of it.flows.entries())if(!exact(f,['date','cents'])||!date(f.date)||f.date>it.to||i>0&&f.date<it.flows[i-1].date||!Number.isSafeInteger(f.cents)||f.cents===0||Math.abs(f.cents)>1e14||!known(f.date))fail();
         if(it.flows[0].cents<0||!known(next(it.to)))fail();
         for(const [i,p]of it.prices.entries())if(!Array.isArray(p)||p.length!==2||!date(p[0])||p[0]>c.asOf||i>0&&p[0]<=it.prices[i-1][0]||typeof p[1]!=='number'||!Number.isFinite(p[1])||p[1]<=0||p[1]>1e12)fail();
-        const x={category:it.category,flows:it.flows,to:it.to,endCents:(held?cents(rowOf.get(it.sourceRow).valueUSD):0)+it.payoutCents,put:it.flows.reduce((n,f)=>n+Math.max(0,f.cents),0)},r=rates([x]),b=beta(it.prices);
+        const x={category:it.category,flows:it.flows,to:it.to,bookCents:held?cents(rowOf.get(it.sourceRow).valueUSD):0,endCents:(held?cents(rowOf.get(it.sourceRow).valueUSD):0)+it.payoutCents,put:it.flows.reduce((n,f)=>n+Math.max(0,f.cents),0)},r=rates([x]),b=beta(it.prices);
         if(!Number.isSafeInteger(x.endCents))fail();
         if(r)built.push({...x,held,out:{held,account:it.account,name:it.name,securityCode:it.securityCode,from:it.flows[0].date,to:it.to,rateBp:r,...(b||{})}});
+      }
+      // now-estimate:v1 (owner question 2026-12-02) — a held fund's value stops at its last priced day while the benchmark side
+      // runs to the report date. Each held fund is carried forward from that day the way its twin moved: cash, and its own
+      // measured sensitivity times what the benchmark did beyond cash (the class's, by money put in, where its own is not
+      // measured; never below none). An estimate set beside the value, never in its place.
+      const NOW_CASH=0.04;
+      for(const name of CLASSES){
+        const now=built.filter(x=>x.category===name&&x.held&&x.bookCents>0),seen=now.filter(x=>Object.hasOwn(x.out,'betaCenti')),weight=seen.reduce((n,x)=>n+x.put,0),shared=weight>0?seen.reduce((n,x)=>n+x.out.betaCenti*x.put,0)/weight:0;
+        for(const x of now){
+          const b=Math.max(0,Object.hasOwn(x.out,'betaCenti')?x.out.betaCenti:shared)/100,carry=NOW_CASH*gap(x.to,c.asOf)/365,grown=ppm(0,next(x.to))/1000000-1,est=Math.round(x.bookCents*(1+carry+b*(grown-carry)));
+          if(!Number.isSafeInteger(est)||est<0||est>1e14)fail();
+          x.out.valueCents=x.bookCents;x.out.estCents=est;
+        }
       }
       const classes=[];
       for(const name of CLASSES){

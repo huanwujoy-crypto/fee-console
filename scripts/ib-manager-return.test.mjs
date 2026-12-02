@@ -514,8 +514,29 @@ test('the six classes show what the recorded redemptions would do once their mon
 });
 
 // alloc-bar:v2 (owner 2026-12-01).
+// arrival-rows:v1 (owner request 2026-12-02). Synthetic figures only.
+test('the six-class table itself carries one line per class for every recorded payment arriving',()=>{
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* cash-arrival:start */'),html.indexOf('/* cash-arrival:end */')),box={};vm.createContext(box);
+  vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;'),usd=(v,n)=>'$'+Number(v).toFixed(n??2);"+block+';globalThis.P=cashArrivalPlan;globalThis.R=cashArrivalRows;',box);
+  const plain=v=>JSON.parse(JSON.stringify(v)),text=v=>v.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+  const rows=[['PE/VC',500000,0],['对冲基金',150000,15],['常青基金',160000,15],['股票市场',190000,60],['现金防御类',-10000,10],['主题投资',10000,0]];
+  const funds=[{key:'A|H1',name:'H1',kind:'hedge',cents:20000},{key:'A|E1',name:'E1',kind:'evergreen',cents:30000}],item=(key,cents,date,extra={})=>({key,name:key.slice(2),label:'首笔',cents,date,late:date,...extra});
+  const lines=plain(box.R(box.P(rows,{items:[item('A|H1',15000,'2026-12-14'),item('A|E1',10000,'2027-02-04')],undated:[item('A|E1',5000,'')]},funds,{by:'',plans:true})));
+  // The share and the amount each class would stand at, the same reading as the folded card with every payment counted.
+  assert.deepEqual(lines.map(l=>[l.name,text(l.html)]),[['对冲基金','赎回全部到账后 13.50% 1,350.00'],['常青基金','赎回全部到账后 14.50% 1,450.00'],['现金防御类','赎回全部到账后 2.00% 200.00']]);
+  assert.ok(lines.every(l=>/^<td colspan="3"><span class="ratio-adjust"><span>[^<]+<\/span><b>[^<]+<\/b><b>[^<]+<\/b><\/span><\/td>$/.test(l.html)));
+  // A plan not yet applied for is counted and said; a class nothing leaves gets no line; below zero keeps its sign.
+  const planned=plain(box.R(box.P(rows,{items:[item('A|H1',4000,'2027-08-16',{planned:true})],undated:[]},funds,{by:'',plans:true})));
+  assert.deepEqual(planned.map(l=>[l.name,text(l.html)]),[['对冲基金','赎回全部到账后（含计划） 14.60% 1,460.00'],['现金防御类','赎回全部到账后（含计划） −0.60% −60.00']]);
+  // Nothing recorded, or nothing with an amount: no line at all.
+  assert.deepEqual(plain(box.R(box.P(rows,{items:[item('A|H1',null,'2026-12-14')],undated:[]},funds,{by:'',plans:true}))),[]);assert.deepEqual(plain(box.R(null)),[]);
+  // The lines go into the latest body only, after the class's own adjusted lines, and are taken out before being put again.
+  assert.match(block,/cashArrivalRowsMount\(report,cashArrivalRows\(cashArrivalPlan\(data,model,funds,\{by:"",plans:true\}\)\)\);/);assert.match(block,/report\?\.querySelector\?\.\("\.ratio-overview-table"\)\?\.tBodies\?\.\[0\]/);
+  assert.match(block,/for\(const old of Array\.from\(body\.querySelectorAll\("tr\.ratio-arrival-row"\)\)\)old\.remove\(\);/);assert.match(block,/if\(!plan\)\{box\?\.remove\(\);cashArrivalRowsMount\(report,\[\]\);return;\}/);
+});
+
 test('a class below zero is left out of the bar and named, and the month-end reading has its own pair of bars',()=>{
-  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('// alloc-bar:v2'),html.indexOf('// stock-bars:v1'));
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('// alloc-bar:v2'),html.indexOf('// stock-bars:v2'));
   assert.match(block,/shares\.every\(n=>Number\.isFinite\(n\)\)&&shares\.some\(n=>n>0\)/);assert.match(block,/if\(shares\[i\]<0\)below\.push\(/);assert.match(block,/else\{segment\.setAttribute\('style','flex:'\+shares\[i\]\+' 0 0'\);bar\.append\(segment\);\}/);assert.match(block,/为负，未画进条里。/);
   assert.match(block,/if\(monthly\)now\.textContent='上月末';/);assert.doesNotMatch(block,/toFixed|Math\.|innerHTML|valueCents/);
   assert.match(html,/\.ratio-report\.ratio-monthly \.ratio-alloc-bar:not\(\.ratio-month-end\),\.ratio-report\.ratio-monthly \.ratio-alloc-cap:not\(\.ratio-month-end\),\.ratio-report\.ratio-monthly \.ratio-alloc-note:not\(\.ratio-month-end\),/);
