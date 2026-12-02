@@ -387,10 +387,11 @@ test('six-class and IB-only targets use distinct existing bases, preserving mode
  assert.deepEqual(gaps(table(html,'ratio-overview-table')),[-1000n,0n,-1000n,2000n,200n,-200n]);assert.match(table(html,'ratio-overview-table'),/25\.00%／15%/);assert.match(table(html,'ratio-overview-table'),/40\.00%／60%/);assert.doesNotMatch(table(html,'ratio-overview-table'),/／(?:35|40|8|2)%/);
  assert.deepEqual(m.classificationSummary.assetAllocation.groups.map(g=>g.targetPct),[0,15,35,40,8,2]);
  assert.match(html,/组合参考目标：15%（占总资产）/);assert.doesNotMatch(html,/组合参考目标：35%/);
- // stock-targets:2026-12 — the page shows the targets in force (65, 0, 23, 12 of 10,000), whatever the snapshot's own field says.
- assert.deepEqual(gaps(table(html,'ratio-stock-table')),[1500n,-2000n,300n,200n]);assert.match(table(html,'ratio-stock-table'),/／65%/);assert.match(table(html,'ratio-stock-table'),/／0%/);assert.doesNotMatch(table(html,'ratio-stock-table'),/／45%|／20%/);
+ // stock-plan:v1 — the stock classes carry no target: three rows with shares and no gap, whatever the snapshot's own field says.
+ assert.deepEqual(gaps(table(html,'ratio-stock-table')),[]);assert.doesNotMatch(table(html,'ratio-stock-table'),/／|ratio-target-gap/);
+ assert.match(table(html,'ratio-stock-table'),/<td>美国<span class="ratio-stock-ref">底仓＋科技<\/span><\/td><td><span class="ratio-money-precise">70\.00<\/span><\/td><td>70\.00%<\/td>/);
  assert.deepEqual(m.book.allocation.categories.map(c=>c.targetPct),[45,20,23,12]);
- assert.match(html,/基数：All Together 六类资产总额/);assert.match(html,/基数：仅 IB-HK 四类股票市值合计/);
+ assert.match(html,/基数：All Together 六类资产总额/);assert.doesNotMatch(html,/基数：仅 IB-HK/);
  assert.deepEqual(m,before);assert.doesNotMatch(html,/-0\.00/);
 });
 test('cash balances do not become stock target budget, and strategy rows acquire no target',()=>{
@@ -402,7 +403,7 @@ test('cash balances do not become stock target budget, and strategy rows acquire
 test('BigInt allocations conserve every cent for tiny and maximum supported totals',()=>{
  for(const n of [1,2,3,6,7,11,17,99,101,999,99999999999999,100000000000000]){
   const vals=[n,0,0,0,0,0],m=model(vals,[n,0,0,0]),html=core.render(m);
-  for(const [name,v]of [['ratio-overview-table',vals],['ratio-stock-table',[n,0,0,0]]]){
+  for(const [name,v]of [['ratio-overview-table',vals]]){
    const ds=gaps(table(html,name));assert.equal(ds.reduce((a,b)=>a+b,0n),0n,'deltas conserve '+n);
    const targets=ds.map((d,i)=>d+BigInt(v[i]));assert.equal(targets.reduce((a,b)=>a+b,0n),BigInt(n));assert.ok(targets.every(x=>x>=0n));
    if(name==='ratio-overview-table')assert.equal(targets[0],0n,'zero percent stays zero');
@@ -413,7 +414,7 @@ test('equal remainder assigns cents in fixed classification order and zero never
  const m=model([10,0,0,0,0,0]);
  assert.deepEqual(gaps(table(core.render(m),'ratio-overview-table')),[-10n,2n,1n,6n,1n,0n]);
  const exact=model([0,15,15,60,10,0],[65,0,23,12]),html=core.render(exact);
- assert.equal((html.match(/>\(0\.00\)<\/small>/g)||[]).length,10);assert.doesNotMatch(html,/\(-0\.00\)|\(\+0\.00\)/);
+ assert.equal((html.match(/>\(0\.00\)<\/small>/g)||[]).length,6);assert.doesNotMatch(html,/\(-0\.00\)|\(\+0\.00\)/);
 });
 test('missing or invalid comparison basis yields a dash without weakening model validation',()=>{
  const m=model();m.classificationSummary.assetAllocation.totalCents++;
@@ -422,17 +423,29 @@ test('missing or invalid comparison basis yields a dash without weakening model 
  const zero=model([0,0,0,0,0,0],[0,0,0,0]),html=core.render(zero);assert.doesNotMatch(html,/NaN|Infinity/);assert.equal(gaps(html).length,0);
  const negative=model();negative.classificationSummary.assetAllocation.groups[0].valueCents=-1;assert.throws(()=>core.render(negative),/RATIO_MANAGER_REFUSED/);
 });
-test('each stock class names the owner\'s reference ETFs under it, as a label only',()=>{
- const html=core.render(model()),stock=table(html,'ratio-stock-table');
- for(const [label,codes]of [['美国底仓','MXUS · USSC'],['美国科技','EQAC'],['非美发达','EXUS'],['新兴市场','EIMI']])assert.ok(stock.includes('<td>'+label+'<span class="ratio-stock-ref">'+codes+'</span></td>'),label);
- assert.equal(stock.match(/class="ratio-stock-ref"/g).length,4);assert.match(html,/<\/table><p class="ratio-stock-ref-note">分类下方小字是你为该类设定的参考 ETF，仅作标注。<\/p>/);
- // The label changes no figure: amounts, gaps and percentages are what they were without it.
- assert.equal(stock.replace(/<span class="ratio-stock-ref">[^<]*<\/span>/g,'').includes('ratio-stock-ref'),false);
+test('the stock card shows the owner\'s plan: three rows without targets, and what the United States part is made of',()=>{
+ const m=model(),before=structuredClone(m),html=core.render(m),stock=table(html,'ratio-stock-table');
+ for(const [label,note,share]of [['美国','底仓＋科技','70.00%'],['非美发达','已买 ETF · 不增不减','20.00%'],['新兴市场','已买 ETF · 不增不减','10.00%']])assert.ok(stock.includes('<td>'+label+'<span class="ratio-stock-ref">'+note+'</span></td>')&&stock.includes('<td>'+share+'</td>'),label);
+ assert.equal(stock.match(/<tr><td>/g).length,3);assert.match(html,/<p class="ratio-stock-plan">方针：长期持有 CSPX 和已买的非美发达、新兴市场 ETF；不设比例。<\/p>/);
+ // Without the holdings there is no split; with them, and only when they add up to the two classes, the three parts are shown.
+ assert.doesNotMatch(html,/ratio-stock-split/);
+ const held=(symbol,valueCents,category)=>({name:symbol,symbol,valueCents,category});
+ m.book.holdings=[held('CSPX',1400,'美国底仓'),held('MXUS',2100,'美国底仓'),held('AAA',1500,'美国底仓'),held('EQAC',700,'美国科技'),held('BBB.X',900,'美国科技'),held('CCC',400,'美国科技'),held('EXUS',2000,'非美发达'),held('EIMI',1000,'新兴市场'),held('TLT',300,'防御资产')];
+ const split=core.render(m).split('<div class="ratio-stock-split">')[1].split('</section>')[0];
+ assert.deepEqual([...split.matchAll(/<li><i class="ratio-stock-split-(\w+)"><\/i><span>([^<]+)<small>([^<]+)<\/small><\/span><b>([\d.]+%)<\/b><span>([\d,]+)<\/span><\/li>/g)].map(x=>x.slice(1)),[['core','CSPX','长期持有','20.0%','14'],['index','其它指数 ETF','MXUS · EQAC','40.0%','28'],['rest','非指数','择机换成 CSPX','40.0%','28']]);
+ assert.deepEqual([...split.matchAll(/style="flex:(\d+) 0 0"/g)].map(x=>x[1]),['1400','2800','2800']);
+ assert.match(split,/<summary>非指数持仓（3 只）<\/summary><ul><li><span>AAA<\/span><span>15<\/span><span>21\.4%<\/span><\/li><li><span>BBB<\/span><span>9<\/span><span>12\.9%<\/span><\/li><li><span>CCC<\/span>/);
+ // Holdings that do not add up to the two classes, or none at all: the rows stay and the split is left out.
+ m.book.holdings[0].valueCents++;assert.doesNotMatch(core.render(m),/ratio-stock-split/);
+ m.book.holdings=null;assert.doesNotMatch(core.render(m),/ratio-stock-split|NaN|undefined/);
+ delete m.book.holdings;assert.deepEqual(m,before);
+ // The card lays out what is there. It names no trade and gives no instruction.
+ assert.match(html,/换不换、何时换由你决定，不构成买卖建议。/);
 });
-test('stock currency is in header and exact current values remain above target differences',()=>{
+test('stock currency is in header and the stock rows show exact current values',()=>{
  const html=core.render(model()),stock=table(html,'ratio-stock-table');
  assert.match(stock,/<th>当前市值（USD）<\/th>/);
- assert.match(stock,/<span class="ratio-money-precise">50\.00<\/span><small class="ratio-target-gap"/);
+ assert.match(stock,/<span class="ratio-money-precise">70\.00<\/span><\/td>/);
  assert.doesNotMatch(stock,/>USD /);assert.match(html,/数据截至 2026-11-05/);
 });
 test('total assets have their own hierarchy and preserve official amounts and absence',()=>{

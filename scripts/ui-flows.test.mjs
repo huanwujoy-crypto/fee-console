@@ -757,16 +757,16 @@ test("the allocation overview pairs the current bar with a reference-target bar 
   assert.match(html, /\.ratio-alloc-target\{margin-bottom:10px\}/);assert.doesNotMatch(html, /\.ratio-alloc-target\{[^}]*opacity/);
 });
 
-// stock-bars:v1 — the four stock classes get the same pair of bars, read from their table's printed "current／target" column.
-test("the stock-class table gets the same current and reference-target bars without recalculating", () => {
+// stock-bars:v2 — the stock table carries no target any more, so it gets one bar, read from its printed share column.
+test("the stock-class table gets one bar of current shares without recalculating", () => {
   const style = html.slice(html.indexOf("function styleRatioReport("), html.indexOf("/* ratio-presentation:v1:end */"));
-  const block = style.slice(style.indexOf("// stock-bars:v1"), style.indexOf("const noteNumbers="));
+  const block = style.slice(style.indexOf("// stock-bars:v2"), style.indexOf("const noteNumbers="));
   assert.ok(block.length > 200);
   assert.match(block, /report\.querySelector\('\.ratio-stock-table'\)/);
-  assert.match(block, /String\(row\.cells\[2\]\?\.textContent\|\|''\)\.split\('／'\)\.map\(part=>Number\.parseFloat\(part\)\)/);
-  // Every row must carry both numbers, and both bars need something to show; otherwise the table is left as it was.
-  assert.match(block, /stockPairs\.every\(pair=>pair\.length===2&&pair\.every\(n=>Number\.isFinite\(n\)&&n>=0\)\)&&stockPairs\.some\(pair=>pair\[0\]>0\)&&stockPairs\.some\(pair=>pair\[1\]>0\)/);
-  assert.match(block, /draw\(0,'当前',''\);draw\(1,'参考目标',' ratio-alloc-target'\);/);
+  assert.match(block, /stockRows\.map\(row=>Number\.parseFloat\(String\(row\.cells\[2\]\?\.textContent\|\|''\)\)\)/);
+  // Every row must carry a share and the bar needs something to show; otherwise the table is left as it was.
+  assert.match(block, /stockShares\.every\(n=>Number\.isFinite\(n\)&&n>=0\)&&stockShares\.some\(n=>n>0\)/);
+  assert.doesNotMatch(block, /参考目标|ratio-alloc-target/);
   assert.doesNotMatch(block, /toFixed|Math\.|valueCents|totalCents|innerHTML/);
 });
 
@@ -1839,4 +1839,6 @@ test('a PE/VC exit is shared among the classes below their reference target, in 
   // Wiring: the renderer hands over labels, cent values and targets only; the page mounts the calculator once and stores nothing.
   assert.match(html,/const exitPlanData=asset&&assetGaps&&asset\.groups\.some\(g=>g\.name==='PE\/VC'&&g\.valueCents>0\)/);assert.match(html,/if\(typeof peExitMount==='function'\)peExitMount\(root\);/);
   const blockText=html.slice(html.indexOf('/* pe-exit:start */'),html.indexOf('/* pe-exit:end */'));assert.doesNotMatch(blockText,/localStorage|fetch\(|sessionStorage/);
+  // pe-exit-fold:v1 (owner request 2026-12-02) — rarely needed, so the whole calculator is one folded line, closed to start.
+  const folded=box.V(box.P(rows,1200));assert.match(folded,/^<details class="pe-exit-fold"><summary><span>PE\/VC 退出后，钱分到哪<\/span><b>演算<\/b><\/summary>/);assert.match(folded,/<\/details><\/details>$/);assert.doesNotMatch(folded,/<details[^>]* open/);
 });

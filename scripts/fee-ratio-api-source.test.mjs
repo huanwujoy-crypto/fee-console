@@ -463,20 +463,21 @@ test('a fund may carry a simulated benchmark value, shown as its own folded tabl
 });
 
 // shadow-plan:v1 (owner decision 2026-11-29). Synthetic figures only.
-test('with the planned mix beside it, the shadow table shows each fund against both yardsticks',async()=>{
+// plan-off:v1 (owner decision 2026-12-02) — the planned mix is no longer shown as a yardstick; a snapshot still carries it.
+test('a snapshot that carries the planned mix still shows each fund against the benchmark alone',async()=>{
   const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
   const build=edit=>{const m=structuredClone(result.model),h=m.classificationSummary.fundDistributions[1].groups[0].holdings;h[0].shadowCents=9000;h[0].planCents=13000;h[1].shadowCents=12000;h[1].planCents=8000;edit?.(h);return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model),h=model.classificationSummary.fundDistributions[1].groups[0].holdings;
   const block=html.slice(html.indexOf('<details class="ratio-shadow">')),usd=n=>Math.round(n/100).toLocaleString('en-US'),actual=h[0].valueCents+h[1].valueCents;
-  assert.match(block,/<summary>持有期间对照 · 标普 500 与计划组合（模拟）<\/summary>/);assert.ok(block.includes('<table class="ratio-shadow-table ratio-shadow-both"><thead><tr><th>基金</th><th>实际</th><th>对标普</th><th>对计划</th></tr></thead>'));
-  assert.ok(block.includes('实际合计 USD '+usd(actual)+'；同样的钱放在标普 500 为 USD 210，放在计划组合为 USD 210；另有 '+(h.length-2)+' 笔未比较。'));
-  // Each cell: the difference with its sign and colour, the yardstick's own amount underneath.
-  const cell=(a,o)=>'<td class="'+(a-o>=0?'risk-ok':'risk-bad')+'">'+(a-o>=0?'+':'−')+usd(Math.abs(a-o))+'<small>'+usd(o)+'</small></td>';
-  assert.ok(block.includes('<td>'+usd(h[0].valueCents)+'</td>'+cell(h[0].valueCents,9000)+cell(h[0].valueCents,13000)+'</tr>'));assert.ok(block.includes('<td>'+usd(h[1].valueCents)+'</td>'+cell(h[1].valueCents,12000)+cell(h[1].valueCents,8000)+'</tr>'));
-  assert.ok(block.includes('<tfoot><tr><td>合计</td><td>'+usd(actual)+'</td>'+cell(actual,21000)+cell(actual,21000)+'</tr></tfoot>'));
-  assert.match(block,/计划组合＝MXUS 39\.6%、USSC 5\.4%、QQQ 20%、EFA 23%、EIMI 12%/);assert.match(block,/QQQ 代替 EQAC、EFA 代替 EXUS/);assert.match(block,/这是模拟，不是 Sharesight 的原值。/);assert.match(block,/不构成买卖建议。/);
-  // Only some funds carrying the plan: the table stays the single-yardstick one rather than leave gaps.
-  {const partial=build(x=>{delete x[1].planCents;});await f.ratio.validateModel(partial);assert.doesNotMatch(f.ratio.render(partial),/ratio-shadow-both|对计划/);}
+  assert.match(block,/<summary>持有期间对照 · 标普 500（模拟）<\/summary>/);assert.ok(block.includes('<table class="ratio-shadow-table"><thead><tr><th>基金</th><th>实际</th><th>影子</th><th>差额</th></tr></thead>'));
+  assert.ok(block.includes('实际合计 USD '+usd(actual)+'，影子合计 USD 210；另有 '+(h.length-2)+' 笔未比较。'));
+  // Each row: the fund, the benchmark amount, and the difference with its sign and colour.
+  const cell=(a,o)=>'<td>'+usd(o)+'</td><td class="'+(a-o>=0?'risk-ok':'risk-bad')+'">'+(a-o>=0?'+':'−')+usd(Math.abs(a-o))+'</td>';
+  assert.ok(block.includes('<td>'+usd(h[0].valueCents)+'</td>'+cell(h[0].valueCents,9000)+'</tr>'));assert.ok(block.includes('<td>'+usd(h[1].valueCents)+'</td>'+cell(h[1].valueCents,12000)+'</tr>'));
+  assert.ok(block.includes('<tfoot><tr><td>合计</td><td>'+usd(actual)+'</td>'+cell(actual,21000)+'</tr></tfoot>'));
+  assert.doesNotMatch(html,/计划组合|对计划|ratio-shadow-both/);assert.match(block,/这是模拟，不是 Sharesight 的原值。/);assert.match(block,/不构成买卖建议。/);
+  // With or without the planned amounts the page is the same.
+  {const partial=build(x=>{delete x[0].planCents;delete x[1].planCents;});await f.ratio.validateModel(partial);assert.equal(f.ratio.render(partial),html);}
   // Refused: the plan without the benchmark reading beside it, or not a whole number of cents.
   for(const edit of [x=>{delete x[0].shadowCents;},x=>{x[0].planCents=0.5;},x=>{x[0].planCents=1e15;},x=>{x[0].planCents=null;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
@@ -493,7 +494,7 @@ test('a snapshot that still carries the withdrawn account reading validates, and
 });
 
 // account-shadow:v1 (owner request 2026-11-29). Synthetic figures only.
-test('the stock card may show one account\'s holdings against what the same money would be worth in the benchmark and the planned mix',async()=>{
+test('the comparison card may show one account\'s holdings against what the same money would be worth in the benchmark',async()=>{
   const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),before=f.ratio.render(result.model);
   assert.doesNotMatch(before,/ratio-account-shadow/);
   const build=edit=>{const m=structuredClone(result.model);m.classificationSummary.assetAllocation.accountShadow={account:'IB-HK',valueCents:431500000,netCents:396500000,shadowCents:473000000,planCents:428000000};edit?.(m.classificationSummary.assetAllocation.accountShadow);return m;};
@@ -501,11 +502,11 @@ test('the stock card may show one account\'s holdings against what the same mone
   // It closes the stock card and nothing else changes.
   assert.equal(html.split('<details class="ratio-shadow ratio-account-shadow">').length,2);assert.equal(html.replace(/<section class="card ratio-compare">.*?<\/section>/,''),before);
   const card=html.slice(html.indexOf('<section class="card ratio-compare">'));assert.ok(card.slice(0,card.indexOf('</section>')).includes('<summary>影子账户 · IB-HK（模拟）</summary>'));
-  assert.ok(html.includes('净投入证券 USD 3,965,000，现值 USD 4,315,000；同样的钱放在标普 500 为 USD 4,730,000，放在计划组合为 USD 4,280,000。'));
-  // Behind one yardstick, ahead of the other: each cell says which, with the yardstick's own amount underneath.
-  assert.ok(html.includes('<tbody><tr><td>IB-HK</td><td>4,315,000</td><td class="risk-bad">−415,000<small>4,730,000</small></td><td class="risk-ok">+35,000<small>4,280,000</small></td></tr></tbody>'));
+  assert.ok(html.includes('净投入证券 USD 3,965,000，现值 USD 4,315,000；同样的钱放在标普 500 为 USD 4,730,000。</p>'));
+  // Behind the benchmark: the cell says so, with the benchmark's own amount underneath. The planned mix is not shown.
+  assert.ok(html.includes('<thead><tr><th>账户</th><th>现值</th><th>对标普</th></tr></thead><tbody><tr><td>IB-HK</td><td>4,315,000</td><td class="risk-bad">−415,000<small>4,730,000</small></td></tr></tbody>'));
   const note=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));
-  assert.match(note,/这是模拟，不是 Sharesight 的原值。/);assert.match(note,/含已清仓的持仓/);assert.match(note,/QQQ 代替 EQAC、EFA 代替 EXUS/);assert.match(note,/已收到的派息按现金计入实际一侧/);assert.match(note,/不构成买卖建议。/);
+  assert.match(note,/这是模拟，不是 Sharesight 的原值。/);assert.match(note,/含已清仓的持仓/);assert.match(note,/影子怎么读（6 条）/);assert.doesNotMatch(note.slice(0,note.indexOf('</details></details>')),/计划|QQQ/);assert.match(note,/已收到的派息按现金计入实际一侧/);assert.match(note,/不构成买卖建议。/);
   assert.doesNotMatch(html,/NaN|undefined|Infinity|时间加权/);
   // A negative net or shadow is a legitimate reading and is shown as such.
   {const m=build(s=>{s.netCents=-100000;s.shadowCents=-250000;});await f.ratio.validateModel(m);assert.ok(f.ratio.render(m).includes('<td class="risk-ok">+4,317,500<small>−2,500</small></td>'));}
@@ -581,9 +582,9 @@ test('further accounts join the first as rows of one table with their sum, and a
   // It follows the first account's block in the stock card and nothing else changes.
   assert.equal(html.split('<details class="ratio-shadow ratio-whole-shadow">').length,2);assert.equal(html.replace(/<details class="ratio-shadow ratio-whole-shadow">.*?<\/details><\/details>/,''),before);assert.doesNotMatch(before,/ratio-whole-shadow/);
   const block=html.slice(html.indexOf('<details class="ratio-shadow ratio-whole-shadow">'));
-  assert.ok(block.startsWith('<details class="ratio-shadow ratio-whole-shadow"><summary>影子账户 · 3 个账户合计（模拟）</summary><p class="ratio-shadow-sum">净投入 USD 8,200，现值 USD 9,000；同样的钱放在标普 500 为 USD 9,700，放在计划组合为 USD 9,100。</p>'));
-  assert.ok(block.includes('<tbody><tr><td>IB-HK</td><td>4,000</td><td class="risk-bad">−500<small>4,500</small></td><td class="risk-ok">+200<small>3,800</small></td></tr><tr><td>ANTARCTICA</td><td>2,000</td><td class="risk-ok">+100<small>1,900</small></td><td class="risk-bad">−100<small>2,100</small></td></tr><tr><td>UBS</td><td>3,000</td><td class="risk-bad">−300<small>3,300</small></td><td class="risk-bad">−200<small>3,200</small></td></tr></tbody>'));
-  assert.ok(block.includes('<tfoot><tr><td>合计</td><td>9,000</td><td class="risk-bad">−700<small>9,700</small></td><td class="risk-bad">−100<small>9,100</small></td></tr></tfoot>'));
+  assert.ok(block.startsWith('<details class="ratio-shadow ratio-whole-shadow"><summary>影子账户 · 3 个账户合计（模拟）</summary><p class="ratio-shadow-sum">净投入 USD 8,200，现值 USD 9,000；同样的钱放在标普 500 为 USD 9,700。</p>'));
+  assert.ok(block.includes('<tbody><tr><td>IB-HK</td><td>4,000</td><td class="risk-bad">−500<small>4,500</small></td></tr><tr><td>ANTARCTICA</td><td>2,000</td><td class="risk-ok">+100<small>1,900</small></td></tr><tr><td>UBS</td><td>3,000</td><td class="risk-bad">−300<small>3,300</small></td></tr></tbody>'));
+  assert.ok(block.includes('<tfoot><tr><td>合计</td><td>9,000</td><td class="risk-bad">−700<small>9,700</small></td></tr></tfoot>'));
   assert.match(block,/这是模拟，不是 Sharesight 的原值。仅供比较，不构成买卖建议。/);assert.match(block,/同一天卖出一只、买入另一只，影子不动。/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
   // One further account alone is fine.
   {const m=build(a=>{a.accountShadows.pop();});await f.ratio.validateModel(m);assert.match(f.ratio.render(m),/<summary>影子账户 · 2 个账户合计（模拟）<\/summary>/);}
@@ -594,15 +595,13 @@ test('further accounts join the first as rows of one table with their sum, and a
 });
 
 // plan-rebalance:v1 (owner request 2026-11-30). Synthetic figures only.
-test('the notes say whether the planned mix was put back each year or held',async()=>{
+test('the mark saying the planned mix was put back each year is still read, and no longer changes the page',async()=>{
   const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
   const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};edit?.(a);return m;};
   const held=build();await f.ratio.validateModel(held);const before=f.ratio.render(held);
-  assert.match(before,/EIMI 12%，买入后一直持有，不再平衡；QQQ 代替 EQAC、EFA 代替 EXUS。/);assert.doesNotMatch(before,/每年年初按此比例再平衡一次/);
   const yearly=build(a=>{a.planRebalance='yearly';});await f.ratio.validateModel(yearly);const html=f.ratio.render(yearly);
-  assert.match(html,/EIMI 12%，每年年初按此比例再平衡一次；QQQ 代替 EQAC、EFA 代替 EXUS。/);assert.doesNotMatch(html,/买入后一直持有，不再平衡/);
-  // Nothing but that wording changes.
-  assert.equal(html.replaceAll('每年年初按此比例再平衡一次','买入后一直持有，不再平衡'),before);
+  // plan-off:v1 — the planned mix is not shown, so neither wording is; the mark itself is still checked.
+  assert.equal(html,before);assert.doesNotMatch(html,/再平衡|计划组合/);
   for(const bad of ['monthly',true,''])await assert.rejects(f.ratio.validateModel(build(a=>{a.planRebalance=bad;})));
 });
 
@@ -617,7 +616,7 @@ test('the monthly measures show as one small table per scope under the account c
   assert.equal(html.split('<details class="ratio-shadow ratio-risk">').length,2);assert.equal(html.replace(/<details class="ratio-shadow ratio-risk">.*?<\/details><\/details>/,''),before);assert.doesNotMatch(before,/ratio-risk/);
   const block=html.slice(html.indexOf('<details class="ratio-shadow ratio-risk">'));
   assert.ok(block.startsWith('<details class="ratio-shadow ratio-risk"><summary>风险指标 · 按月（模拟对照）</summary><p class="ratio-shadow-sum">2022-05 至 2026-09，最长 53 个月；无风险利率按年化 4% 计。</p>'));
-  assert.ok(block.includes('<thead><tr><th>IB-HK<small>53 个月</small></th><th>实际</th><th>标普</th><th>计划</th></tr></thead><tbody><tr><td>年化波动</td><td>12.3%</td><td>16.5%</td><td>15.0%</td></tr><tr><td>夏普比率</td><td>0.56</td><td>0.81</td><td>−0.07</td></tr><tr><td>最大回撤</td><td>−18.9%</td><td>−24.1%</td><td>−20.0%</td></tr><tr><td>最差单月</td><td>−9.1%</td><td>−9.3%</td><td>−10.0%</td></tr></tbody>'));
+  assert.ok(block.includes('<thead><tr><th>IB-HK<small>53 个月</small></th><th>实际</th><th>标普</th></tr></thead><tbody><tr><td>年化波动</td><td>12.3%</td><td>16.5%</td></tr><tr><td>夏普比率</td><td>0.56</td><td>0.81</td></tr><tr><td>最大回撤</td><td>−18.9%</td><td>−24.1%</td></tr><tr><td>最差单月</td><td>−9.1%</td><td>−9.3%</td></tr></tbody>'));
   assert.ok(block.includes('<th>合计<small>53 个月</small></th>'));assert.match(block,/指标怎么读（8 条）/);assert.match(block,/净值是管理人评估的，不是每天交易出来的/);assert.doesNotMatch(block,/按月或按季报净值/);
   // Rows published before the two further figures existed have four figures each and show four lines, as here.
   assert.doesNotMatch(block,/<td>夏普（按季）<\/td>|<td>月收益相关性<\/td>/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
@@ -636,28 +635,29 @@ test('the comparison is a card of its own after the stock card, and accounts sho
   // One card, right after the stock card and before the fund cards; the stock card itself is as it was.
   assert.equal(html.split('<section class="card ratio-compare">').length,2);assert.equal(html.replace(/<section class="card ratio-compare">.*?<\/section>/,''),plainHtml);
   const card=html.slice(html.indexOf('<section class="card ratio-compare">'));
-  assert.ok(card.startsWith('<section class="card ratio-compare"><h2>机会成本对照</h2><p>模拟 · 截至 '+asOf+' · 同样的钱若放在标普 500 或计划组合</p><details class="ratio-shadow ratio-account-shadow">'));
+  assert.ok(card.startsWith('<section class="card ratio-compare"><h2>机会成本对照</h2><p>模拟 · 截至 '+asOf+' · 同样的钱若放在标普 500</p><details class="ratio-shadow ratio-account-shadow">'));
   assert.ok(html.indexOf('ratio-stock-allocation')<html.indexOf('ratio-compare'));assert.ok(html.indexOf('ratio-compare')<html.indexOf('ratio-fund-distribution'));
   const block=card.slice(card.indexOf('<details class="ratio-shadow ratio-apart-shadow">'));
   assert.ok(block.startsWith('<details class="ratio-shadow ratio-apart-shadow"><summary>另列 · NOAH-HK（模拟）</summary><p class="ratio-shadow-sum">以 PE/VC 为主，估值滞后；只比金额，不计入上面的合计和风险指标。</p>'));
-  assert.ok(block.includes('<tbody><tr><td>NOAH-HK<small>净投入 5,000</small></td><td>9,000</td><td class="risk-bad">−3,000<small>12,000</small></td><td class="risk-ok">+1,000<small>8,000</small></td></tr></tbody></table>'));
+  assert.ok(block.includes('<tbody><tr><td>NOAH-HK<small>净投入 5,000</small></td><td>9,000</td><td class="risk-bad">−3,000<small>12,000</small></td></tr></tbody></table>'));
   assert.doesNotMatch(block.slice(0,block.indexOf('</table>')),/<tfoot>/);assert.match(block,/另列怎么读（5 条）/);assert.doesNotMatch(html,/ratio-whole-shadow|NaN|undefined|Infinity/);
   // Refused: without the first account, an account of the other list, twice, an empty list, a figure that is not whole.
   for(const edit of [a=>{delete a.accountShadow;},a=>{a.accountShadowsApart[0].account='IB-HK';},a=>{a.accountShadowsApart.push({...a.accountShadowsApart[0]});},a=>{a.accountShadowsApart=[];},a=>{a.accountShadowsApart[0].shadowCents=0.5;},a=>{a.accountShadowsApart[0].extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
 
 // rate:v1 (owner question 2026-11-30). Synthetic figures only.
-test('yearly rates and the two-part split of the gap sit under the amounts, and the sum of accounts must be the amounts added',async()=>{
+test('yearly rates sit under the amounts, and the sum of accounts must be the amounts added',async()=>{
   const f=await apiSnapshot(c=>{c.accounts.find(x=>x.name==='Synthetic 6').name='ANTARCTICA';}),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
   const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000,rateBp:[510,1248,-30]};
     a.accountShadows=[{account:'ANTARCTICA',valueCents:200000,netCents:180000,shadowCents:190000,planCents:210000}];a.accountShadowSum={valueCents:600000,netCents:530000,shadowCents:640000,planCents:590000,rateBp:[610,900,750]};edit?.(a);return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
   const first=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));
-  assert.ok(first.includes('。</p><p class="ratio-shadow-sum ratio-shadow-rate">资金加权年化：实际 5.1%，标普 12.5%，计划 −0.3%。</p><p class="ratio-shadow-sum ratio-shadow-split">与标普的差额 −500 ＝ 计划−标普 −700（选了计划而不是标普）＋ 实际−计划 +200（实际偏离了计划）。</p><table'));
+  assert.ok(first.includes('。</p><p class="ratio-shadow-sum ratio-shadow-rate">资金加权年化：实际 5.1%，标普 12.5%。</p><table'));
   const whole=html.slice(html.indexOf('<details class="ratio-shadow ratio-whole-shadow">'));
-  assert.ok(whole.includes('<p class="ratio-shadow-sum ratio-shadow-rate">资金加权年化：实际 6.1%，标普 9.0%，计划 7.5%。</p><p class="ratio-shadow-sum ratio-shadow-split">与标普的差额 −400 ＝ 计划−标普 −500（选了计划而不是标普）＋ 实际−计划 +100（实际偏离了计划）。</p><table'));
-  // Without rates the split still shows, since it follows from the amounts alone.
-  {const m=build(a=>{delete a.accountShadow.rateBp;delete a.accountShadowSum.rateBp;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/ratio-shadow-rate/);assert.equal(plain.split('ratio-shadow-split').length,3);}
+  assert.ok(whole.includes('<p class="ratio-shadow-sum ratio-shadow-rate">资金加权年化：实际 6.1%，标普 9.0%。</p><table'));
+  // plan-off:v1 — the gap is no longer split by the planned mix, with rates or without.
+  assert.doesNotMatch(html,/ratio-shadow-split|计划/);
+  {const m=build(a=>{delete a.accountShadow.rateBp;delete a.accountShadowSum.rateBp;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/ratio-shadow-rate|ratio-shadow-split/);}
   // Refused: a sum that is not the amounts added, a sum without further accounts or further accounts without a sum, rates out of shape.
   for(const edit of [a=>{a.accountShadowSum.valueCents++;},a=>{a.accountShadowSum.planCents=0;},a=>{delete a.accountShadows;},a=>{a.accountShadow.rateBp=[1,2];},a=>{a.accountShadowSum.rateBp=[1,2,0.5];},a=>{a.accountShadows[0].rateBp=[1,2,2000000];},a=>{a.accountShadowSum.extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
@@ -669,17 +669,16 @@ test('payouts move every gap of the account by their amount, and the group table
     a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000,payoutCents:30000,groups:[{name:'主题投资',valueCents:50000,netCents:120000,shadowCents:150000},{name:'美国底仓',valueCents:300000,netCents:260000,shadowCents:290000},{name:'防御资产',valueCents:50000,netCents:-30000,shadowCents:10000}]};edit?.(a.accountShadow,a);return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
   const first=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));
-  // The account's side is its holdings plus the payouts: 4,000 + 300 against 4,500 and 3,800.
+  // The account's side is its holdings plus the payouts: 4,000 + 300 against 4,500.
   assert.ok(first.includes('现值 USD 4,000，另收派息 USD 300；同样的钱放在标普 500 为 USD 4,500'));
-  assert.ok(first.includes('与标普的差额 −200 ＝ 计划−标普 −700（选了计划而不是标普）＋ 实际−计划 +500（实际偏离了计划）。'));
-  assert.ok(first.includes('<tbody><tr><td>IB-HK</td><td>4,000</td><td class="risk-bad">−200<small>4,500</small></td><td class="risk-ok">+500<small>3,800</small></td></tr></tbody>'));
+  assert.ok(first.includes('<tbody><tr><td>IB-HK</td><td>4,000</td><td class="risk-bad">−200<small>4,500</small></td></tr></tbody>'));
   // The groups, the most behind first, with a total that is the account's own amounts (payouts are not split by group).
   const g=html.slice(html.indexOf('<details class="ratio-shadow ratio-gap-groups">'));
   assert.ok(g.startsWith('<details class="ratio-shadow ratio-gap-groups"><summary>差额从哪里来 · IB-HK（对标普）</summary>'));
   assert.ok(g.includes('<tbody><tr><td>主题投资</td><td>1,200</td><td>500</td><td class="risk-bad">−1,000<small>1,500</small></td></tr><tr><td>美国底仓</td><td>2,600</td><td>3,000</td><td class="risk-ok">+100<small>2,900</small></td></tr><tr><td>防御资产</td><td>−300</td><td>500</td><td class="risk-ok">+400<small>100</small></td></tr></tbody><tfoot><tr><td>合计</td><td>3,500</td><td>4,000</td><td class="risk-bad">−500<small>4,500</small></td></tr></tfoot>'));
   assert.match(g,/分组怎么读（6 条）/);assert.ok(html.indexOf('ratio-account-shadow')<html.indexOf('ratio-gap-groups'));assert.doesNotMatch(html,/NaN|undefined|Infinity/);
   // Without either, the page is what it was.
-  {const m=build(s=>{delete s.payoutCents;delete s.groups;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/另收派息|ratio-gap-groups/);assert.match(plain,/与标普的差额 −500 ＝/);}
+  {const m=build(s=>{delete s.payoutCents;delete s.groups;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/另收派息|ratio-gap-groups/);assert.ok(plain.includes('<td class="risk-bad">−500<small>4,500</small></td></tr></tbody>'));}
   // Refused: groups that do not add up, are out of order or out of shape; a payout that is not whole.
   for(const edit of [s=>{s.groups[0].valueCents++;},s=>{s.groups[1].netCents--;},s=>{s.groups[2].shadowCents+=100;},s=>{s.groups.reverse();},s=>{s.groups[0].name='';},s=>{s.groups[0].extra=1;},s=>{s.groups=[];},s=>{s.payoutCents=1.5;},s=>{s.payoutCents='300';}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
@@ -697,8 +696,8 @@ test('a snapshot published before the sum of accounts existed is still read, wit
   a.risk={from:'2022-05-31',to:'2026-09-30',months:53,riskFreeBp:400,scopes:[{name:'IB-HK',months:53,rows:[1,2,3].map(()=>({volBp:1500,sharpeCenti:50,drawdownBp:1500,worstBp:-900}))}]};
   await f.ratio.validateModel(m);const html=f.ratio.render(m);
   const whole=html.slice(html.indexOf('<details class="ratio-shadow ratio-whole-shadow">'));
-  assert.ok(whole.includes('净投入 USD 8,200，现值 USD 9,000；同样的钱放在标普 500 为 USD 9,700，放在计划组合为 USD 9,100。'));
-  assert.ok(whole.includes('<tfoot><tr><td>合计</td><td>9,000</td><td class="risk-bad">−700<small>9,700</small></td><td class="risk-bad">−100<small>9,100</small></td></tr></tfoot>'));
+  assert.ok(whole.includes('净投入 USD 8,200，现值 USD 9,000；同样的钱放在标普 500 为 USD 9,700。</p>'));
+  assert.ok(whole.includes('<tfoot><tr><td>合计</td><td>9,000</td><td class="risk-bad">−700<small>9,700</small></td></tr></tfoot>'));
   assert.doesNotMatch(html,/ratio-shadow-rate|NaN|undefined/);
   // The sum is still never accepted on its own.
   {const x=structuredClone(m),b=x.classificationSummary.assetAllocation;delete b.accountShadows;b.accountShadowSum={valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};await assert.rejects(f.ratio.validateModel(x));}
@@ -711,8 +710,8 @@ test('the quarterly Sharpe figure and the month-to-month correlation show when e
   const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};
     a.risk={from:'2022-05-31',to:'2026-09-30',months:53,riskFreeBp:400,scopes:[{name:'IB-HK',months:53,rows:[row(75,-4),row(212,31),row(-9,0)]}]};edit?.(a.risk);return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model),block=html.slice(html.indexOf('<details class="ratio-shadow ratio-risk">'));
-  assert.ok(block.includes('<tr><td>夏普比率</td><td>0.80</td><td>0.80</td><td>0.80</td></tr><tr><td>夏普（按季）</td><td>0.75</td><td>2.12</td><td>−0.09</td></tr><tr><td>最大回撤</td>'));
-  assert.ok(block.includes('<tr><td>最差单月</td><td>−6.0%</td><td>−6.0%</td><td>−6.0%</td></tr><tr><td>月收益相关性</td><td>−0.04</td><td>0.31</td><td>0.00</td></tr></tbody>'));
+  assert.ok(block.includes('<tr><td>夏普比率</td><td>0.80</td><td>0.80</td></tr><tr><td>夏普（按季）</td><td>0.75</td><td>2.12</td></tr><tr><td>最大回撤</td>'));
+  assert.ok(block.includes('<tr><td>最差单月</td><td>−6.0%</td><td>−6.0%</td></tr><tr><td>月收益相关性</td><td>−0.04</td><td>0.31</td></tr></tbody>'));
   assert.match(block,/两者都不明显，就说明低波动不是报得慢造成的。/);
   // A scope where one line lacks a figure shows neither that line nor a gap.
   {const m=build(r=>{delete r.scopes[0].rows[1].quarterSharpeCenti;});await f.ratio.validateModel(m);const h=f.ratio.render(m);assert.doesNotMatch(h,/<td>夏普（按季）<\/td>/);assert.match(h,/<td>月收益相关性<\/td>/);}
@@ -721,15 +720,44 @@ test('the quarterly Sharpe figure and the month-to-month correlation show when e
 });
 
 // plan-mix:2026-12 (owner decision 2026-11-30). Synthetic figures only.
-test('the notes describe the mix the amounts were worked out with: the earlier one for a snapshot without the mark',async()=>{
+test('the mark saying which mix the planned amounts were worked out with is still read, and no longer changes the page',async()=>{
   const f=await apiSnapshot(),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
   const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};a.planRebalance='yearly';edit?.(a);return m;};
-  // What is live when this page ships: no mark, so the earlier mix is named, technology part and all.
   const old=build();await f.ratio.validateModel(old);const before=f.ratio.render(old);
-  assert.match(before,/计划组合＝MXUS 39\.6%、USSC 5\.4%、QQQ 20%、EFA 23%、EIMI 12%，每年年初按此比例再平衡一次；QQQ 代替 EQAC、EFA 代替 EXUS。/);assert.doesNotMatch(before,/57\.2%/);
   const now=build(a=>{a.planMix='2026-12';});await f.ratio.validateModel(now);const html=f.ratio.render(now);
-  assert.match(html,/计划组合＝MXUS 57\.2%、USSC 7\.8%、EFA 23%、EIMI 12%（不再额外加美国科技），每年年初按此比例再平衡一次；EFA 代替 EXUS。/);{const note=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));assert.doesNotMatch(note.slice(0,note.indexOf('</details></details>')),/QQQ|EQAC/);}
+  // plan-off:v1 — neither mix is named any more; the mark itself is still checked.
+  assert.equal(html,before);assert.doesNotMatch(html,/57\.2%|39\.6%|计划组合/);
   for(const bad of ['2026-11',1,''])await assert.rejects(f.ratio.validateModel(build(a=>{a.planMix=bad;})));
+});
+
+// now-estimate:v1 (owner question 2026-12-02). Synthetic figures only.
+test('held funds carried to the report date show by class beside their values, with what that does to the accounts\' gap',async()=>{
+  const f=await apiSnapshot(c=>{c.accounts.find(x=>x.name==='Synthetic 6').name='ANTARCTICA';}),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),asOf=result.model.classificationSummary.asOf;
+  const day=n=>new Date(Date.parse(asOf+'T00:00:00Z')-n*86400000).toISOString().slice(0,10);
+  const item=(account,name,held,to,extra={})=>({held,account,name,securityCode:name,from:'2024-01-02',to,rateBp:[500,900,800],...extra});
+  const build=edit=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation;
+    a.accountShadow={account:'IB-HK',valueCents:400000,netCents:350000,shadowCents:450000,planCents:380000};a.accountShadows=[{account:'ANTARCTICA',valueCents:200000,netCents:180000,shadowCents:190000,planCents:210000}];
+    a.accountShadowSum={valueCents:600000,netCents:530000,shadowCents:640000,planCents:590000};
+    a.fundCompare={classes:[{name:'对冲基金',all:{count:3,rateBp:[500,900,800]},held:{count:2,rateBp:[500,900,800]},sold:{count:1,rateBp:[500,900,800]},items:[item('ANTARCTICA','H1',true,day(30),{valueCents:100000,estCents:103000}),item('ANTARCTICA','H2',true,day(60),{valueCents:300000,estCents:297000}),item('ANTARCTICA','H3',false,day(90))]},
+      {name:'常青基金',all:{count:1,rateBp:[500,900,800]},held:{count:1,rateBp:[500,900,800]},items:[item(m.exposure.summary.accounts.find(x=>x!=='IB-HK'&&x!=='ANTARCTICA'),'E1',true,day(10),{valueCents:50000,estCents:50500})]}]};edit?.(a.fundCompare,a);return m;};
+  const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
+  const plain=build(c=>{for(const k of c.classes)for(const x of k.items){delete x.valueCents;delete x.estCents;}});await f.ratio.validateModel(plain);const before=f.ratio.render(plain);
+  // One folded block in the comparison card, after the accounts' sum; nothing else changes.
+  assert.equal(html.split('<details class="ratio-shadow ratio-now">').length,2);assert.equal(html.replace(/<details class="ratio-shadow ratio-now">.*?<\/details><\/details>/,''),before);assert.doesNotMatch(before,/ratio-now/);
+  assert.ok(html.indexOf('ratio-whole-shadow')<html.indexOf('ratio-now'));
+  const block=html.slice(html.indexOf('<details class="ratio-shadow ratio-now">'));
+  assert.ok(block.startsWith('<details class="ratio-shadow ratio-now"><summary>把基金估到今天（估算）</summary>'));
+  // Each class: how many funds, how long ago their values stop on average by value, the values, the estimate, the change.
+  assert.ok(block.includes('<tbody><tr><td>对冲基金<small>2 只 · 净值平均停在 53 天前</small></td><td>4,000</td><td>4,000</td><td class="risk-ok">+0<small>+0.0%</small></td></tr><tr><td>常青基金<small>1 只 · 净值平均停在 10 天前</small></td><td>500</td><td>505</td><td class="risk-ok">+5<small>+1.0%</small></td></tr></tbody>'));
+  assert.ok(block.includes('<tfoot><tr><td>合计<small>3 只 · 净值平均停在 48 天前</small></td><td>4,500</td><td>4,505</td><td class="risk-ok">+5<small>+0.1%</small></td></tr></tfoot>'));
+  // The accounts' gap, as it stands and with the funds of those accounts carried forward: here the two in ANTARCTICA cancel out.
+  assert.ok(block.includes('<p class="ratio-shadow-sum ratio-now-gap">上面 2 个账户合计与标普的差额：按账面 −400；把其中的基金估到今天后，约 −400。</p>'));
+  {const m=build(c=>{c.classes[0].items[0].estCents=110000;});await f.ratio.validateModel(m);assert.ok(f.ratio.render(m).includes('按账面 −400；把其中的基金估到今天后，约 −330。</p>'));}
+  {const m=build(c=>{c.classes[0].items[1].estCents=250000;});await f.ratio.validateModel(m);const h=f.ratio.render(m);assert.ok(h.includes('<td class="risk-bad">−470<small>−11.8%</small></td>'));assert.ok(h.includes('约 −870。</p>'));}
+  // It is said to be an estimate and gives no instruction.
+  assert.match(block,/这是估算，不是净值，也不是 Sharesight 的原值/);assert.match(block,/不构成买卖建议。/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  // Refused: one of the pair without the other, on a fund no longer held, not whole, below zero, or a value of nothing.
+  for(const edit of [c=>{delete c.classes[0].items[0].estCents;},c=>{delete c.classes[0].items[0].valueCents;},c=>{Object.assign(c.classes[0].items[2],{valueCents:1,estCents:1});},c=>{c.classes[0].items[0].estCents=0.5;},c=>{c.classes[0].items[0].estCents=-1;},c=>{c.classes[0].items[0].valueCents=0;},c=>{c.classes[0].items[0].estCents=1e15;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
 
 // fund-compare:v1 (owner request 2026-12-01). Synthetic figures only.
