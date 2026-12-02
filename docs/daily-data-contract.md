@@ -241,6 +241,7 @@ Webull 走邮件导入的买卖会被 Sharesight 记成 `DEPOSIT` / `WITHDRAWAL`
 | 描述含成交形态（`… 300 @ USD 140.99`） | 内部交易 |
 | 同账户同日 `holdingDelta ≠ 0` | 内部交易 |
 | 描述含 wire / ACH / external transfer | 外部资金 |
+| Sharesight 参照模式下的原生 `FEE`、`INTEREST_PAYMENT`、`INTEREST_CHARGED`（券商利息收支） | 内部收支（计入收益，不是本金） |
 | 裸 `DEPOSIT` / `WITHDRAWAL`，无任何证据 | unresolved |
 
 - 普通现金"外部资金"进入 `flowsAuto` 后仍然只是**候选**，需管理人在设置里确认。候选未确认时，原始 AUM 可显示，但收益、Carry、应付费用及相同资金路径比较不能沿用未扣除这笔本金的计算回执；本轮回执应保持待更新。
