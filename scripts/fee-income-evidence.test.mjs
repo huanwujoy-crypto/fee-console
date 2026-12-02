@@ -43,6 +43,15 @@ test('reference native fees remain portfolio expense while bare funding and expl
  for(const type of ['DEPOSIT','WITHDRAWAL'])assert.equal(classifyFlow({...fee,type,desc:'NOT external funding'},{reference:true}).kind,'unresolved');
  assert.equal(classifyFlow({...fee,evidence:'external_transfer',externalRef:'SYNTHETIC-REVIEWED-TRANSFER'},{reference:true}).kind,'external');
 });
+test('reference native interest received or charged is portfolio return, never investor capital',()=>{
+ for(const [type,amount] of [['INTEREST_PAYMENT',0.09],['INTEREST_CHARGED',-4.5]]){
+  const row={date:D,acct:'webull',currency:'USD',type,amount,desc:'Synthetic broker interest'};
+  assert.equal(classifyFlow(row).kind,'unresolved');assert.equal(classifyFlow(row,{reference:true}).kind,'internal');
+  assert.equal(classifyFlow({...row,amount:NaN},{reference:true}).kind,'unresolved');
+  assert.equal(reconcileFlows([],[],[row],{reference:true}).unresolved.length,0);
+ }
+ assert.equal(classifyFlow({date:D,acct:'webull',currency:'USD',type:'WITHDRAWAL',amount:-4.5,desc:'Synthetic broker interest'},{reference:true}).kind,'unresolved');
+});
 test('reference accepts a confirmed income role on the Sharesight cash date without claiming broker date verification or clearing old pending rows',()=>{
  const input={...fixture(),cashCurrencies:{902:'USD'}},tags=validateSharesightReferenceIncomeEvidence({...input,evidence:resolveDividendCashEvidence(input)});
  const result=input.cashRows.map(r=>({date:D,acct:'webull',currency:'USD',amount:r.amount,type:r.cash_account_transaction_type.name,desc:r.description,...tags.get(r.id)}));

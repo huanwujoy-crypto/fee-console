@@ -463,6 +463,8 @@ export function classifyFlow(raw,{reference=false}={}) {
   if (trade) return { kind: "internal", reason: trade };
 
   if(reference===true&&type==='FEE'&&Number.isFinite(raw.amount))return {kind:'internal',reason:'Sharesight native fee; no investor capital movement'};
+  // Broker interest (credit interest received, margin interest charged) is portfolio return, like a native fee.
+  if(reference===true&&(type==='INTEREST_PAYMENT'||type==='INTEREST_CHARGED')&&Number.isFinite(raw.amount))return {kind:'internal',reason:'Sharesight native interest; no investor capital movement'};
 
   if (EXTERNAL_DESC_RE.some(re => re.test(desc))) {
     return { kind: "external", effective: false, reason: "description shows an external transfer" };
