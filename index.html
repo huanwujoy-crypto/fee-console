@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.98">
+<meta name="fee-console-build" content="4.10.99">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1211,7 +1211,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.98";
+const UI_VERSION_LABEL=" · v4.10.99";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -3622,6 +3622,8 @@ function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
     // what the United States part is made of: the fund itself, the other index funds, and the rest. Which codes are index
     // funds is the owner's naming, kept here as a list; the amounts are the holdings' own. The snapshot keeps its target
     // field as it was, since every earlier page checks it.
+    // stock-plan:v2 (owner 2026-12-02, later the same day) — within the United States part only the one fund is added to; the
+    // other index funds already held are neither added to nor taken from, like the two outside classes.
     const STOCK_CORE='CSPX',STOCK_INDEX=['MXUS','USSC','EQAC'],STOCK_HOME=['美国底仓','美国科技'],STOCK_KEEP=['非美发达','新兴市场'];
     const stockShare=v=>a.totalCents>0?(v/a.totalCents*100).toFixed(2)+'%':'—',stockCode=h=>String(h.symbol).toUpperCase().split('.')[0];
     const stockLines=a?[{label:'美国',note:'底仓＋科技',valueCents:a.categories.filter(c=>STOCK_HOME.includes(c.label)).reduce((n,c)=>n+c.valueCents,0)},...a.categories.filter(c=>STOCK_KEEP.includes(c.label)).map(c=>({label:c.label,note:'已买 ETF · 不增不减',valueCents:c.valueCents}))]:null;
@@ -3629,11 +3631,11 @@ function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
     // What the United States part is made of. Shown only when the holdings are there and add up to the two classes exactly.
     const homeCents=stockLines?stockLines[0].valueCents:0,homeHeld=a&&Array.isArray(b.holdings)?b.holdings.filter(h=>STOCK_HOME.includes(h.category)):null;
     const homeSum=list=>list.reduce((n,h)=>n+h.valueCents,0),homePct=v=>(v/homeCents*100).toFixed(1)+'%',homeUsd=v=>Math.round(v/100).toLocaleString('en-US');
-    const homeParts=homeHeld&&homeCents>0&&homeSum(homeHeld)===homeCents?[['core',STOCK_CORE,'长期持有',h=>stockCode(h)===STOCK_CORE],['index','其它指数 ETF',null,h=>STOCK_INDEX.includes(stockCode(h))],['rest','非指数','择机换成 '+STOCK_CORE,h=>stockCode(h)!==STOCK_CORE&&!STOCK_INDEX.includes(stockCode(h))]].map(([key,label,note,own])=>{const list=homeHeld.filter(own).sort((x,y)=>y.valueCents-x.valueCents||(x.symbol<y.symbol?-1:1));return {key,label,note:note??([...new Set(list.map(stockCode))].join(' · ')||'无'),list,cents:homeSum(list)};}):null;
+    const homeParts=homeHeld&&homeCents>0&&homeSum(homeHeld)===homeCents?[['core',STOCK_CORE,'只增加这一只',h=>stockCode(h)===STOCK_CORE],['index','其它指数 ETF',null,h=>STOCK_INDEX.includes(stockCode(h))],['rest','非指数','择机换成 '+STOCK_CORE,h=>stockCode(h)!==STOCK_CORE&&!STOCK_INDEX.includes(stockCode(h))]].map(([key,label,note,own])=>{const list=homeHeld.filter(own).sort((x,y)=>y.valueCents-x.valueCents||(x.symbol<y.symbol?-1:1));return {key,label,note:note??['不增不减',...new Set(list.map(stockCode))].join(' · '),list,cents:homeSum(list)};}):null;
     const homeRest=homeParts?homeParts[2].list:[];
     const split=homeParts?'<div class="ratio-stock-split"><p class="ratio-stock-split-title">美国部分的构成</p><div class="ratio-stock-split-bar" role="img" aria-label="美国部分：'+esc(homeParts.map(p=>p.label+' '+homePct(p.cents)).join('，'))+'">'+homeParts.filter(p=>p.cents>0).map(p=>'<span class="ratio-stock-split-'+p.key+'" style="flex:'+p.cents+' 0 0"></span>').join('')+'</div><ul class="ratio-stock-split-list">'+homeParts.map(p=>'<li><i class="ratio-stock-split-'+p.key+'"></i><span>'+esc(p.label)+'<small>'+esc(p.note)+'</small></span><b>'+homePct(p.cents)+'</b><span>'+homeUsd(p.cents)+'</span></li>').join('')+'</ul>'+(homeRest.length?'<details class="ratio-stock-rest"><summary>非指数持仓（'+homeRest.length+' 只）</summary><ul>'+homeRest.map(h=>'<li><span>'+esc(stockCode(h))+'</span><span>'+homeUsd(h.valueCents)+'</span><span>'+homePct(h.valueCents)+'</span></li>').join('')+'</ul></details>':'')+'</div>':'';
     const alloc=rows?'<table class="ratio-stock-table"><thead><tr><th>分类</th><th>当前市值（USD）</th><th>占比</th></tr></thead><tbody>'+rows+'</tbody></table>'+split:'<p>Sharesight 完整分类持仓未取得。</p>';
-    const allocation='<section class="card ratio-stock-allocation"><h2>股票四类配置</h2><p class="ratio-stock-asof">数据截至 '+(a?esc(b.asOf):'未取得')+'</p>'+(rows?'<p class="ratio-stock-plan">方针：长期持有 '+STOCK_CORE+' 和已买的非美发达、新兴市场 ETF；不设比例。</p>':'')+'<p>仅 IB-HK 四类股票市值为基数；不含现金、防御及主题投资，与总览分母不同。</p>'+alloc+(rows?'<details class="fold-note"><summary>这张卡怎么读（5 条）</summary><ol><li>方针是你 2026-12-02 定的：非美发达、新兴市场已买的 ETF 不增不减，长期持有。</li><li>美国底仓和美国科技里的非指数部分，择机换成 '+STOCK_CORE+'。</li><li>不设参考目标，不再显示目标差额；占比只是现状。</li><li>指数 ETF 按你的说法划：'+[STOCK_CORE,...STOCK_INDEX].join('、')+'；其余列为非指数，可改。</li><li>只陈列现状。换不换、何时换由你决定，不构成买卖建议。</li></ol></details>':'')+'</section>';
+    const allocation='<section class="card ratio-stock-allocation"><h2>股票四类配置</h2><p class="ratio-stock-asof">数据截至 '+(a?esc(b.asOf):'未取得')+'</p>'+(rows?'<p class="ratio-stock-plan">方针：只增加 '+STOCK_CORE+'；已买的其它指数 ETF 和非美发达、新兴市场 ETF 不增不减；不设比例。</p>':'')+'<p>仅 IB-HK 四类股票市值为基数；不含现金、防御及主题投资，与总览分母不同。</p>'+alloc+(rows?'<details class="fold-note"><summary>这张卡怎么读（6 条）</summary><ol><li>方针是你 2026-12-02 定的：非美发达、新兴市场已买的 ETF 不增不减，长期持有。</li><li>美国部分只增加 '+STOCK_CORE+'；已买的其它指数 ETF 不增不减。</li><li>美国底仓和美国科技里的非指数部分，择机换成 '+STOCK_CORE+'。</li><li>不设参考目标，不再显示目标差额；占比只是现状。</li><li>指数 ETF 按你的说法划：'+[STOCK_CORE,...STOCK_INDEX].join('、')+'；其余列为非指数，可改。</li><li>只陈列现状。换不换、何时换由你决定，不构成买卖建议。</li></ol></details>':'')+'</section>';
     // plan-track:v1 — the account's own time-weighted growth beside what the planned mix and the benchmark did over the
     // same window: each yardstick's growth, and under it the account's lead or lag in percentage points.
     // Withdrawn 2026-11-29: the provider's index line of an account is diluted by later deposits, so this comparison was not
