@@ -241,7 +241,12 @@ export async function fetchEconomicSnapshot(options = {}) {
   const id = process.env.FEE_ECON_GIST_ID;
   if (typeof id !== "string" || !/^(?:[a-f0-9]{20}|[a-f0-9]{32})$/.test(id)) fail("SOURCE_LOCATOR");
   let token = process.env.FEE_ECON_GITHUB_TOKEN;
-  // If a legacy dedicated read token is configured, reject malformed values.
+  // An anonymous read shares GitHub's small hourly allowance with every other caller on the same address, which a hosted
+  // runner cannot control (2026-12-03: two production attempts refused with 403). The workflow therefore hands over a
+  // dedicated token that carries no permission at all: it only identifies the caller. A repository secret that is not
+  // set arrives as empty text, which is the same as no token and keeps the anonymous read.
+  if (token === "") token = undefined;
+  // If the dedicated read token is configured, reject malformed values.
   // Never fall back to gh auth or a manager write token.
   if (token !== undefined && !/^github_pat_[A-Za-z0-9_]{20,255}$/.test(token)) fail("SOURCE_AUTH_CONFIG");
   const root = checkedRoot(opts.tempRoot);

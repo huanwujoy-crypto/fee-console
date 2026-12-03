@@ -244,7 +244,9 @@ test('workflow isolates all fee jobs, preserves schedule/concurrency and never e
  const preflight=wf.split('\n  ratio-preflight:\n')[1].split(/\n  [a-z-]+:\n/)[0];assert.ok(!preflight.includes('secrets.'));assert.ok(!preflight.includes('id-token: write'));
  // The fee readback needs only the existing non-secret baseline variable; no new secret or scope.
  assert.equal((ratio.match(/IB_MANAGER_BASELINE_SHA256: \$\{\{ vars.IB_MANAGER_BASELINE_SHA256 \}\}/g)||[]).length,1);assert.ok(!preflight.includes('IB_MANAGER_BASELINE_SHA256'));
- assert.equal((ratio.match(/secrets\./g)||[]).length,3);assert.match(ratio,/permissions:\n      contents: read\n      id-token: write\n/);
+ // 2026-12-03: one more, the dedicated read token for the encrypted ledger. It carries no permission and only identifies
+ // the caller, so the read no longer shares the anonymous hourly allowance of the runner's address. Nothing else is added.
+ assert.equal((ratio.match(/secrets\./g)||[]).length,4);assert.equal((ratio.match(/FEE_ECON_GITHUB_TOKEN: \$\{\{ secrets\.FEE_ECON_GITHUB_TOKEN \}\}/g)||[]).length,1);assert.equal((wf.match(/secrets\.FEE_ECON_GITHUB_TOKEN/g)||[]).length,2);assert.match(ratio,/permissions:\n      contents: read\n      id-token: write\n/);
 });
 
 test('complete publish entry: pinned storage, real crypto, durable intent, one PATCH, exact readback and cleanup',async t=>{

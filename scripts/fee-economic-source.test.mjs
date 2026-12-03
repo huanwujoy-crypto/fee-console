@@ -393,7 +393,7 @@ test("malformed optional read PAT fails before any request or snapshot write", a
   const tempRoot = makeRoot();
   t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
   try {
-    for (const value of ["", " ", "github_pat_short", "ghp_" + "a".repeat(40),
+    for (const value of [" ", "github_pat_short", "ghp_" + "a".repeat(40),
       "gho_" + "a".repeat(40), "Bearer " + TOKEN, TOKEN + "\n", " " + TOKEN,
       TOKEN + "\r\nX-Secret: injected", TOKEN + "\t", TOKEN + "é", TOKEN + '"',
       "github_pat_" + "a".repeat(256)]) {
@@ -404,6 +404,24 @@ test("malformed optional read PAT fails before any request or snapshot write", a
       assert.deepEqual(fs.readdirSync(tempRoot), []);
     }
   } finally { process.env.FEE_ECON_GITHUB_TOKEN = TOKEN; }
+});
+
+test("a dedicated token that is not set, or set to empty text, leaves the read anonymous", async t => {
+  // A repository secret that does not exist reaches the step as empty text.
+  for (const value of [undefined, ""]) {
+    if (value === undefined) delete process.env.FEE_ECON_GITHUB_TOKEN; else process.env.FEE_ECON_GITHUB_TOKEN = value;
+    try {
+      let calls = 0;
+      const snapshot = await run(t, async (url, init) => {
+        calls++;
+        assert.equal(url, `https://api.github.com/gists/${ID}`);
+        assert.equal(Object.hasOwn(init.headers, "Authorization"), false);
+        return reply();
+      });
+      assert.equal(calls, 2);
+      snapshot.cleanup();
+    } finally { process.env.FEE_ECON_GITHUB_TOKEN = TOKEN; }
+  }
 });
 
 test("anonymous secret-Gist read ignores generic GitHub credentials", async t => {
