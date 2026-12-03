@@ -523,6 +523,19 @@ const SS_INSTRUMENTS = Object.freeze({
   qqq: Object.freeze({ id: 1886621, code: 'QQQ', market: 'NASDAQ' }),
 });
 const SS_SOURCE = 'Sharesight holding daily prices and company-event gross dividends; retained verified earlier history';
+// held-funds:v1 (owner decision 2026-12-03). The two series may instead follow the two index funds the owner really
+// holds: what the managed money would otherwise be in. A real holding is not one share and its quantity changes, so a
+// day's price is its value over the quantity held that day, from the holding's own confirmed records. These funds
+// accumulate, so there is no dividend. The public series keeps its level and its name: each new point is the last
+// published point carried by the fund's own change since that day, so no earlier point is restated and nothing but a
+// ratio of the fund's prices enters the cache. Which reading applies follows from the instrument of the bound holding.
+const SS_HELD = Object.freeze({
+  spy: Object.freeze({ id: 1310832, code: 'CSPX', market: 'LSE' }),
+  qqq: Object.freeze({ id: 1983054, code: 'EQAC', market: 'SWX' }),
+});
+const SS_HELD_SOURCE = /^Sharesight held index funds CSPX\.LSE and EQAC\.SWX from \d{4}-\d{2}-\d{2}, value per unit held, each point carried from the one before; retained verified earlier history$/;
+const ssHeldSource = from => `Sharesight held index funds CSPX.LSE and EQAC.SWX from ${from}, value per unit held, each point carried from the one before; retained verified earlier history`;
+const SS_HELD_STEP = 0.25; // a day's change beyond this is a wrong quantity or value, never a market move
 
 function ssDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -580,6 +593,61 @@ export function sharesightBenchmarkPoint({ key, targetDate, holdingId, holdingRe
   }
   const dividend = [...events.values()].filter(event => event.d === targetDate).reduce((sum, event) => sum + event.units, 0) / 10000;
   return { d: targetDate, p: prices.get(targetDate), ...(dividend > 0 ? { div: dividend } : {}) };
+}
+
+// Whether the bound holding is one of the held index funds. Anything that is neither it nor the one-share holding is
+// refused by the ordinary identity check.
+export function sharesightHeldFund(key, holdingResponse) {
+  const held = SS_HELD[key], instrument = holdingResponse?.holding?.instrument;
+  return Boolean(held && instrument && instrument.id === held.id && instrument.code === held.code && instrument.market_code === held.market);
+}
+// The points of a held fund for the given days, carried from the last published point.
+export function sharesightHeldPoints({ key, dates, last, holdingId, holdingResponse, tradesResponse }) {
+  const expected = SS_HELD[key];
+  if (!expected || !Number.isSafeInteger(holdingId) || holdingId <= 0) throw Error('SS_BENCHMARK_BINDING');
+  if (!Array.isArray(dates) || !dates.length) throw Error('SS_BENCHMARK_RANGE');
+  ssComplete(holdingResponse); ssComplete(tradesResponse);
+  const holding = holdingResponse.holding, instrument = holding?.instrument;
+  if (holding?.id !== holdingId || instrument?.id !== expected.id || instrument?.code !== expected.code
+      || instrument?.market_code !== expected.market || instrument?.currency_code !== 'USD'
+      || holding?.instrument_currency?.code !== 'USD') throw Error('SS_BENCHMARK_IDENTITY');
+  if (!last || !Number.isFinite(last.p) || !(last.p > 0)) throw Error('SS_BENCHMARK_HISTORY');
+  ssDate(last.d);
+  if (!Array.isArray(holding.values_over_time)) throw Error('SS_BENCHMARK_PRICES');
+  const values = new Map();
+  for (const row of holding.values_over_time) {
+    const date = ssDate(row?.timestamp);
+    if (!Number.isFinite(row?.value) || row.value <= 0) throw Error('SS_BENCHMARK_PRICE');
+    if (values.has(date) && values.get(date) !== row.value) throw Error('SS_BENCHMARK_PRICE_CONFLICT');
+    values.set(date, row.value);
+  }
+  if (!Array.isArray(tradesResponse.trades)) throw Error('SS_BENCHMARK_QUANTITY');
+  // Every record of this holding must be one this reading understands: a confirmed buy or opening balance adds, a
+  // confirmed sale takes off. Anything else (a split, a transfer, an unconfirmed record) stops the reading.
+  const records = [];
+  for (const row of tradesResponse.trades) {
+    if (row?.holding_id !== holdingId) continue;
+    const sign = { BUY: 1, OPENING_BALANCE: 1, SELL: -1 }[row.description_code];
+    if (row.state !== 'confirmed' || sign === undefined || !Number.isFinite(row.quantity) || row.quantity === 0) throw Error('SS_BENCHMARK_QUANTITY');
+    records.push({ d: ssDate(row.transaction_date), q: sign * Math.abs(row.quantity) });
+  }
+  if (!records.length) throw Error('SS_BENCHMARK_QUANTITY');
+  const price = day => {
+    if (!values.has(day)) throw Error(day === last.d ? 'SS_BENCHMARK_PRICES' : 'SS_BENCHMARK_TARGET_PENDING');
+    const quantity = records.reduce((sum, r) => r.d <= day ? sum + r.q : sum, 0);
+    if (!(quantity > 0)) throw Error('SS_BENCHMARK_QUANTITY');
+    return values.get(day) / quantity;
+  };
+  const base = price(last.d);
+  let previous = base;
+  return dates.map(date => {
+    ssDate(date);
+    if (date <= last.d) throw Error('SS_BENCHMARK_RANGE');
+    const current = price(date);
+    if (!(Math.abs(current / previous - 1) <= SS_HELD_STEP)) throw Error('SS_BENCHMARK_PRICE');
+    previous = current;
+    return { d: date, p: roundPrice(last.p * current / base) };
+  });
 }
 
 export function appendSharesightBenchmark({ existing, points, targetDate, now = new Date() }) {
@@ -660,17 +728,33 @@ export async function readSharesightBenchmarkRange({ existing, targetDate, holdi
   if (!dates.length) return { changed: false, cache: existing, dates, sourceGets: 0 };
   if (typeof readJson !== 'function' || !['spy', 'qqq'].every(k => Number.isSafeInteger(holdingIds?.[k]) && holdingIds[k] > 0)
       || holdingIds.spy === holdingIds.qqq) throw Error('SS_BENCHMARK_BINDING');
-  const points = {};
+  const points = {}, held = {};
+  const carried = typeof existing?.source === 'string' && SS_HELD_SOURCE.test(existing.source);
   for (const key of ['spy', 'qqq']) {
     const holdingId = holdingIds[key];
     const holdingResponse = await readJson(`/api/v3/holdings/${holdingId}?values_over_time=${dates[0]}`);
-    const payoutsResponse = await readJson(`/api/v3/holdings/${holdingId}/payouts?use_date=ex_date`);
-    points[key] = dates.map(date => sharesightBenchmarkPoint({ key, targetDate: date, holdingId, holdingResponse, payoutsResponse }));
+    held[key] = sharesightHeldFund(key, holdingResponse);
+    // The two series are read the same way, and a series once carried by the held funds is not put back on the
+    // one-share holdings by a change of binding alone: its level is no longer that holding's price.
+    if (held[key] !== held.spy || (carried && !held[key])) throw Error('SS_BENCHMARK_MODE');
+    if (held[key]) {
+      const last = existing.benchmarks[key].series.at(-1);
+      const fromLast = await readJson(`/api/v3/holdings/${holdingId}?values_over_time=${last.d}`);
+      const account = fromLast?.holding?.portfolio?.id;
+      if (!Number.isSafeInteger(account) || account <= 0) throw Error('SS_BENCHMARK_IDENTITY');
+      const tradesResponse = await readJson(`/api/v3/portfolios/${account}/trades.json?consolidated=false&end_date=${targetDate}`);
+      points[key] = sharesightHeldPoints({ key, dates, last, holdingId, holdingResponse: fromLast, tradesResponse });
+    } else {
+      const payoutsResponse = await readJson(`/api/v3/holdings/${holdingId}/payouts?use_date=ex_date`);
+      points[key] = dates.map(date => sharesightBenchmarkPoint({ key, targetDate: date, holdingId, holdingResponse, payoutsResponse }));
+    }
   }
   let cache = existing;
   for (let i = 0; i < dates.length; i++) cache = appendSharesightBenchmark({ existing: cache,
     points: { spy: points.spy[i], qqq: points.qqq[i] }, targetDate: dates[i], now }).cache;
-  return { changed: true, cache, dates, sourceGets: 4 };
+  // The cache says for itself which funds carry it, and since which day.
+  if (held.spy) cache.source = carried ? existing.source : ssHeldSource(dates[0]);
+  return { changed: true, cache, dates, sourceGets: held.spy ? 6 : 4 };
 }
 
 const SS_REPO = 'huanwujoy-crypto/fee-console', SS_BRANCH = 'market-data-cache';
@@ -679,7 +763,7 @@ const ssBlob = bytes => createHash('sha1').update(`blob ${Buffer.byteLength(byte
 const SS_SAFE_ERRORS = new Set(['DATE', 'RESPONSE', 'INCOMPLETE', 'BINDING', 'IDENTITY', 'PRICES', 'PRICE',
   'PRICE_CONFLICT', 'TARGET_PENDING', 'DIVIDENDS', 'DIVIDEND', 'DIVIDEND_CONFLICT', 'CACHE', 'POINT', 'HISTORY',
   'HISTORY_REWRITE', 'TARGET_CONFLICT', 'READER', 'RANGE', 'MODE', 'TOKEN', 'BASE_CHANGED', 'COMMIT_UNCERTAIN',
-  'COMMIT_VERIFICATION', 'HTTP', 'NETWORK', 'TIMEOUT', 'RESPONSE_SIZE', 'AUTH', 'LOCAL_WRITE', 'ARGUMENT']);
+  'COMMIT_VERIFICATION', 'HTTP', 'NETWORK', 'TIMEOUT', 'RESPONSE_SIZE', 'AUTH', 'LOCAL_WRITE', 'ARGUMENT', 'QUANTITY']);
 export function sharesightBenchmarkFailureCode(error) {
   const code = typeof error?.message === 'string' && error.message.startsWith('SS_BENCHMARK_')
     ? error.message.slice('SS_BENCHMARK_'.length) : '';
@@ -741,15 +825,21 @@ export async function refreshSharesightCloud({ path, targetDate, mode, expectedM
   let accessToken;
   try { accessToken = await new SharesightCloudReader({ clientId, clientSecret, fetchImpl, timeoutMs: 20_000 }).token(); }
   catch { throw Error('SS_BENCHMARK_AUTH'); }
+  const lastPublished = existing.benchmarks.spy.series.at(-1).d;
   const routes = new Set(['spy', 'qqq'].flatMap(k => [
     `/api/v3/holdings/${holdingIds[k]}?values_over_time=${dates[0]}`,
     `/api/v3/holdings/${holdingIds[k]}/payouts?use_date=ex_date`,
+    // held-funds:v1 — the same holding from the last published day, for the day's own price to carry from.
+    `/api/v3/holdings/${holdingIds[k]}?values_over_time=${lastPublished}`,
   ]));
+  // held-funds:v1 — and the records of the account that holds a held fund, at most once for each of the two.
+  const recordsRoute = new RegExp(`^/api/v3/portfolios/[1-9]\\d{0,14}/trades\\.json\\?consolidated=false&end_date=${targetDate}$`);
+  let recordReads = 0;
   const readJson = async route => {
-    if (!routes.delete(route)) throw Error('SS_BENCHMARK_BINDING');
+    if (!routes.delete(route) && !(recordsRoute.test(route) && ++recordReads <= 2)) throw Error('SS_BENCHMARK_BINDING');
     try { return await boundedJson(fetchImpl, `https://api.sharesight.com${route}`, { method: 'GET',
       headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` } },
-    { timeoutMs: 20_000, maxBytes: 2 * 1024 * 1024, requireJsonType: true }); }
+    { timeoutMs: 20_000, maxBytes: recordsRoute.test(route) ? 8 * 1024 * 1024 : 2 * 1024 * 1024, requireJsonType: true }); }
     catch (error) {
       const code = error instanceof BoundedJsonError ? error.code : 'NETWORK';
       throw Error('SS_BENCHMARK_' + ({ HTTP: 'HTTP', TIMEOUT: 'TIMEOUT', NETWORK: 'NETWORK', SIZE: 'RESPONSE_SIZE' }[code] || 'RESPONSE'));

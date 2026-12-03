@@ -22,6 +22,8 @@ import {
   readSharesightBenchmark,
   sharesightBenchmarkDates,
   readSharesightBenchmarkRange,
+  sharesightHeldFund,
+  sharesightHeldPoints,
   commitSharesightBenchmark,
   refreshSharesightCloud,
   sharesightBenchmarkFailureCode,
@@ -217,6 +219,105 @@ test('cloud SS range fills missed sessions, skips weekends, and makes only four 
     assert.equal(series.some(p => ['2026-10-31', '2026-11-01'].includes(p.d)), false);
     assert.deepEqual(series.slice(0, existing.benchmarks[k].series.length), existing.benchmarks[k].series);
   }
+});
+
+// held-funds:v1 (owner decision 2026-12-03). Synthetic figures only.
+function heldFixture(key = 'spy') {
+  const spy = key === 'spy', id = spy ? 101 : 102, unit = spy ? 400 : 250;
+  const record = (n, when, code, quantity, extra = {}) => ({ id: n, holding_id: id, transaction_date: when, description_code: code, state: 'confirmed', quantity, ...extra });
+  return { key, holdingId: id, last: { d: '2026-10-29', p: spy ? 99 : 199 }, dates: ['2026-10-30'],
+    // Ten held, five more bought on the target day: the value jumps by half while the price moves by one in a hundred.
+    holdingResponse: { holding: { id, portfolio: { id: 700 },
+      instrument: { id: spy ? 1310832 : 1983054, code: spy ? 'CSPX' : 'EQAC', market_code: spy ? 'LSE' : 'SWX', currency_code: 'USD' },
+      instrument_currency: { code: 'USD' },
+      values_over_time: [{ timestamp: '2026-10-29', value: 10 * unit }, { timestamp: '2026-10-30', value: 15 * unit * 1.01 }, { timestamp: '2026-11-02', value: 15 * unit * 1.02 }] } },
+    tradesResponse: { trades: [record(1, '2025-01-06', 'BUY', 10), record(2, '2026-10-30', 'BUY', 5), { id: 3, holding_id: 999, transaction_date: '2026-10-30', description_code: 'SPLIT', state: 'unconfirmed', quantity: 7 }] } };
+}
+test('a held index fund gives each day as value over the quantity held that day, carried from the last published point', () => {
+  assert.equal(sharesightHeldFund('spy', heldFixture().holdingResponse), true); assert.equal(sharesightHeldFund('qqq', heldFixture('qqq').holdingResponse), true);
+  assert.equal(sharesightHeldFund('spy', ssFixture().holdingResponse), false); assert.equal(sharesightHeldFund('qqq', heldFixture().holdingResponse), false);
+  // 99 carried by 404 over 400: the series keeps its level, and the purchase of the day leaves no mark on it.
+  assert.deepEqual(sharesightHeldPoints(heldFixture()), [{ d: '2026-10-30', p: 99.99 }]);
+  const two = heldFixture(); two.dates = ['2026-10-30', '2026-11-02'];
+  assert.deepEqual(sharesightHeldPoints(two), [{ d: '2026-10-30', p: 99.99 }, { d: '2026-11-02', p: 100.98 }]);
+  // A sale takes off, whichever sign the record carries; an opening balance adds.
+  for (const quantity of [3, -3]) {
+    const sold = heldFixture(); sold.tradesResponse.trades.push({ id: 4, holding_id: 101, transaction_date: '2026-10-30', description_code: 'SELL', state: 'confirmed', quantity });
+    sold.holdingResponse.holding.values_over_time[1].value = 12 * 404;
+    assert.deepEqual(sharesightHeldPoints(sold), [{ d: '2026-10-30', p: 99.99 }]);
+  }
+  const opened = heldFixture(); opened.tradesResponse.trades[0].description_code = 'OPENING_BALANCE';
+  assert.deepEqual(sharesightHeldPoints(opened), [{ d: '2026-10-30', p: 99.99 }]);
+  // No dividend is ever read for these funds, and nothing of the holding reaches the point but the ratio.
+  assert.deepEqual(Object.keys(sharesightHeldPoints(heldFixture())[0]), ['d', 'p']);
+});
+test('a held fund is refused when its records, values or identity cannot carry a price', () => {
+  const refused = (change, code) => { const f = heldFixture(); change(f); assert.throws(() => sharesightHeldPoints(f), new RegExp('^Error: SS_BENCHMARK_' + code + '$'), code); };
+  refused(f => { f.tradesResponse.trades[1].description_code = 'SPLIT'; }, 'QUANTITY');
+  refused(f => { f.tradesResponse.trades[1].description_code = 'TRANSFER_OUT'; }, 'QUANTITY');
+  refused(f => { f.tradesResponse.trades[1].state = 'unconfirmed'; }, 'QUANTITY');
+  refused(f => { f.tradesResponse.trades[1].quantity = null; }, 'QUANTITY');
+  refused(f => { f.tradesResponse.trades = f.tradesResponse.trades.filter(r => r.holding_id !== 101); }, 'QUANTITY');
+  refused(f => { f.tradesResponse.trades[0].transaction_date = '2026-10-31'; f.tradesResponse.trades[1].transaction_date = '2026-10-31'; }, 'QUANTITY');
+  refused(f => { delete f.tradesResponse.trades; }, 'QUANTITY');
+  refused(f => { f.holdingResponse.holding.values_over_time.splice(1, 1); }, 'TARGET_PENDING');
+  refused(f => { f.holdingResponse.holding.values_over_time.shift(); }, 'PRICES');
+  refused(f => { f.holdingResponse.holding.values_over_time[1].value = 0; }, 'PRICE');
+  refused(f => { f.holdingResponse.holding.values_over_time.push({ timestamp: '2026-10-30', value: 1 }); }, 'PRICE_CONFLICT');
+  // A change of more than a quarter in a day is a wrong quantity or value, never taken as a market move.
+  refused(f => { f.holdingResponse.holding.values_over_time[1].value = 15 * 400 * 1.3; }, 'PRICE');
+  refused(f => { f.holdingResponse.holding.instrument.market_code = 'XETRA'; }, 'IDENTITY');
+  refused(f => { f.holdingResponse.holding.instrument_currency.code = 'GBP'; }, 'IDENTITY');
+  refused(f => { f.holdingResponse.holding.id = 102; }, 'IDENTITY');
+  refused(f => { f.last.p = 0; }, 'HISTORY');
+  refused(f => { f.dates = ['2026-10-29']; }, 'RANGE');
+  refused(f => { f.tradesResponse.links = { next: 'x' }; }, 'INCOMPLETE');
+});
+test('cloud SS range follows the held funds when both bound holdings are held funds, and never mixes the two readings', async () => {
+  const reader = (pick, calls = []) => ({ calls, readJson: async route => {
+    calls.push(route); const key = route.includes('/101') ? 'spy' : route.includes('/102') ? 'qqq' : null;
+    if (route.startsWith('/api/v3/portfolios/700/trades.json')) return { trades: [...heldFixture('spy').tradesResponse.trades, ...heldFixture('qqq').tradesResponse.trades] };
+    const f = pick(key) === 'held' ? heldFixture(key) : ssFixture(key);
+    return route.includes('/payouts?') ? f.payoutsResponse : f.holdingResponse;
+  } });
+  const existing = ssCache(), both = reader(() => 'held');
+  const result = await readSharesightBenchmarkRange({ existing, targetDate: '2026-10-30', holdingIds: { spy: 101, qqq: 102 }, readJson: both.readJson });
+  assert.deepEqual(both.calls, ['/api/v3/holdings/101?values_over_time=2026-10-30', '/api/v3/holdings/101?values_over_time=2026-10-29', '/api/v3/portfolios/700/trades.json?consolidated=false&end_date=2026-10-30',
+    '/api/v3/holdings/102?values_over_time=2026-10-30', '/api/v3/holdings/102?values_over_time=2026-10-29', '/api/v3/portfolios/700/trades.json?consolidated=false&end_date=2026-10-30']);
+  assert.deepEqual([result.sourceGets, result.dates], [6, ['2026-10-30']]);
+  assert.deepEqual(result.cache.benchmarks.spy.series.at(-1), { d: '2026-10-30', p: 99.99 }); assert.deepEqual(result.cache.benchmarks.qqq.series.at(-1), { d: '2026-10-30', p: 200.99 });
+  for (const k of ['spy', 'qqq']) assert.deepEqual(result.cache.benchmarks[k].series.slice(0, -1), existing.benchmarks[k].series, 'no earlier point is restated');
+  // The cache names the funds and the first day they carried it, and keeps saying so on later days.
+  assert.equal(result.cache.source, 'Sharesight held index funds CSPX.LSE and EQAC.SWX from 2026-10-30, value per unit held, each point carried from the one before; retained verified earlier history');
+  assert.doesNotMatch(JSON.stringify(result.cache), /quantity|portfolio|700|holding_id/);
+  const next = await readSharesightBenchmarkRange({ existing: result.cache, targetDate: '2026-11-02', holdingIds: { spy: 101, qqq: 102 }, readJson: reader(() => 'held').readJson });
+  assert.equal(next.cache.source, result.cache.source); assert.deepEqual(next.cache.benchmarks.spy.series.at(-1), { d: '2026-11-02', p: 100.98 });
+  // One held and one not, in either order: refused before anything is written.
+  for (const held of ['spy', 'qqq']) await assert.rejects(readSharesightBenchmarkRange({ existing, targetDate: '2026-10-30', holdingIds: { spy: 101, qqq: 102 }, readJson: reader(k => k === held ? 'held' : 'unit').readJson }), /SS_BENCHMARK_MODE/);
+  // A series the held funds have carried is not put back on the one-share holdings by a change of binding alone.
+  await assert.rejects(readSharesightBenchmarkRange({ existing: result.cache, targetDate: '2026-11-02', holdingIds: { spy: 101, qqq: 102 }, readJson: reader(() => 'unit').readJson }), /SS_BENCHMARK_MODE/);
+  // The one-share reading is what it was: four requests, the same routes, the same source text.
+  const unit = reader(() => 'unit'), plain = await readSharesightBenchmarkRange({ existing, targetDate: '2026-10-30', holdingIds: { spy: 101, qqq: 102 }, readJson: unit.readJson });
+  assert.deepEqual([plain.sourceGets, unit.calls.length], [4, 4]); assert.match(plain.cache.source, /^Sharesight holding daily prices/);
+});
+test('cloud SS full path with held funds reads six fixed routes and saves only the carried points', async t => {
+  const { path, bytes } = await offlineCache(t, ssCache()), git = ssGithub(bytes), calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push(url.replace('https://api.sharesight.com', ''));
+    let value;
+    if (url.endsWith('/oauth2/token')) value = { access_token: 'synthetic-access-token-canary', token_type: 'bearer' };
+    else if (url.includes('/trades.json')) value = { trades: [...heldFixture('spy').tradesResponse.trades, ...heldFixture('qqq').tradesResponse.trades] };
+    else value = heldFixture(url.includes('/101') ? 'spy' : 'qqq').holdingResponse;
+    const response = new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
+    Object.defineProperty(response, 'url', { value: url }); return response;
+  };
+  const result = await refreshSharesightCloud({ ...ssCloudArgs(path), fetchImpl, githubRequest: git.request });
+  assert.deepEqual(result, { changed: true, targetDate: '2026-10-30', sourceGets: 6, cacheCommit: SS_COMMIT });
+  assert.deepEqual(calls.slice(1), ['/api/v3/holdings/101?values_over_time=2026-10-30', '/api/v3/holdings/101?values_over_time=2026-10-29', '/api/v3/portfolios/700/trades.json?consolidated=false&end_date=2026-10-30',
+    '/api/v3/holdings/102?values_over_time=2026-10-30', '/api/v3/holdings/102?values_over_time=2026-10-29', '/api/v3/portfolios/700/trades.json?consolidated=false&end_date=2026-10-30']);
+  const saved = JSON.parse(await readFile(path, 'utf8'));
+  assert.deepEqual(saved.benchmarks.spy.series.at(-1), { d: '2026-10-30', p: 99.99 }); assert.match(saved.source, /^Sharesight held index funds CSPX\.LSE and EQAC\.SWX from 2026-10-30,/);
+  assert.doesNotMatch(JSON.stringify(saved), /canary|quantity|holding_id|portfolio|700/);
 });
 
 test('cloud SS range retains official holiday and catch-up limits without source access', async () => {
