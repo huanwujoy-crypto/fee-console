@@ -42,7 +42,11 @@ export const RATIO_PROBE_INPUTS=Object.freeze(['source_probe_once','source_probe
 const OFF=['ib_diagnostic_once','ib_envelope_once','source_plan_check_only','source_acceptance_once','run_reviewed_once'];
 const BLANK=['ib_diagnostic_main','ib_envelope_main','ratio_main','ratio_plan','source_from','source_target','source_main','manual_sync_completed_for','confirmed_main','recovery_main','report_kind','report_target','report_markets'];
 const off=v=>v===undefined||v===false||v==='false',blank=v=>v===undefined||v==='';
-export const RATIO_PROBE_STAGES=Object.freeze(['ADMISSION','TOKEN','VIEWS','PORTFOLIOS','GROUPS','REPORT','PROJECTION','PERFORMANCE','COMBINED','INCEPTION','CASH','COMPLETE']);
+export const RATIO_PROBE_STAGES=Object.freeze(['ADMISSION','TOKEN','VIEWS','PORTFOLIOS','GROUPS','REPORT','PROJECTION','PERFORMANCE','COMBINED','INCEPTION','CASH','BENCHMARK','COMPLETE']);
+// The two index funds the owner really holds, by public exchange code. Could they stand where the two benchmark
+// holdings stand? The BENCHMARK stage only looks; nothing reads from it.
+export const RATIO_PROBE_BENCHMARK_FUNDS=Object.freeze([Object.freeze(['CSPX','LSE']),Object.freeze(['EQAC','SWX'])]);
+export const RATIO_PROBE_BENCHMARK_DAYS=21;
 export const RATIO_PROBE_BUDGET=Object.freeze({requests:64,overallMs:300000,requestMs:30000,reportBytes:8*1024*1024});
 export const RATIO_PROBE_VIEW='All Together',RATIO_PROBE_GROUP='资产类别';
 // The four existing custom groups the performance section is read through,
@@ -430,6 +434,47 @@ async function probeWork({argv,env,event,now=new Date(),fetchImpl=globalThis.fet
       if(got.read)txRead++;else txCodes.add(got.code);
     }
     cashFacts.transactions={requested:bucket(wanted.length),allRequestedRead:txRead===wanted.length,codes:[...txCodes].sort(),everyReadAccountHasADatedRow:withFirstDate===txRead,typeNames:enumerated(txRows,'type_name',/^[A-Za-z][A-Za-z _-]{0,31}$/),...fieldKinds(txRows)};
+    // Could the index funds the owner really holds give a daily price, the way the two benchmark holdings do today? The
+    // same holding route the benchmark reader uses, asked for each fund's daily values over the last weeks, beside the
+    // trades already read above. A real holding's quantity changes, so the price of a day is its value over the quantity
+    // held that day. Reported: counts, field kinds, and how closely that meets the instrument's own price. No value.
+    result.stage='BENCHMARK';
+    const fromDay=new Date(Date.parse(d+'T00:00:00Z')-RATIO_PROBE_BENCHMARK_DAYS*86400000).toISOString().slice(0,10),dayOf=v=>new Date(v+'T00:00:00Z').getUTCDay();
+    const alternative=facts.benchmarkAlternative={windowDays:RATIO_PROBE_BENCHMARK_DAYS,funds:[]};
+    const near=(a,b)=>{if(!Number.isFinite(a)||!Number.isFinite(b)||!(a>0)||!(b>0))return 'UNAVAILABLE';const gap=Math.abs(a/b-1);return gap<=0.001?'WITHIN_0_1_PCT':gap<=0.01?'WITHIN_1_PCT':gap<=0.05?'WITHIN_5_PCT':'BEYOND';};
+    const moved=list=>{let most=0;for(let i=1;i<list.length;i++)if(list[i-1]>0&&Number.isFinite(list[i]))most=Math.max(most,Math.abs(list[i]/list[i-1]-1));return list.length<2?'TOO_FEW':most<0.03?'UNDER_3_PCT':most<0.1?'UNDER_10_PCT':'TEN_PCT_OR_MORE';};
+    const once=async route=>{
+      if(result.requests>=RATIO_PROBE_BUDGET.requests||state.deadlineExceeded||deadlineSignal.aborted)return {code:'RATIO_PROBE_BUDGET'};
+      try{return {payload:complete(await get(route,RATIO_PROBE_BUDGET.reportBytes))};}
+      catch(error){if(state.deadlineExceeded||deadlineSignal.aborted)throw error;return {code:error instanceof BoundedJsonError?'RATIO_PROBE_TRANSPORT':safeCode(error)};}
+    };
+    for(const [code,market]of RATIO_PROBE_BENCHMARK_FUNDS){
+      const found=[...listing].filter(([,h])=>object(h?.instrument)&&h.instrument.code===code&&h.instrument.market_code===market),fact={code,market,listed:found.length,read:false};
+      alternative.funds.push(fact);
+      if(found.length!==1)continue;
+      const key=found[0][0],hid=key.split('|')[1],got=await once(`/api/v3/holdings/${hid}?values_over_time=${fromDay}`);
+      if(!got.payload||!object(got.payload.holding)){fact.readCode=got.code||'RATIO_PROBE_SHAPE';continue;}
+      const holding=got.payload.holding,series=Array.isArray(holding.values_over_time)?holding.values_over_time:[];
+      const rows=series.map(r=>({day:object(r)&&typeof r.timestamp==='string'&&date(r.timestamp.slice(0,10))?r.timestamp.slice(0,10):null,dateOnly:object(r)&&date(r.timestamp),value:object(r)?r.value:null}));
+      const good=rows.filter(r=>r.day&&Number.isFinite(r.value)&&r.value>0).sort((x,y)=>x.day<y.day?-1:1),days=new Set(good.map(r=>r.day));
+      let weekdays=0,weekdaysMissing=0;for(let x=fromDay;x<=d;x=new Date(Date.parse(x+'T00:00:00Z')+86400000).toISOString().slice(0,10))if(dayOf(x)%6!==0){weekdays++;if(!days.has(x))weekdaysMissing++;}
+      // The quantity held on a day, from this holding's own confirmed records: as the records give it, and with a sale taken off.
+      const mine=allTrades.filter(([pid,r])=>object(r)&&pid+'|'+id(r.holding_id)===key).map(([,r])=>r).filter(r=>r.state==='confirmed'&&date(r.transaction_date)&&Number.isFinite(r.quantity));
+      const sales=mine.filter(r=>r.description_code==='SELL'),held=(day,sold)=>mine.filter(r=>r.transaction_date<=day).reduce((n,r)=>n+(sold&&r.description_code==='SELL'?-Math.abs(r.quantity):r.quantity),0);
+      const last=good.at(-1),priced=sold=>good.map(r=>{const q=held(r.day,sold);return q>0?r.value/q:NaN;});
+      Object.assign(fact,{read:true,currencyIsUsd:holding.instrument_currency?.code==='USD'&&holding.instrument?.currency_code==='USD',holding:fieldKinds([holding]),row:fieldKinds(series),
+        rows:rows.length,usableRows:good.length,timestamps:rows.length===0?'NO_ROWS':rows.every(r=>r.dateOnly)?'DATE_ONLY':rows.every(r=>r.day)?'DATE_AND_TIME':'OTHER',distinctDays:days.size,
+        firstDayIsRequested:good[0]?.day===fromDay,hasTarget:days.has(d),weekdays,weekdaysMissing,weekendRows:good.filter(r=>dayOf(r.day)%6===0).length,
+        records:bucket(mine.length),recordCodes:enumerated(mine,'description_code',/^[A-Z][A-Z_]{0,23}$/),recordsInWindow:bucket(mine.filter(r=>r.transaction_date>=fromDay).length),
+        saleQuantities:sales.length===0?'NO_SALES':sales.every(r=>r.quantity<0)?'NEGATIVE':sales.every(r=>r.quantity>0)?'POSITIVE':'MIXED',
+        instrumentPrice:Number.isFinite(holding.instrument_price)&&holding.instrument_price>0,
+        // Does value over quantity on the latest day meet the instrument's own price, and is the daily price smooth?
+        priceAsRecorded:last?near(last.value/held(last.day,false),holding.instrument_price):'UNAVAILABLE',priceWithSalesTakenOff:last?near(last.value/held(last.day,true),holding.instrument_price):'UNAVAILABLE',
+        valueDailyMove:moved(good.map(r=>r.value)),priceDailyMoveAsRecorded:moved(priced(false)),priceDailyMoveWithSalesTakenOff:moved(priced(true))});
+      // An accumulating fund should carry no payout at all.
+      const paid=await once(`/api/v3/holdings/${hid}/payouts?use_date=ex_date`);
+      fact.payouts=paid.payload&&Array.isArray(paid.payload.payouts)?bucket(paid.payload.payouts.length):paid.code||'RATIO_PROBE_SHAPE';
+    }
     token=null;
     result.stage='COMPLETE';result.outcome='REPORT_PROJECTED';return result;
   }catch(error){
