@@ -354,6 +354,7 @@ jobs:
           IB_MANAGER_READ_ENABLED: 'true'
           IB_MANAGER_BASELINE_SHA256: ${{ vars.IB_MANAGER_BASELINE_SHA256 }}
           FEE_ECON_GIST_ID: ${{ secrets.FEE_ECON_GIST_ID }}
+          FEE_ECON_GITHUB_TOKEN: ${{ secrets.FEE_ECON_GITHUB_TOKEN }}
           FEE_REPORT_ONCE_MAIN: ${{ vars.FEE_REPORT_ONCE_MAIN }}
           FEE_REPORT_DAILY_ENABLED: ${{ vars.FEE_REPORT_DAILY_ENABLED }}
           FEE_AUTOMATIC_DAILY_REQUEST: ${{ github.event_name == 'workflow_dispatch' && inputs.report_kind == 'automatic-daily' && 'true' || '' }}
@@ -669,6 +670,7 @@ jobs:
           FEE_RATIO_MANAGER_TOKEN: ${{ secrets.FEE_RATIO_MANAGER_TOKEN }}
           FEE_DATA_KEY: ${{ secrets.FEE_DATA_KEY }}
           FEE_ECON_GIST_ID: ${{ secrets.FEE_ECON_GIST_ID }}
+          FEE_ECON_GITHUB_TOKEN: ${{ secrets.FEE_ECON_GITHUB_TOKEN }}
           IB_MANAGER_BASELINE_SHA256: ${{ vars.IB_MANAGER_BASELINE_SHA256 }}
           GOOGLE_APPLICATION_CREDENTIALS: ''
           CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE: ''
