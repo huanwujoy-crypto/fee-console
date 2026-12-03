@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "generatedAt": "2026-12-02T00:27:36.115Z",
+  "generatedAt": "2026-12-03T00:06:01.279Z",
   "source": "Sharesight holding daily prices and company-event gross dividends; retained verified earlier history",
   "benchmarks": {
     "spy": {
@@ -437,6 +437,10 @@
         {
           "d": "2026-12-01",
           "p": 739.05
+        },
+        {
+          "d": "2026-12-02",
+          "p": 740.15
         }
       ]
     },
@@ -874,6 +878,10 @@
         {
           "d": "2026-12-01",
           "p": 670.01
+        },
+        {
+          "d": "2026-12-02",
+          "p": 666.72
         }
       ]
     }
