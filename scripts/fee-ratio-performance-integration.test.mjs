@@ -431,6 +431,8 @@ test('the stock card shows the owner\'s plan: three rows without targets, and wh
  assert.doesNotMatch(html,/ratio-stock-split/);
  const held=(symbol,valueCents,category)=>({name:symbol,symbol,valueCents,category});
  m.book.holdings=[held('CSPX',1400,'美国底仓'),held('MXUS',2100,'美国底仓'),held('AAA',1500,'美国底仓'),held('EQAC',700,'美国科技'),held('BBB.X',900,'美国科技'),held('CCC',400,'美国科技'),held('EXUS',2000,'非美发达'),held('EIMI',1000,'新兴市场'),held('TLT',300,'防御资产')];
+ // Without the account's cash the five lanes cannot be laid out, so the three rows and the split are shown.
+ m.book.ibCashCents=null;
  const split=core.render(m).split('<div class="ratio-stock-split">')[1].split('</section>')[0];
  assert.deepEqual([...split.matchAll(/<li><i class="ratio-stock-split-(\w+)"><\/i><span>([^<]+)<small>([^<]+)<\/small><\/span><b>([\d.]+%)<\/b><span>([\d,]+)<\/span><\/li>/g)].map(x=>x.slice(1)),[['core','CSPX','只增加这一只','20.0%','14'],['index','其它指数 ETF','不增不减 · MXUS · EQAC','40.0%','28'],['rest','非指数','择机换成 CSPX','40.0%','28']]);
  assert.deepEqual([...split.matchAll(/style="flex:(\d+) 0 0"/g)].map(x=>x[1]),['1400','2800','2800']);
@@ -438,9 +440,39 @@ test('the stock card shows the owner\'s plan: three rows without targets, and wh
  // Holdings that do not add up to the two classes, or none at all: the rows stay and the split is left out.
  m.book.holdings[0].valueCents++;assert.doesNotMatch(core.render(m),/ratio-stock-split/);
  m.book.holdings=null;assert.doesNotMatch(core.render(m),/ratio-stock-split|NaN|undefined/);
- delete m.book.holdings;assert.deepEqual(m,before);
+ delete m.book.holdings;m.book.ibCashCents=before.book.ibCashCents;assert.deepEqual(m,before);
  // The card lays out what is there. It names no trade and gives no instruction.
  assert.match(html,/换不换、何时换由你决定，不构成买卖建议。/);assert.match(html,/<li>美国部分只增加 CSPX；已买的其它指数 ETF 不增不减。<\/li>/);
+});
+// stock-lanes:v1 (owner request 2026-12-03). Synthetic figures only.
+test('with the holdings and the cash, the stock card lays the whole account out in five lanes by what is to be done',()=>{
+ const m=model(),before=structuredClone(m),held=(symbol,valueCents,category)=>({name:symbol,symbol,valueCents,category});
+ m.book.holdings=[held('CSPX',1400,'美国底仓'),held('MXUS',2100,'美国底仓'),held('AAA',1500,'美国底仓'),held('EQAC',700,'美国科技'),held('BBB.X',900,'美国科技'),held('CCC',400,'美国科技'),held('EXUS',2000,'非美发达'),held('EIMI',1000,'新兴市场'),held('TLT',300,'防御资产'),held('MSTR',1000,'主题投资')];
+ m.book.ibCashCents=700;
+ const html=core.render(m),card=html.split('<section class="card ratio-stock-allocation">')[1].split('</section>')[0];
+ // The board replaces the three rows and the split, and says its base is the whole account.
+ assert.doesNotMatch(card,/ratio-stock-table|ratio-stock-split/);assert.match(card,/<p>仅 IB-HK 一个账户：全部持仓加现金为基数，与总览分母不同。<\/p><div class="ratio-lanes">/);
+ // Five lanes of 12,000 in all: the one fund; what is kept; what is to be moved; what is to be left; cash and defensive.
+ assert.deepEqual([...card.matchAll(/<details class="ratio-lane" data-lane="(\w+)"><summary><i class="ratio-lane-\w+"><\/i><span><b>(.)<\/b>([^<]+)<small>([^<]+)<\/small><\/span><b>([\d.]+%)<\/b><span>([\d,]+)<\/span><\/summary>/g)].map(x=>x.slice(1)),
+  [['add','加','只增加','CSPX','11.7%','14'],['keep','守','不增不减','MXUS · EXUS · EIMI · EQAC','48.3%','58'],['swap','换','择机换成 CSPX','AAA · BBB · CCC','23.3%','28'],['exit','退','止损后不再投资','MSTR','8.3%','10'],['spare','备','现金与防御','现金 · TLT','8.3%','10']]);
+ assert.deepEqual([...card.matchAll(/class="ratio-lane-(\w+)" style="flex:(\d+) 0 0"/g)].map(x=>[x[1],x[2]]),[['add','1400'],['keep','5800'],['swap','2800'],['exit','1000'],['spare','1000']]);
+ // What is still to be dealt with is the two lanes that are to be moved or left.
+ assert.match(card,/<p class="ratio-lanes-open"><span>还没处理完（换＋退）<\/span><b>38<\/b><small>占账户 31\.7%<\/small><\/p>/);
+ // Leaving the theme class would add its value to the reserve; cash is the first line of the reserve.
+ assert.match(card,/<p class="ratio-lane-line">全部退出后，“备”由 8\.3% 变为 16\.7%。<\/p><ul><li><span>MSTR<\/span><span>10<\/span><span>8\.3%<\/span><\/li><\/ul>/);assert.match(card,/<ul><li><span>现金<\/span><span>7<\/span><span>5\.8%<\/span><\/li><li><span>TLT<\/span><span>3<\/span><span>2\.5%<\/span><\/li><\/ul>/);
+ assert.doesNotMatch(card,/净投入/);assert.doesNotMatch(card,/<details[^>]* open/);
+ // With the account comparison by group, the lane also says what went in and what it is worth now.
+ m.classificationSummary.assetAllocation.accountShadow={account:'IB-HK',valueCents:12000,netCents:11000,shadowCents:13000,planCents:12500,groups:[{name:'主题投资',valueCents:1000,netCents:2500,shadowCents:3000},{name:'美国底仓',valueCents:11000,netCents:8500,shadowCents:10000}]};
+ assert.match(core.render(m).split('<section class="card ratio-stock-allocation">')[1].split('</section>')[0],/<p class="ratio-lane-line">净投入 25，现值 10，相差 −15（未计派息）。<\/p><p class="ratio-lane-line">全部退出后/);
+ delete m.classificationSummary.assetAllocation.accountShadow;
+ // Once nothing is left in a lane it says so and keeps its place.
+ m.book.holdings=m.book.holdings.filter(h=>h.category!=='主题投资');
+ {const done=core.render(m).split('<section class="card ratio-stock-allocation">')[1].split('</section>')[0];assert.match(done,/data-lane="exit"><summary><i class="ratio-lane-exit"><\/i><span><b>退<\/b>止损后不再投资<small>已退出<\/small><\/span><b>0\.0%<\/b><span>0<\/span><\/summary><\/details>/);assert.doesNotMatch(done,/全部退出后/);}
+ // A holding outside the five, or cash not known: the earlier layout, never a board with a part missing.
+ m.book.holdings.push(held('ZZZ',100,'其它'));assert.doesNotMatch(core.render(m),/ratio-lanes/);
+ m.book.holdings.pop();m.book.ibCashCents=null;assert.doesNotMatch(core.render(m),/ratio-lanes/);
+ assert.match(html,/何时换、何时退由你决定，不构成买卖建议。/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+ delete m.book.holdings;m.book.ibCashCents=before.book.ibCashCents;assert.deepEqual(m,before);
 });
 test('stock currency is in header and the stock rows show exact current values',()=>{
  const html=core.render(model()),stock=table(html,'ratio-stock-table');
