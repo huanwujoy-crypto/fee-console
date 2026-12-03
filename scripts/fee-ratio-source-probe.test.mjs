@@ -277,9 +277,47 @@ test('aggregation facts tell which rule reproduces a group return, from counts a
   const leaves=v=>typeof v==='object'?Object.values(v).flatMap(leaves):[v];
   for(const v of leaves(base))assert.ok(Number.isSafeInteger(v)&&v>=0&&v<=4||['BASE_SUM','VALUE_WEIGHTED','BOTH','NEITHER','NOT_TRIED'].includes(v),String(v));
 });
+// BENCHMARK stage (owner question 2026-12-03). Synthetic figures only.
+test('the index funds really held are looked at as a daily price source: value over the quantity of the day, and nothing but counts and verdicts',async()=>{
+  const FROM='2026-10-20',step=x=>new Date(Date.parse(x+'T00:00:00Z')+86400000).toISOString().slice(0,10),weekday=x=>new Date(x+'T00:00:00Z').getUTCDay()%6!==0;
+  const days=[];for(let x=FROM;x<=TARGET;x=step(x))if(weekday(x)&&x!=='2026-10-26')days.push(x); // one weekday without a value: a closed market
+  const price=x=>400+days.indexOf(x)*0.5;
+  // Fund one: bought twice, the second time inside the window; sales are recorded with a quantity below zero.
+  const trade=(n,holding,when,code,quantity)=>({id:n,holding_id:holding,portfolio_id:500,transaction_date:when,description_code:code,state:'confirmed',quantity,price:411.5});
+  const book={9100:[trade(101,9100,'2025-01-06','BUY',10),trade(102,9100,'2026-11-03','BUY',5),trade(103,9100,'2026-11-05','SELL',-3)],9101:[trade(111,9101,'2025-02-03','BUY',8)]};
+  const held=(hid,x)=>book[hid].filter(r=>r.transaction_date<=x).reduce((n,r)=>n+r.quantity,0);
+  const holdingUrl=hid=>`${API}/api/v3/holdings/${hid}?values_over_time=${FROM}`,payoutUrl=hid=>`${API}/api/v3/holdings/${hid}/payouts?use_date=ex_date`;
+  const holding=(hid,code,market)=>({holding:{id:hid,instrument:{code,market_code:market,currency_code:'USD'},instrument_currency:{code:'USD'},instrument_price:price(TARGET),values_over_time:days.map(x=>({timestamp:x,value:Math.round(held(hid,x)*price(x)*100)/100}))}});
+  const edit=r=>{
+    r.get(memberHoldingsUrl(accounts[0])).holdings.push({id:9100,portfolio_id:500,inception_date:'2025-01-06',instrument:{code:'CSPX',market_code:'LSE'},valid_position:true},{id:9101,portfolio_id:500,inception_date:'2025-02-03',instrument:{code:'EQAC',market_code:'SWX'},valid_position:true});
+    r.get(tradesUrl(accounts[0])).trades.push(...book[9100],...book[9101]);
+    r.set(holdingUrl(9100),holding(9100,'CSPX','LSE'));r.set(payoutUrl(9100),{payouts:[]});r.set(holdingUrl(9101),holding(9101,'EQAC','SWX'));r.set(payoutUrl(9101),{payouts:[]});};
+  const {result,calls}=await run(routes(edit));
+  assert.deepEqual([result.outcome,result.stage,result.requests],['REPORT_PROJECTED','COMPLETE',51]);
+  assert.deepEqual(calls.slice(-4).map(c=>[c.method,c.url]),[['GET',holdingUrl(9100)],['GET',payoutUrl(9100)],['GET',holdingUrl(9101)],['GET',payoutUrl(9101)]]);
+  const a=result.facts.benchmarkAlternative,[one,two]=a.funds;assert.equal(a.windowDays,21);
+  assert.deepEqual([one.code,one.market,one.listed,one.read,two.code,two.market,two.listed,two.read],['CSPX','LSE',1,true,'EQAC','SWX',1,true]);
+  // Sixteen weekdays in the window, one of them without a value; no weekend rows; the first and the target day are there.
+  assert.deepEqual([one.rows,one.usableRows,one.distinctDays,one.weekdays,one.weekdaysMissing,one.weekendRows,one.firstDayIsRequested,one.hasTarget,one.timestamps],[15,15,15,16,1,0,true,true,'DATE_ONLY']);
+  // The quantity changed twice in the window: the value jumps, the price over the quantity of the day does not.
+  assert.deepEqual([one.records,one.recordCodes,one.recordsInWindow,one.saleQuantities],['1_TO_5',['BUY','SELL'],'1_TO_5','NEGATIVE']);
+  assert.deepEqual([one.priceAsRecorded,one.priceWithSalesTakenOff,one.valueDailyMove,one.priceDailyMoveAsRecorded,one.instrumentPrice,one.currencyIsUsd,one.payouts],['WITHIN_0_1_PCT','WITHIN_0_1_PCT','TEN_PCT_OR_MORE','UNDER_3_PCT',true,true,'NONE']);
+  assert.deepEqual([two.recordsInWindow,two.saleQuantities,two.valueDailyMove,two.priceDailyMoveAsRecorded,two.priceAsRecorded],['NONE','NO_SALES','UNDER_3_PCT','UNDER_3_PCT','WITHIN_0_1_PCT']);
+  assert.equal(one.row.fields.timestamp,'string');assert.equal(one.row.fields.value,'number');assert.equal(one.holding.fields.values_over_time,'array');
+  leakFree(result);assert.equal(/41[0-9]\.|40[0-9]\.[05]\b/.test(JSON.stringify(a)),false);
+  // A sale recorded with a quantity above zero is told apart, and only the reading that takes it off meets the price.
+  {const s=await run(routes(r=>{edit(r);const row=r.get(tradesUrl(accounts[0])).trades.find(x=>x.id===103);row.quantity=3;const h=r.get(holdingUrl(9100)).holding;h.values_over_time=days.map(x=>({timestamp:x,value:Math.round((x>='2026-11-05'?12:x>='2026-11-03'?15:10)*price(x)*100)/100}));}));
+    const f=s.result.facts.benchmarkAlternative.funds[0];assert.deepEqual([f.saleQuantities,f.priceAsRecorded,f.priceWithSalesTakenOff],['POSITIVE','BEYOND','WITHIN_0_1_PCT']);}
+  // A fund not held, or held twice, is said and not read; one unreadable fund does not stop the other.
+  {const s=await run(routes(r=>{edit(r);r.get(memberHoldingsUrl(accounts[0])).holdings.find(h=>h.id===9101).instrument.market_code='LSE';r.delete(holdingUrl(9100));}));
+    const f=s.result.facts.benchmarkAlternative.funds;assert.deepEqual([s.result.outcome,f[0].read,f[0].readCode,f[1].listed,f[1].read,s.result.requests],['REPORT_PROJECTED',false,'RATIO_PROBE_TRANSPORT',0,false,48]);}
+  // Without either fund the stage asks nothing.
+  {const s=await run(routes());assert.deepEqual([s.result.requests,s.result.facts.benchmarkAlternative.funds.map(f=>[f.listed,f.read])],[47,[[0,false],[0,false]]]);}
+});
+
 test('budget, shape facts and the dispatch workflow stay fixed and read-only',()=>{
   assert.deepEqual(RATIO_PROBE_BUDGET,{requests:64,overallMs:300000,requestMs:30000,reportBytes:8388608});
-  assert.deepEqual(RATIO_PROBE_STAGES,['ADMISSION','TOKEN','VIEWS','PORTFOLIOS','GROUPS','REPORT','PROJECTION','PERFORMANCE','COMBINED','INCEPTION','CASH','COMPLETE']);
+  assert.deepEqual(RATIO_PROBE_STAGES,['ADMISSION','TOKEN','VIEWS','PORTFOLIOS','GROUPS','REPORT','PROJECTION','PERFORMANCE','COMBINED','INCEPTION','CASH','BENCHMARK','COMPLETE']);
   assert.equal(new Set(RATIO_PROBE_CODES).size,RATIO_PROBE_CODES.length);
   const facts=ratioReportShapeFacts({holdings:[null,{value:'9',limited:true}],cash_accounts:'none',value:1.001});
   assert.deepEqual([facts.anomalies.holdingsNotUnlimited,facts.anomalies.holdingValuesNotNumeric,facts.anomalies.reportValueBeyondCents,facts.hasCash,facts.grouping],[2,2,1,false,'OTHER']);
