@@ -847,7 +847,12 @@ test('payouts received are counted on the account\'s side, and the gap is cut by
   const raw=JSON.parse(got.objects.get(got.result.original.name)).allocation,k=JSON.parse(got.objects.get(got.result.input.name)).classification.assetAllocation.accountShadow;
   const expected=Math.round(routes().get(route('asset','2019-05-06',true)).report.holdings.reduce((n,h,i)=>n+(String(h.portfolio.id)===String(ib.id)?1.25+i:0),0)*100);
   assert.deepEqual(raw.accountPayouts,[{account:'IB-HK',cents:expected}]);assert.ok(expected>0);assert.equal(k.payoutCents,expected);
-  assert.deepEqual([k.valueCents,k.netCents,k.shadowCents,k.planCents],[b.valueCents,b.netCents,b.shadowCents,b.planCents]);assert.ok(k.rateBp[0]>b.rateBp[0]);assert.deepEqual(k.rateBp.slice(1),b.rateBp.slice(1));assert.deepEqual(k.groups,b.groups);
+  assert.deepEqual([k.valueCents,k.netCents,k.shadowCents,k.planCents],[b.valueCents,b.netCents,b.shadowCents,b.planCents]);assert.ok(k.rateBp[0]>b.rateBp[0]);assert.deepEqual(k.rateBp.slice(1),b.rateBp.slice(1));
+  // group-payouts:v1 — the same payouts per group of the holding that paid them; everything else of the breakdown as it was.
+  assert.deepEqual(k.groups.map(({payoutCents,...g})=>g),b.groups);assert.equal(k.groups.every(g=>Number.isSafeInteger(g.payoutCents)),true);assert.equal(k.groups.reduce((n,g)=>n+g.payoutCents,0),expected);
+  assert.deepEqual(raw.attribution.payouts.map(x=>x.name),[...raw.attribution.payouts.map(x=>x.name)].sort());assert.equal(raw.attribution.payouts.reduce((n,x)=>n+x.cents,0),expected);
+  {const byGroup=new Map();for(const [i,h]of routes().get(route('asset','2019-05-06',true)).report.holdings.entries())if(String(h.portfolio.id)===String(ib.id))byGroup.set(h.group_name,(byGroup.get(h.group_name)||0)+Math.round((1.25+i)*100));
+    for(const g of k.groups)assert.equal(g.payoutCents,byGroup.get(g.name)||0);}
   createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(JSON.parse(got.objects.get(got.result.original.name)),JSON.parse(got.objects.get(got.result.input.name)),{scopeHash:scopeSha,now:NOW});
   // One payout figure that is not a number: the payouts are absent, everything else as it was.
   {const lost=await run(map(r=>{tails(r);for(const h of all(r))h.payout_gain=7;all(r).find(h=>String(h.portfolio.id)===String(ib.id)).payout_gain=null;}),{benchmarkLines:library});
@@ -859,5 +864,6 @@ test('payouts received are counted on the account\'s side, and the gap is cut by
   const build=edit=>{const a=structuredClone(raw);edit(a);return ()=>createOfficialRatioSourceCore().build(a,{sourceSha256:'0'.repeat(64),sourceBytes:1});};
   assert.doesNotThrow(build(()=>{}));
   for(const edit of [a=>{a.attribution.groups[0].cents[0]+=1;},a=>{a.attribution.ppm[0]+=1;},a=>{a.attribution.dates.pop();a.attribution.ppm.pop();a.attribution.groups.forEach(g=>g.cents.pop());},a=>{a.attribution.groups.reverse();},a=>{a.attribution.account='UBS';},a=>{a.attribution.extra=1;},
+    a=>{a.attribution.payouts[0].cents+=1;},a=>{a.attribution.payouts=[];},a=>{a.attribution.payouts[0].cents=0;},a=>{a.attribution.payouts[0].extra=1;},a=>{a.attribution.payouts.push({...a.attribution.payouts[0]});},a=>{delete a.accountPayouts;},
     a=>{a.accountPayouts=[];},a=>{a.accountPayouts.push({account:'UBS',cents:1});},a=>{a.accountPayouts[0].account='NOAH-HK';},a=>{a.accountPayouts[0].cents=1.5;},a=>{a.accountPayouts[0].extra=1;}])assert.throws(build(edit));
 });
