@@ -668,6 +668,26 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         shadowNote.attribution='BUILD';
         createOfficialRatioSourceCore().build(split,{sourceSha256:'0'.repeat(64),sourceBytes:1});
         allocationRaw=split;shadowNote.attribution='KEPT';
+        // group-payouts:v1 (owner request 2026-12-05) — the same payouts already added up for the account, once more per
+        // group of the holding that paid them. Kept only beside the account's own total; it only ever adds.
+        try{
+          const total=(allocationRaw.accountPayouts||[]).find(p=>p.account===A.account);
+          if(total){
+            const paid=new Map();
+            for(const h of rows)if(object(h?.portfolio)&&id(h.portfolio.id)===own){
+              if(typeof h.payout_gain!=='number'||!Number.isFinite(h.payout_gain))fail('SHAPE');
+              const cents=Math.round(h.payout_gain*100);if(cents)paid.set(h.group_name,(paid.get(h.group_name)||0)+cents);
+            }
+            const payouts=[...paid].filter(([,cents])=>cents!==0).map(([name,cents])=>({name,cents})).sort((x,y)=>x.name<y.name?-1:x.name>y.name?1:0);
+            if(payouts.length){
+              const withGroups={...allocationRaw,attribution:{...allocationRaw.attribution,payouts}};
+              createOfficialRatioSourceCore().build(withGroups,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+              allocationRaw=withGroups;
+            }
+          }
+        }catch(error){
+          if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+        }
       }
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;

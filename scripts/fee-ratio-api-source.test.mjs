@@ -677,6 +677,12 @@ test('payouts move every gap of the account by their amount, and the group table
   assert.ok(g.startsWith('<details class="ratio-shadow ratio-gap-groups"><summary>差额从哪里来 · IB-HK（对标普）</summary>'));
   assert.ok(g.includes('<tbody><tr><td>主题投资</td><td>1,200</td><td>500</td><td class="risk-bad">−1,000<small>1,500</small></td></tr><tr><td>美国底仓</td><td>2,600</td><td>3,000</td><td class="risk-ok">+100<small>2,900</small></td></tr><tr><td>防御资产</td><td>−300</td><td>500</td><td class="risk-ok">+400<small>100</small></td></tr></tbody><tfoot><tr><td>合计</td><td>3,500</td><td>4,000</td><td class="risk-bad">−500<small>4,500</small></td></tr></tfoot>'));
   assert.match(g,/分组怎么读（6 条）/);assert.ok(html.indexOf('ratio-account-shadow')<html.indexOf('ratio-gap-groups'));assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  // group-payouts:v1 — payouts per group: each gap takes its own group's payouts and the total is the account's own gap.
+  {const paid=s=>{[20000,10000,0].forEach((v,i)=>{s.groups[i].payoutCents=v;});},m=build(paid);await f.ratio.validateModel(m);const t=f.ratio.render(m),q=t.slice(t.indexOf('<details class="ratio-shadow ratio-gap-groups">'));
+    assert.ok(q.includes('<th>分组</th><th>净投入</th><th>现值</th><th>派息</th><th>对标普</th>'));
+    assert.ok(q.includes('<tbody><tr><td>主题投资</td><td>1,200</td><td>500</td><td>200</td><td class="risk-bad">−800<small>1,500</small></td></tr><tr><td>美国底仓</td><td>2,600</td><td>3,000</td><td>100</td><td class="risk-ok">+200<small>2,900</small></td></tr><tr><td>防御资产</td><td>−300</td><td>500</td><td>0</td><td class="risk-ok">+400<small>100</small></td></tr></tbody><tfoot><tr><td>合计</td><td>3,500</td><td>4,000</td><td>300</td><td class="risk-bad">−200<small>4,500</small></td></tr></tfoot>'));
+    assert.match(q,/合计的差额与上面一致/);assert.doesNotMatch(q,/略大/);assert.doesNotMatch(t,/NaN|undefined|Infinity/);assert.match(g,/略大/);
+    for(const edit of [s=>{s.groups[0].payoutCents++;},s=>{delete s.groups[1].payoutCents;},s=>{s.groups[2].payoutCents=0.5;},s=>{delete s.payoutCents;}])await assert.rejects(f.ratio.validateModel(build(s=>{paid(s);edit(s);})));}
   // Without either, the page is what it was.
   {const m=build(s=>{delete s.payoutCents;delete s.groups;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/另收派息|ratio-gap-groups/);assert.ok(plain.includes('<td class="risk-bad">−500<small>4,500</small></td></tr></tbody>'));}
   // Refused: groups that do not add up, are out of order or out of shape; a payout that is not whole.
