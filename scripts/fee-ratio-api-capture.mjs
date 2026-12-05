@@ -598,7 +598,19 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
           const growth=[];
           for(const code of SHADOW_CODES){
             const ppm=[];
-            for(const end of months){const g=await fromLibrary(code,new Date(Date.parse(end+'T00:00:00Z')+86400000).toISOString().slice(0,10));if(g===null)fail('SHAPE');ppm.push(g);}
+            for(const end of months){
+              const from=new Date(Date.parse(end+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+              let g=await fromLibrary(code,from);
+              // risk-tail:v1 (2026-12-05) — a month end the library does not reach yet (the library stops on a fixed day, and
+              // every month end after it used to drop the whole reading) is asked as a window of its own, the same
+              // arithmetic the fund reading uses for such a day. One request per benchmark per such month end.
+              if(g===null&&from>libraryThrough){
+                if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote.risk='TIME';fail('SHAPE');}
+                if(result.requests+1>RATIO_CAPTURE_BUDGET.requests-4){shadowNote.risk='BUDGET';fail('SHAPE');}
+                g=(await one(from,code)).ppm;
+              }
+              if(g===null)fail('SHAPE');ppm.push(g);
+            }
             growth.push({code,ppm});
           }
           const measured={...allocationRaw,riskMonthly:{through:d,months,accounts:tracked.map(a=>({account:a.account,cents:cents.get(a.account)})),growth}};

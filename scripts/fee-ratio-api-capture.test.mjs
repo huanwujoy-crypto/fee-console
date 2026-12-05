@@ -713,6 +713,18 @@ test('monthly measures: an account worth exactly what the benchmark would be wor
     assert.deepEqual([both.shadow.accountMore,both.shadow.accountSkip,both.shadow.risk],[1,'FLOWS','KEPT']);assert.deepEqual(k.scopes.map(s=>[s.name,s.months]),[['IB-HK',80],['UBS',32],['合计',80]]);
     assert.deepEqual(k.scopes[0].rows,risk.scopes[0].rows);const [ua,ub]=k.scopes[1].rows;assert.ok(Math.abs(ua.volBp-ub.volBp)<=2);assert.equal(ub.drawdownBp,0);assert.ok(Math.abs(ua.worstBp-ub.worstBp)<=2);
     const [ta,tb]=k.scopes[2].rows;assert.ok(Math.abs(ta.volBp-tb.volBp)<=2);assert.ok(Math.abs(ta.worstBp-tb.worstBp)<=2);}
+  // risk-tail:v1 — a library that stops before the last month end no longer drops the measures: that one month end is
+  // asked as a window of its own, one request per benchmark, and the figures are the same ones.
+  {const E2='2026-10-25',days2=days.filter(x=>x<=E2),library2={through:E2,calendars:{ALL:days2},lines:Object.fromEntries(codes.map(code=>[code,{calendar:'ALL',price:days2.map(x=>Math.round(close(code,E2)/close(code,x)*1000000)),cash:null}]))};
+    const late=r=>{for(const code of codes)for(const from of [shift(E2,1),'2026-11-01'])r.set(url(code,from,D),answer(code,from,D));};
+    const short=await run(withMonths(late),{benchmarkLines:library2}),k=JSON.parse(short.objects.get(short.result.input.name)).classification.assetAllocation.risk;
+    assert.deepEqual([short.result.status,short.shadow.account,short.shadow.risk],['CAPTURED','KEPT','KEPT']);
+    assert.equal(short.result.requests-got.result.requests,codes.length);
+    assert.deepEqual([k.from,k.to,k.months],[risk.from,risk.to,risk.months]);
+    for(const i of [0,1,2])for(const key of ['volBp','drawdownBp','worstBp'])assert.ok(Math.abs(k.scopes[0].rows[i][key]-risk.scopes[0].rows[i][key])<=3);
+    // Without an answer for that window the measures are absent, as before, and nothing else is lost.
+    const none=await run(withMonths(r=>{for(const code of codes)r.set(url(code,shift(E2,1),D),answer(code,shift(E2,1),D));}),{benchmarkLines:library2});
+    assert.deepEqual([none.result.status,none.shadow.account],['CAPTURED','KEPT']);assert.notEqual(none.shadow.risk,'KEPT');}
   // One month's report missing or not a report: the measures are absent and nothing else changes.
   for(const edit of [r=>r.delete(monthUrl('2024-02-29')),r=>{r.get(monthUrl('2025-01-31')).report.holdings='x';},r=>{r.get(monthUrl('2021-05-31')).report.holdings.find(x=>String(x.portfolio.id)===String(ib.id)).value='1';}]){
     const lost=await run(withMonths(edit),{benchmarkLines:library}),a=JSON.parse(lost.objects.get(lost.result.input.name)).classification.assetAllocation;
