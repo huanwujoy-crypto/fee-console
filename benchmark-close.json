@@ -1,7 +1,7 @@
 {
   "v": 1,
-  "generatedAt": "2026-12-04T01:02:46.542Z",
-  "source": "Sharesight holding daily prices and company-event gross dividends; retained verified earlier history",
+  "generatedAt": "2026-12-05T00:00:44.305Z",
+  "source": "Sharesight held index funds CSPX.LSE and EQAC.SWX from 2026-12-04, value per unit held, each point carried from the one before; retained verified earlier history",
   "benchmarks": {
     "spy": {
       "symbol": "SPY",
@@ -445,6 +445,10 @@
         {
           "d": "2026-12-03",
           "p": 740.47
+        },
+        {
+          "d": "2026-12-04",
+          "p": 732.5086
         }
       ]
     },
@@ -890,6 +894,10 @@
         {
           "d": "2026-12-03",
           "p": 672.63
+        },
+        {
+          "d": "2026-12-04",
+          "p": 657.3672
         }
       ]
     }
