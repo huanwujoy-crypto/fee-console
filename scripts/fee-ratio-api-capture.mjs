@@ -229,7 +229,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // and the provider's benchmark line from each of those days to the report date. Like the month-end reading it only
     // ever adds: too many days, too little time, a refusal or an unexpected shape drops it and nothing else changes.
     // Why it was kept or dropped is noted as fixed words and counts only, for the log line.
-    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountMore:0,accountRequests:0,accountRetries:0,rebalance:null,library:0,accountSkip:null,risk:null,accountApart:0,attribution:null,payouts:null,compare:null};state.shadow=shadowNote;
+    const shadowNote={status:'DROPPED',reason:'NO_FLOWS',days:0,done:0,plan:null,retries:0,track:null,account:null,accountDays:0,accountMore:0,accountRequests:0,accountRetries:0,rebalance:null,library:0,accountSkip:null,risk:null,accountApart:0,attribution:null,payouts:null,compare:null,holdings:null};state.shadow=shadowNote;
     // The first real run of the account reading was refused by the provider after some four hundred requests in a row.
     // An optional chart request the provider refuses is therefore asked once more after a pause, while there is still time.
     const pause=typeof sleep==='function'?sleep:ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -696,6 +696,34 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
               createOfficialRatioSourceCore().build(withGroups,{sourceSha256:'0'.repeat(64),sourceBytes:1});
               allocationRaw=withGroups;
             }
+          }
+        }catch(error){
+          if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+        }
+        // gap-holdings:v1 (owner request 2026-12-06) — the same flows and payouts once more, per holding inside each group,
+        // so a group's gap can be opened into the holdings it comes from. Named by the instrument's code; two holdings of
+        // one code in one group are one line. Nothing is asked for; it only ever adds, and a reading it does not fit
+        // keeps the groups as they were.
+        try{
+          const withPaid=Object.hasOwn(allocationRaw.attribution,'payouts'),keyOf=new Map(),paid=new Map(),SEP=String.fromCharCode(0);
+          for(const h of rows)if(object(h?.portfolio)&&id(h.portfolio.id)===own){
+            const code=typeof h.instrument?.code==='string'?h.instrument.code:'';if(!code.trim()||code.length>40||code.includes(SEP))fail('SHAPE');
+            const key=h.group_name+SEP+code;keyOf.set(id(h.id),key);
+            if(withPaid){const cents=Math.round(h.payout_gain*100);if(cents)paid.set(key,(paid.get(key)||0)+cents);}
+          }
+          const each=new Map();
+          for(const t of shadowTrades)if(t.portfolioId===own){
+            if(t.kind==='SPLIT'&&t.state==='confirmed')continue;
+            const cents=Math.round(t.value*100),key=keyOf.get(t.holdingId);if(!key)fail('SHAPE');
+            if(cents===0)continue;
+            const days=each.get(key)||new Map();days.set(t.date,(days.get(t.date)||0)+cents);each.set(key,days);
+          }
+          const holdings=[...new Set([...each.keys(),...paid.keys()])].map(key=>{const [group,code]=key.split(SEP),days=each.get(key);return {group,code,cents:dates.map(day=>days?.get(day)||0),...(withPaid?{payout:paid.get(key)||0}:{})};})
+            .filter(x=>x.cents.some(Boolean)||x.payout).sort((a,b)=>a.group<b.group?-1:a.group>b.group?1:a.code<b.code?-1:a.code>b.code?1:0);
+          if(holdings.length&&holdings.length<=400){
+            const opened={...allocationRaw,attribution:{...allocationRaw.attribution,holdings}};
+            createOfficialRatioSourceCore().build(opened,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+            allocationRaw=opened;shadowNote.holdings='KEPT';
           }
         }catch(error){
           if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
