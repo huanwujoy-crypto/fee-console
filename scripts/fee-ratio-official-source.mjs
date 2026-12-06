@@ -358,6 +358,9 @@ export function createOfficialRatioSourceCore(){
           const rq=Array.from({length:q},(_,j)=>{const at=r.length-3*(q-j);return (1+r[at])*(1+r[at+1])*(1+r[at+2])-1;}),mq=rq.reduce((a,b)=>a+b,0)/q,sq=Math.sqrt(rq.reduce((a,b)=>a+(b-mq)**2,0)/(q-1));
           const sharpe=sq>0?Math.round((mq-0.01)/sq*2*100):null;if(Number.isSafeInteger(sharpe)&&Math.abs(sharpe)<=100000)out.quarterSharpeCenti=sharpe;
         }
+        // risk-return:v1 (owner request 2026-12-06) — the months' returns compounded and put on a yearly footing: what the
+        // Sharpe figure's numerator stands on. Time-weighted, so it is not the money-weighted figure shown above the table.
+        {const grown=r.reduce((a,b)=>a*(1+b),1),yearly=grown>0?Math.round((grown**(12/r.length)-1)*10000):null;if(Number.isSafeInteger(yearly)&&Math.abs(yearly)<=1000000)out.returnBp=yearly;}
         return out;
       };
       const measure=(values,flows)=>{

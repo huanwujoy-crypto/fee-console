@@ -617,7 +617,7 @@ test('the monthly measures show as one small table per scope under the account c
   const block=html.slice(html.indexOf('<details class="ratio-shadow ratio-risk">'));
   assert.ok(block.startsWith('<details class="ratio-shadow ratio-risk"><summary>风险指标 · 按月（模拟对照）</summary><p class="ratio-shadow-sum">2022-05 至 2026-09，最长 53 个月；无风险利率按年化 4% 计。</p>'));
   assert.ok(block.includes('<thead><tr><th>IB-HK<small>53 个月</small></th><th>实际</th><th>标普</th></tr></thead><tbody><tr><td>年化波动</td><td>12.3%</td><td>16.5%</td></tr><tr><td>夏普比率</td><td>0.56</td><td>0.81</td></tr><tr><td>最大回撤</td><td>−18.9%</td><td>−24.1%</td></tr><tr><td>最差单月</td><td>−9.1%</td><td>−9.3%</td></tr></tbody>'));
-  assert.ok(block.includes('<th>合计<small>53 个月</small></th>'));assert.match(block,/指标怎么读（8 条）/);assert.match(block,/净值是管理人评估的，不是每天交易出来的/);assert.doesNotMatch(block,/按月或按季报净值/);
+  assert.ok(block.includes('<th>合计<small>53 个月</small></th>'));assert.match(block,/指标怎么读（9 条）/);assert.match(block,/净值是管理人评估的，不是每天交易出来的/);assert.doesNotMatch(block,/按月或按季报净值/);
   // Rows published before the two further figures existed have four figures each and show four lines, as here.
   assert.doesNotMatch(block,/<td>夏普（按季）<\/td>|<td>月收益相关性<\/td>/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
   // Refused: without the account reading, an unknown or misplaced scope, two rows, a figure out of range or not whole, another rate, too few months, dates out of order.
@@ -719,6 +719,12 @@ test('the quarterly Sharpe figure and the month-to-month correlation show when e
   assert.ok(block.includes('<tr><td>夏普比率</td><td>0.80</td><td>0.80</td></tr><tr><td>夏普（按季）</td><td>0.75</td><td>2.12</td></tr><tr><td>最大回撤</td>'));
   assert.ok(block.includes('<tr><td>最差单月</td><td>−6.0%</td><td>−6.0%</td></tr><tr><td>月收益相关性</td><td>−0.04</td><td>0.31</td></tr></tbody>'));
   assert.match(block,/两者都不明显，就说明低波动不是报得慢造成的。/);
+  // risk-return:v1 — the yearly return leads the table when every line has it; one line without it and it is not shown;
+  // an older model without it reads as before (above).
+  {const m=build(r=>{r.scopes[0].rows.forEach((x,i)=>{x.returnBp=[650,-1230,900][i];});});await f.ratio.validateModel(m);const h=f.ratio.render(m);
+    assert.ok(h.includes('</tr></thead><tbody><tr><td>年化收益</td><td>6.5%</td><td>−12.3%</td></tr><tr><td>年化波动</td>'));assert.match(h,/年化收益＝各月收益连乘后折成每年/);
+    const one=build(r=>{r.scopes[0].rows[0].returnBp=650;});await f.ratio.validateModel(one);assert.doesNotMatch(f.ratio.render(one),/<td>年化收益<\/td>/);
+    for(const bad of [1000001,-1000001,1.5,'650'])await assert.rejects(f.ratio.validateModel(build(r=>{r.scopes[0].rows[0].returnBp=bad;})));}
   // A scope where one line lacks a figure shows neither that line nor a gap.
   {const m=build(r=>{delete r.scopes[0].rows[1].quarterSharpeCenti;});await f.ratio.validateModel(m);const h=f.ratio.render(m);assert.doesNotMatch(h,/<td>夏普（按季）<\/td>/);assert.match(h,/<td>月收益相关性<\/td>/);}
   // Refused: out of range or not whole.
