@@ -317,7 +317,7 @@ export function createOfficialRatioSourceCore(){
       // their group's day by day, their payouts to the group's, and their values come from the same positions the
       // group's value does, so a group opened is that group and nothing besides. Optional: without it nothing changes.
       if(Object.hasOwn(T,'holdings')){
-        const H=T.holdings,SEP=String.fromCharCode(0),order=(a,b)=>a.group<b.group||a.group===b.group&&a.code<b.code;
+        const H=T.holdings,SEP="\n",order=(a,b)=>a.group<b.group||a.group===b.group&&a.code<b.code;
         if(!Array.isArray(H)||H.length<1||H.length>400)fail();
         for(const [i,h]of H.entries())if(!exact(h,['group','code','cents',...(paidBy?['payout']:[])])||!text(h.group)||h.group.length>80||!text(h.code)||h.code.length>40||h.code.includes(SEP)||i>0&&!order(H[i-1],h)||!Array.isArray(h.cents)||h.cents.length!==T.dates.length||h.cents.some(v=>!Number.isSafeInteger(v)||Math.abs(v)>1e14)
           ||paidBy&&(!Number.isSafeInteger(h.payout)||Math.abs(h.payout)>1e14)||!h.cents.some(Boolean)&&!(paidBy&&h.payout))fail();

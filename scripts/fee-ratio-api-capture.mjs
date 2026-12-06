@@ -705,7 +705,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         // one code in one group are one line. Nothing is asked for; it only ever adds, and a reading it does not fit
         // keeps the groups as they were.
         try{
-          const withPaid=Object.hasOwn(allocationRaw.attribution,'payouts'),keyOf=new Map(),paid=new Map(),SEP=String.fromCharCode(0);
+          const withPaid=Object.hasOwn(allocationRaw.attribution,'payouts'),keyOf=new Map(),paid=new Map(),SEP="\n";
           for(const h of rows)if(object(h?.portfolio)&&id(h.portfolio.id)===own){
             const code=typeof h.instrument?.code==='string'?h.instrument.code:'';if(!code.trim()||code.length>40||code.includes(SEP))fail('SHAPE');
             const key=h.group_name+SEP+code;keyOf.set(id(h.id),key);
