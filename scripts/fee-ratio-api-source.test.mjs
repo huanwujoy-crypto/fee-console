@@ -683,6 +683,17 @@ test('payouts move every gap of the account by their amount, and the group table
     assert.ok(q.includes('<tbody><tr><td>主题投资</td><td>1,200</td><td>500</td><td>200</td><td class="risk-bad">−800<small>1,500</small></td></tr><tr><td>美国底仓</td><td>2,600</td><td>3,000</td><td>100</td><td class="risk-ok">+200<small>2,900</small></td></tr><tr><td>防御资产</td><td>−300</td><td>500</td><td>0</td><td class="risk-ok">+400<small>100</small></td></tr></tbody><tfoot><tr><td>合计</td><td>3,500</td><td>4,000</td><td>300</td><td class="risk-bad">−200<small>4,500</small></td></tr></tfoot>'));
     assert.match(q,/合计的差额与上面一致/);assert.doesNotMatch(q,/略大/);assert.doesNotMatch(t,/NaN|undefined|Infinity/);assert.match(g,/略大/);
     for(const edit of [s=>{s.groups[0].payoutCents++;},s=>{delete s.groups[1].payoutCents;},s=>{s.groups[2].payoutCents=0.5;},s=>{delete s.payoutCents;}])await assert.rejects(f.ratio.validateModel(build(s=>{paid(s);edit(s);})));}
+  // gap-holdings:v1 — each group opened into its holdings, the most behind first, a closed one marked; all groups or none.
+  {const open=s=>{[20000,10000,0].forEach((v,i)=>{s.groups[i].payoutCents=v;});
+      s.groups[0].holdings=[{name:'AAA',valueCents:50000,netCents:40000,shadowCents:45000,payoutCents:0},{name:'ZZZ',valueCents:0,netCents:80000,shadowCents:105000,payoutCents:20000}];
+      s.groups[1].holdings=[{name:'BBB',valueCents:300000,netCents:260000,shadowCents:290000,payoutCents:10000}];s.groups[2].holdings=[{name:'CCC',valueCents:50000,netCents:-30000,shadowCents:10000,payoutCents:0}];};
+    const m=build(open);await f.ratio.validateModel(m);const t=f.ratio.render(m),q=t.slice(t.indexOf('<details class="ratio-shadow ratio-gap-groups">'));
+    assert.ok(q.includes('</tfoot></table><p class="ratio-shadow-sum">点开一组，看差额来自组里的哪几只。</p><details class="fold-note ratio-gap-holdings"><summary>主题投资 · 2 只 · −800</summary>'));
+    assert.ok(q.includes('<th>持仓</th><th>净投入</th><th>现值</th><th>派息</th><th>对标普</th></tr></thead><tbody><tr><td>ZZZ<small>已清仓</small></td><td>800</td><td>0</td><td>200</td><td class="risk-bad">−850<small>1,050</small></td></tr><tr><td>AAA</td><td>400</td><td>500</td><td>0</td><td class="risk-ok">+50<small>450</small></td></tr></tbody></table></details>'));
+    assert.ok(q.includes('<summary>美国底仓 · 1 只 · +200</summary>'));assert.match(q,/分组怎么读（7 条）/);assert.match(q,/是选的东西不如标普，还是买卖的时点，这里分不开。/);assert.doesNotMatch(t,/NaN|undefined|Infinity/);
+    assert.doesNotMatch(g,/ratio-gap-holdings|点开一组/);
+    for(const edit of [s=>{s.groups[0].holdings[0].valueCents++;},s=>{s.groups[0].holdings[1].netCents--;},s=>{s.groups[0].holdings[1].shadowCents+=100;},s=>{s.groups[0].holdings[0].payoutCents++;},s=>{s.groups[0].holdings.reverse();},s=>{delete s.groups[1].holdings;},
+      s=>{s.groups[2].holdings=[];},s=>{s.groups[2].holdings[0].name='';},s=>{s.groups[2].holdings[0].extra=1;},s=>{delete s.groups[2].holdings[0].payoutCents;},s=>{s.groups[2].holdings[0].valueCents=0.5;}])await assert.rejects(f.ratio.validateModel(build(s=>{open(s);edit(s);})));}
   // Without either, the page is what it was.
   {const m=build(s=>{delete s.payoutCents;delete s.groups;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/另收派息|ratio-gap-groups/);assert.ok(plain.includes('<td class="risk-bad">−500<small>4,500</small></td></tr></tbody>'));}
   // Refused: groups that do not add up, are out of order or out of shape; a payout that is not whole.

@@ -293,7 +293,7 @@ export function createOfficialRatioSourceCore(){
     // and their amounts to the account's, so the breakdown is the same reading cut another way and nothing besides.
     if(api&&Object.hasOwn(raw,'attribution')){
       const T=raw.attribution,A=raw.accountShadow,ok=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
-      if(!includeAssetAllocation||!A||!exact(T,['account','through','dates','ppm','groups',...(Object.hasOwn(T||{},'payouts')?['payouts']:[])])||T.account!==A.account||T.through!==c.asOf||!Array.isArray(T.dates)||T.dates.length<1||T.dates.length>1500||!Array.isArray(T.ppm)||T.ppm.length!==T.dates.length
+      if(!includeAssetAllocation||!A||!exact(T,['account','through','dates','ppm','groups',...(Object.hasOwn(T||{},'payouts')?['payouts']:[]),...(Object.hasOwn(T||{},'holdings')?['holdings']:[])])||T.account!==A.account||T.through!==c.asOf||!Array.isArray(T.dates)||T.dates.length<1||T.dates.length>1500||!Array.isArray(T.ppm)||T.ppm.length!==T.dates.length
         ||!Array.isArray(T.groups)||T.groups.length<1||T.groups.length>40)fail();
       const own=new Map(A.flows.map((f,i)=>[f.date,[f.cents,A.lines[0].growth[i].ppm]]));
       for(const [i,x]of T.dates.entries())if(!date(x)||x>c.asOf||i>0&&x<=T.dates[i-1]||!ok(T.ppm[i])||x===c.asOf&&T.ppm[i]!==1000000||own.has(x)&&own.get(x)[1]!==T.ppm[i])fail();
@@ -313,6 +313,28 @@ export function createOfficialRatioSourceCore(){
       const groups=names.map(name=>{const g=flows.get(name),net=g?g.cents.reduce((n,v)=>n+v,0):0,shadow=g?Math.round(g.cents.reduce((n,v,i)=>n+v*T.ppm[i]/1000000,0)):0;return {name,valueCents:Math.round(value.get(name)||0),netCents:net,shadowCents:shadow,...(paidBy?{payoutCents:paidBy.get(name)||0}:{})};});
       if(groups.some(g=>!Number.isSafeInteger(g.valueCents)||!Number.isSafeInteger(g.shadowCents)||Math.abs(g.shadowCents)>1e14)||groups.reduce((n,g)=>n+g.valueCents,0)!==kept.valueCents||groups.reduce((n,g)=>n+g.netCents,0)!==kept.netCents
         ||Math.abs(groups.reduce((n,g)=>n+g.shadowCents,0)-kept.shadowCents)>groups.length+1)fail();
+      // gap-holdings:v1 (owner request 2026-12-06) — each group once more, per holding. The holdings' flows must add up to
+      // their group's day by day, their payouts to the group's, and their values come from the same positions the
+      // group's value does, so a group opened is that group and nothing besides. Optional: without it nothing changes.
+      if(Object.hasOwn(T,'holdings')){
+        const H=T.holdings,SEP="\n",order=(a,b)=>a.group<b.group||a.group===b.group&&a.code<b.code;
+        if(!Array.isArray(H)||H.length<1||H.length>400)fail();
+        for(const [i,h]of H.entries())if(!exact(h,['group','code','cents',...(paidBy?['payout']:[])])||!text(h.group)||h.group.length>80||!text(h.code)||h.code.length>40||h.code.includes(SEP)||i>0&&!order(H[i-1],h)||!Array.isArray(h.cents)||h.cents.length!==T.dates.length||h.cents.some(v=>!Number.isSafeInteger(v)||Math.abs(v)>1e14)
+          ||paidBy&&(!Number.isSafeInteger(h.payout)||Math.abs(h.payout)>1e14)||!h.cents.some(Boolean)&&!(paidBy&&h.payout))fail();
+        const inGroup=new Map();for(const h of H){if(!names.includes(h.group))fail();const list=inGroup.get(h.group)||[];list.push(h);inGroup.set(h.group,list);}
+        const worth=new Map();for(const r of positions)if(r.account===A.account){const key=r.sharesightCategory+SEP+(text(r.securityCode)?r.securityCode:r.name);worth.set(key,(worth.get(key)||0)+cents(r.valueUSD));}
+        for(const g of groups){
+          const list=inGroup.get(g.name)||[],f=flows.get(g.name);
+          for(const i of T.dates.keys())if(list.reduce((n,h)=>n+h.cents[i],0)!==(f?f.cents[i]:0))fail();
+          if(paidBy&&list.reduce((n,h)=>n+h.payout,0)!==g.payoutCents)fail();
+          const rows=new Map(list.map(h=>[h.code,{name:h.code,valueCents:0,netCents:h.cents.reduce((n,v)=>n+v,0),shadowCents:Math.round(h.cents.reduce((n,v,i)=>n+v*T.ppm[i]/1000000,0)),...(paidBy?{payoutCents:h.payout}:{})}]));
+          for(const [key,v]of worth){const [group,code]=key.split(SEP);if(group!==g.name)continue;const row=rows.get(code)||{name:code,valueCents:0,netCents:0,shadowCents:0,...(paidBy?{payoutCents:0}:{})};row.valueCents+=Math.round(v);rows.set(code,row);}
+          const out=[...rows.values()].sort((a,b)=>a.name<b.name?-1:1);
+          if(!out.length||out.length>200||out.some(x=>![x.valueCents,x.netCents,x.shadowCents].every(Number.isSafeInteger)||Math.abs(x.shadowCents)>1e14)||out.reduce((n,x)=>n+x.valueCents,0)!==g.valueCents||out.reduce((n,x)=>n+x.netCents,0)!==g.netCents
+            ||Math.abs(out.reduce((n,x)=>n+x.shadowCents,0)-g.shadowCents)>out.length+1)fail();
+          g.holdings=out;
+        }
+      }
       classification.assetAllocation.accountShadow={...kept,groups};
     }
     if(anchors)classification.assetAllocation.planRebalance='yearly';
