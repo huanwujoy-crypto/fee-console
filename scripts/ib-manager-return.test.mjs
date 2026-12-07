@@ -481,7 +481,7 @@ test('the fund hurdle card also reads each fund against the same days, sold fund
   {const v=text(box.V(box.M('常青基金',ever,a),a));assert.match(v,/2024-04 起 · 账面 β 0\.01（30 个月）/);assert.match(v,/全球股票（计划组合）/);assert.doesNotMatch(v,/现金＋β/);}
   // No figures, or figures out of shape: no second reading, and the first is as it was.
   for(const bad of [{querySelector:()=>null},section([]),section([rows[0]]),section([rows[3]]),section([rows[0],{...rows[3],rates:'1 2'}]),section([rows[0],{...rows[3],rates:'1 2 x'}])])assert.equal(box.R(bad),null);
-  assert.match(block,/同期实际的对照已并入「基金」页的「与标普对照」。/);assert.doesNotMatch(block,/data-hurdle-mode/);assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);
+  assert.match(block,/box\.setAttribute\("data-hurdle-class",items\[0\]\.cls\)/);assert.doesNotMatch(block,/data-hurdle-mode/);assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);
 });
 
 // cash-arrival:v1 (owner request 2026-12-01). Synthetic figures only.
