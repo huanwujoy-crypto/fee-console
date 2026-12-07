@@ -883,6 +883,18 @@ test("evergreen labels are cleaned, counted and shown without touching any amoun
   const watch = t.evergreenDeskView(model, "watch", new Set());
   assert.equal((watch.match(/<details class="evergreen-fund"/g) || []).length, 1); assert.ok(watch.includes("Fund &lt;A&gt;"));
   assert.ok(t.evergreenDeskView(model, "prepare", new Set()).includes("这个状态下没有基金。"));
+  {
+    // by-strategy:v1 — set out by strategy, the largest strategy first, the order within one as it was given; one strategy alone gets no line.
+    const fund = (name, strategy, kind) => ({ key: name, name, platform: "P", strategy, kind, amount: "USD 1.00", label: {}, stateName: "未标记" });
+    const many = { funds: [fund("a1", "甲", "evergreen"), fund("b1", "乙 <x>", "evergreen"), fund("b2", "乙 <x>", "evergreen"), fund("h1", "甲", "hedge")], counts: { all: 4 }, week: null };
+    const out = t.evergreenDeskView(many, "all", new Set()), at = s => out.indexOf(s);
+    assert.ok(out.includes('<h3 class="evergreen-group"><span>常青 · 乙 &lt;x&gt; · 2 只</span></h3>') && out.includes('<span>常青 · 甲 · 1 只</span>') && out.includes('<span>对冲 · 甲 · 1 只</span>'));
+    assert.ok(at('data-evergreen-key="b1"') < at('data-evergreen-key="b2"') && at("乙 &lt;x&gt; · 2 只") < at('data-evergreen-key="b1"'));
+    assert.equal(out.split('class="evergreen-group"').length, 4);
+    assert.ok(!t.evergreenDeskView({ ...many, funds: [many.funds[1], many.funds[2]] }, "all", new Set()).includes("evergreen-group"));
+    assert.ok(t.evergreenDeskView(many, "all", new Set(), "evergreen").includes('<span>甲 · 1 只</span>'));
+    assert.match(html, /const groups=\[\.\.\.packs\.values\(\)\]\.sort\(\(a,b\)=>b\.cents-a\.cents\);/);
+  }
   assert.ok(t.evergreenDeskView(t.evergreenDeskModel([], {}, "2026-11-20"), "all", new Set()).includes("此快照未包含常青基金或对冲基金的持仓明细。"));
 });
 test("an evergreen label is saved on this device only, dated, and survives a damaged store", async () => {
