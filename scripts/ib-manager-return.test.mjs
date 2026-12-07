@@ -458,7 +458,7 @@ test('the fund hurdle table compares each annualised fund return with an assumed
 // fund-hurdle:v4 (owner request 2026-12-01). Synthetic figures only.
 test('the fund hurdle card also reads each fund against the same days, sold funds included, with its own share of the market',()=>{
   const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* fund-hurdle:start */'),html.indexOf('/* fund-hurdle:end */')),box={};vm.createContext(box);
-  box.store=null;vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');"+block+';globalThis.R=fundActualRead;globalThis.M=fundActualModel;globalThis.V=fundActualView;',box);
+  box.store=null;vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');"+block+';globalThis.R=fundActualRead;globalThis.M=fundActualModel;globalThis.V=fundActualView;globalThis.N=fundActualNote;',box);
   const plain=v=>JSON.parse(JSON.stringify(v)),a={stock:8,cash:4,credit:6.5,premium:2.5},section=rows=>({querySelector:q=>q==='ul.ratio-fund-compare'?{children:rows.map(dataset=>({dataset}))}:null}),text=v=>v.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
   const rows=[{group:'all',count:'4',rates:'885 1900 1800',beta:'30'},{group:'held',count:'2',rates:'1240 1900 1800',beta:'25'},{group:'sold',count:'2',rates:'489 1900 1800'},
     {fund:'held',strategy:'多策略',name:'Fund <A>',from:'2023-06-15',to:'2026-10-31',rates:'1250 1900 1800',beta:'10',months:'37',draw:'-426',down:'3',steps:'12'},{fund:'held',strategy:'量化',name:'Fund B',from:'2026-07-01',to:'2026-09-30',rates:'3300 900 800'},
@@ -472,15 +472,16 @@ test('the fund hurdle card also reads each fund against the same days, sold fund
   assert.ok(m.sold[0].pct===4&&m.sold[0].proxy==='现金'&&m.sold[0].name==='Fund C');assert.deepEqual([m.sold[1].name,m.sold[1].pct,m.sold[1].gap],['Fund D',null,null]);
   assert.deepEqual([m.heldTally,m.soldTally],[{n:1,above:1},{n:1,above:0}]);assert.ok(Math.abs(m.groups[0].pct-8.5)<1e-9);assert.equal(m.groups[2].pct,null);
   const view=box.V(box.M('对冲基金',data,a),a),t=text(view);
-  assert.match(t,/含已清仓 4 笔 同期标普 19\.0% · β 0\.30 8\.8% 8\.5% \+0\.3/);assert.match(t,/已清仓 2 笔 同期标普 19\.0% 4\.9% — —/);
-  assert.match(t,/现持有 · 满一年 1 笔，1 笔可比，1 笔不低于替身/);assert.match(t,/已清仓 · 满一年 2 笔，1 笔可比，0 笔不低于替身/);assert.match(t,/宏观 · 24-01—25-11 · β −0\.20（20 个月，短）/);assert.match(t,/−0\.4%/);assert.match(t,/未满一年的 1 笔只计入整体。/);
-  assert.match(view,/Fund &lt;A>/);assert.doesNotMatch(view,/Fund B|NaN|undefined|null/);assert.match(t,/仅供比较，不构成买卖建议。/);assert.equal(view.split('<details class="fund-actual-list">').length,3);
+  // compare-desk:v1 — two benchmarks by name: the distance to each, with the benchmark's own rate beneath; held first, the whole last.
+  assert.match(t,/整体 年化 对标普 对同风险 现持有 2 笔 β 0\.25 12\.4% −6\.6 19\.0% \+4\.\d 7\.\d% 已清仓 2 笔 4\.9% −14\.1 19\.0% — 合计 4 笔 β 0\.30 8\.\d% −10\.\d 19\.0% \+0\.\d 8\.5%/);
+  assert.match(t,/逐只 · 现持有 1 笔 · 0 笔不低于标普/);assert.match(t,/逐只 · 已清仓 2 笔 · 0 笔不低于标普/);assert.match(t,/24-01—25-11 · β −0\.20（短）/);assert.doesNotMatch(view,/替身|同期标普|影子/);assert.match(t,/−0\.4%/);assert.match(t,/未满一年的 1 笔只计入整体。/);
+  assert.match(view,/Fund &lt;A>/);assert.doesNotMatch(view,/Fund B|NaN|undefined|null/);{const note=box.N(box.M('对冲基金',data,a),a);assert.match(note,/<summary>怎么读（4 条）<\/summary>/);assert.match(note,/同风险基准＝现金 4\.0%＋β×（标普−现金）/);assert.doesNotMatch(note,/替身|影子/);}assert.equal(view.split('<details class="fund-actual-list">').length,3);
   // The viewer's own cash rate moves a hedge fund's stand-in and nothing else.
   assert.ok(Math.abs(plain(box.M('对冲基金',data,{...a,cash:0})).held[0].pct-1.9)<1e-9);assert.deepEqual(plain(box.M('对冲基金',data,{...a,stock:30,credit:30,premium:30})),m);
   // An evergreen fund is set beside the planned stock mix; its monthly movement is shown and never used, and what has no stand-in is not compared.
   const ever=plain(box.R(section([{group:'all',count:'2',rates:'910 1900 1800',beta:'7'},{fund:'held',strategy:'软件PE',name:'E1',from:'2024-04-01',to:'2026-09-30',rates:'1700 1700 1790',beta:'1',months:'30'},{fund:'held',strategy:'私募债',name:'E2',from:'2024-04-01',to:'2026-09-30',rates:'590 1700 1790'}]))),e=plain(box.M('常青基金',ever,a));
   assert.deepEqual(e.held.map(r=>[r.name,r.pct,r.gap===null?null:Math.round(r.gap*100)]),[['E1',17.9,-90],['E2',null,null]]);assert.equal(e.groups[0].pct,18);
-  {const v=text(box.V(box.M('常青基金',ever,a),a));assert.match(v,/2024-04 起 · 账面 β 0\.01（30 个月）/);assert.match(v,/全球股票（计划组合）/);assert.doesNotMatch(v,/现金＋β/);}
+  {const v=text(box.V(box.M('常青基金',ever,a),a));assert.match(v,/整体 年化 对标普 合计 2 笔 9\.1% −9\.9 19\.0%/);assert.match(v,/E1 2024-04 起 17\.0% \+0\.0 17\.0%/);assert.doesNotMatch(v,/同风险|β|全球股票/);assert.match(box.N(box.M('常青基金',ever,a),a),/净值由管理人估值/);}
   // No figures, or figures out of shape: no second reading, and the first is as it was.
   for(const bad of [{querySelector:()=>null},section([]),section([rows[0]]),section([rows[3]]),section([rows[0],{...rows[3],rates:'1 2'}]),section([rows[0],{...rows[3],rates:'1 2 x'}])])assert.equal(box.R(bad),null);
   assert.match(block,/box\.setAttribute\("data-hurdle-class",items\[0\]\.cls\)/);assert.doesNotMatch(block,/data-hurdle-mode/);assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|XMLHttpRequest|sendBeacon/);

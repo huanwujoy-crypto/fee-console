@@ -450,7 +450,7 @@ test('a fund may carry a simulated benchmark value, shown as its own folded tabl
   assert.equal(html.replace(/<details class="ratio-shadow">.*?<\/details><\/details>/,''),before);
   const block=html.slice(html.indexOf('<details class="ratio-shadow">')),money=n=>Math.round(n/100).toLocaleString('en-US');
   const actual=hedge[0].valueCents+hedge[1].valueCents+hedge[2].valueCents;
-  assert.ok(block.includes('已比较 3 笔：实际合计 USD '+money(actual)+'，影子合计 USD 205；另有 '+(hedge.length-3)+' 笔未比较。'));
+  assert.ok(block.includes('已比较 3 笔：实际合计 USD '+money(actual)+'，投标普合计 USD 205；另有 '+(hedge.length-3)+' 笔未比较。'));
   // Largest difference first; a fund ahead of its shadow is marked one way, a fund behind it the other; a negative shadow is shown as such.
   const rows=block.slice(block.indexOf('<tbody>'),block.indexOf('</tbody>')).split('<tr>').slice(1),gaps=[hedge[2],hedge[0],hedge[1]].map(h=>h.valueCents-h.shadowCents);
   assert.equal(rows.length,3);assert.deepEqual(gaps,[...gaps].sort((a,b)=>b-a));
@@ -469,8 +469,8 @@ test('a snapshot that carries the planned mix still shows each fund against the 
   const build=edit=>{const m=structuredClone(result.model),h=m.classificationSummary.fundDistributions[1].groups[0].holdings;h[0].shadowCents=9000;h[0].planCents=13000;h[1].shadowCents=12000;h[1].planCents=8000;edit?.(h);return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model),h=model.classificationSummary.fundDistributions[1].groups[0].holdings;
   const block=html.slice(html.indexOf('<details class="ratio-shadow">')),usd=n=>Math.round(n/100).toLocaleString('en-US'),actual=h[0].valueCents+h[1].valueCents;
-  assert.match(block,/<summary>持有期间对照 · 标普 500（模拟）<\/summary>/);assert.ok(block.includes('<table class="ratio-shadow-table"><thead><tr><th>基金</th><th>实际</th><th>影子</th><th>差额</th></tr></thead>'));
-  assert.ok(block.includes('实际合计 USD '+usd(actual)+'，影子合计 USD 210；另有 '+(h.length-2)+' 笔未比较。'));
+  assert.match(block,/<summary>持有期间对照 · 标普 500（模拟）<\/summary>/);assert.ok(block.includes('<table class="ratio-shadow-table"><thead><tr><th>基金</th><th>实际</th><th>投标普</th><th>差额</th></tr></thead>'));
+  assert.ok(block.includes('实际合计 USD '+usd(actual)+'，投标普合计 USD 210；另有 '+(h.length-2)+' 笔未比较。'));
   // Each row: the fund, the benchmark amount, and the difference with its sign and colour.
   const cell=(a,o)=>'<td>'+usd(o)+'</td><td class="'+(a-o>=0?'risk-ok':'risk-bad')+'">'+(a-o>=0?'+':'−')+usd(Math.abs(a-o))+'</td>';
   assert.ok(block.includes('<td>'+usd(h[0].valueCents)+'</td>'+cell(h[0].valueCents,9000)+'</tr>'));assert.ok(block.includes('<td>'+usd(h[1].valueCents)+'</td>'+cell(h[1].valueCents,12000)+'</tr>'));
