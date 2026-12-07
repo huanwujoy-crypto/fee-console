@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.106">
+<meta name="fee-console-build" content="4.10.107">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1211,7 +1211,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.106";
+const UI_VERSION_LABEL=" · v4.10.107";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4672,20 +4672,34 @@ function evergreenRows(report){
 // own-compare:v1 — one folded table across the evergreen funds: what the owner's own purchases earned beside the same
 // cash put into the S&P 500 on the same days (the same amount sold on the same days, as the shadow table does), then risk and redemption.
 // Furthest behind the index first; holdings under a year show a cumulative figure and come last. A simulation, labelled so.
-function evergreenCompareView(funds){
+function evergreenCompareView(funds,auto){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const list=(Array.isArray(funds)?funds:[]).filter(f=>f&&f.kind==='evergreen'&&f.compare).map(f=>{const c=f.compare,short=c.months<12||c.fundPct===undefined||c.spPct===undefined;
     return {name:f.name||'',c,short,own:short?(c.totalPct??c.fundPct):c.fundPct,sp:short?(c.spTotalPct??c.spPct):c.spPct};});
-  if(!list.length)return '';
+  // compare-auto:v1 (owner request 2026-12-07) — where the report carries each fund's own figure beside the benchmark's over
+  // the same days (the reading behind the hurdle card, sold funds included), the returns come from it and move with every
+  // publication; the pack then only supplies the notes on risk and redemption. Without it the pack's figures stand in.
+  const live=(Array.isArray(auto?.funds)?auto.funds:[]).filter(f=>f&&f.name&&f.from&&f.to&&typeof f.own==='number'&&typeof f.spy==='number').map(f=>({...f,short:evergreenAddMonths(f.from,12)>f.to}));
+  if(!list.length&&!live.length)return '';
   list.sort((a,b)=>(a.short?1:0)-(b.short?1:0)||(a.own-a.sp)-(b.own-b.sp));
+  live.sort((a,b)=>(a.short?1:0)-(b.short?1:0)||(a.own-a.spy)-(b.own-b.spy)||(a.name<b.name?-1:a.name>b.name?1:0)||(a.from<b.from?-1:1));
   const pct=v=>v===undefined?'-':(v>0?'+':'')+v+'%',latest=list.map(x=>x.c.asOf).sort().pop();
   const first=x=>'<th scope="row">'+e(x.name)+'<br><small>'+e(x.c.since)+' 起'+(x.c.lots?' · '+x.c.lots+' 买'+(x.c.sells?' '+x.c.sells+' 卖':''):'')+'</small></th>';
-  const gain=list.map(x=>'<tr'+(x.own<x.sp?' data-own="true"':'')+'>'+first(x)+'<td>'+pct(x.own)+(x.short?' 累计':'')+'</td><td>'+pct(x.sp)+(x.short?' 累计':'')+'</td><td>'+(x.short?'-':pct(x.c.cashPct))+'</td><td>'+pct(x.c.year1Pct)+'</td></tr>').join('');
-  const risk=list.map(x=>'<tr><th scope="row">'+e(x.name)+'</th><td>'+(x.c.drawdownPct===undefined?'-':x.c.drawdownPct+'%')+'</td><td>'+(x.c.downMonths===undefined||!x.c.countedMonths?'-':x.c.downMonths+'／'+x.c.countedMonths+(x.c.unit?' '+e(x.c.unit):''))+'</td><td>'+(x.c.redeem?e(x.c.redeem):'-')+'</td><td>'+(x.c.unmet?e(x.c.unmet):'-')+'</td></tr>').join('');
-  return '<details class="evergreen-peers evergreen-compare"><summary>与标普对照 · '+list.length+' 只 · 按你每一笔买卖</summary>'
-    +'<table><thead><tr><th>基金</th><th>你的年化</th><th>同样的钱买标普</th><th>现金</th><th>净值近 12 月</th></tr></thead><tbody>'+gain+'</tbody></table>'
-    +'<table class="evergreen-compare-risk"><thead><tr><th>基金</th><th>最大回撤</th><th>下跌月数</th><th>赎回情况</th><th>未兑付的申请</th></tr></thead><tbody>'+risk+'</tbody></table>'
-    +'<p class="evergreen-meta">模拟，非 Sharesight 原生数字。「你的年化」按你每一笔实际买入、卖出的日期和金额（含认购费）计算；「同样的钱买标普」是同一天把同样的钱买入标普 500（含股息），你卖出多少钱，它当天也卖出同样的钱，不计税费；做法与「持有期间对照」相同，那张表看金额差额，这张看年化、风险与赎回。灰底表示落后于标普。持有不满一年的只列累计。回撤与下跌月数取自月度净值，净值由管理人估值，波动会比上市资产小。赎回情况来自公开披露，部分是同一策略的美国姊妹基金，以平台书面答复为准。净值截至 '+e(latest)+'。只陈列事实，不构成投资建议。</p></details>';
+  const gain=live.length
+    ?'<table class="evergreen-compare-live"><thead><tr><th>基金</th><th>你的年化</th><th>同样的钱买标普</th><th>状态</th></tr></thead><tbody>'+live.map(x=>'<tr'+(!x.short&&x.own<x.spy?' data-own="true"':'')+'><th scope="row">'+e(x.name)+'<br><small>'+e(x.from.slice(0,7))+' 至 '+e(x.to.slice(0,7))+'</small></th><td>'+(x.short?'不满一年':pct(x.own))+'</td><td>'+(x.short?'-':pct(x.spy))+'</td><td>'+(x.held?'持有':'已清仓')+'</td></tr>').join('')+'</tbody></table>'
+    :'<table><thead><tr><th>基金</th><th>你的年化</th><th>同样的钱买标普</th><th>现金</th><th>净值近 12 月</th></tr></thead><tbody>'+list.map(x=>'<tr'+(x.own<x.sp?' data-own="true"':'')+'>'+first(x)+'<td>'+pct(x.own)+(x.short?' 累计':'')+'</td><td>'+pct(x.sp)+(x.short?' 累计':'')+'</td><td>'+(x.short?'-':pct(x.c.cashPct))+'</td><td>'+pct(x.c.year1Pct)+'</td></tr>').join('')+'</tbody></table>';
+  const risk=list.length?'<table class="evergreen-compare-risk"><thead><tr><th>基金</th><th>最大回撤</th><th>下跌月数</th><th>赎回情况</th><th>未兑付的申请</th></tr></thead><tbody>'+list.map(x=>'<tr><th scope="row">'+e(x.name)+'</th><td>'+(x.c.drawdownPct===undefined?'-':x.c.drawdownPct+'%')+'</td><td>'+(x.c.downMonths===undefined||!x.c.countedMonths?'-':x.c.downMonths+'／'+x.c.countedMonths+(x.c.unit?' '+e(x.c.unit):''))+'</td><td>'+(x.c.redeem?e(x.c.redeem):'-')+'</td><td>'+(x.c.unmet?e(x.c.unmet):'-')+'</td></tr>').join('')+'</tbody></table>':'';
+  const how=live.length
+    ?'模拟，非 Sharesight 原生数字。上表每天随发布更新，与「回报门槛对照·同期实际」「持有期间对照」同一份读数：按你每一笔已确认的买入、卖出（同一基金分多笔持仓时逐笔列出，已清仓的也在内），同一天把同样的钱换成标普 500，算到该基金最近一次净值日或清仓日。灰底表示落后于标普；不满一年的不列年化。'+(list.length?'下表的回撤、下跌月数与赎回情况是人工整理的，净值截至 '+e(latest)+'，不会自动更新。':'')
+    :'模拟，非 Sharesight 原生数字。「你的年化」按你每一笔实际买入、卖出的日期和金额（含认购费）计算；「同样的钱买标普」是同一天把同样的钱买入标普 500（含股息），你卖出多少钱，它当天也卖出同样的钱，不计税费；做法与「持有期间对照」相同，那张表看金额差额，这张看年化、风险与赎回。灰底表示落后于标普。持有不满一年的只列累计。净值截至 '+e(latest)+'。';
+  return '<details class="evergreen-peers evergreen-compare"><summary>与标普对照 · '+(live.length||list.length)+(live.length?' 笔':' 只')+' · 按你每一笔买卖</summary>'+gain+risk
+    +'<p class="evergreen-meta">'+how+'回撤与下跌月数取自月度净值，净值由管理人估值，波动会比上市资产小。赎回情况来自公开披露，部分是同一策略的美国姊妹基金，以平台书面答复为准。只陈列事实，不构成投资建议。</p></details>';
+}
+// The report's own section of evergreen funds carries the figures; the reader lives with the hurdle card.
+function evergreenCompareAuto(report){
+  if(typeof fundActualRead!=='function')return null;
+  for(const section of report?.querySelectorAll?.('.ratio-fund-distribution')||[])if((section.querySelector('h2')?.textContent||'').startsWith('常青基金'))try{return fundActualRead(section);}catch{return null;}
+  return null;
 }
 function renderEvergreenDesk(root){
   const report=root?.querySelector?.('.ratio-report');if(!report)return;
@@ -4704,7 +4718,7 @@ function renderEvergreenDesk(root){
   if(typeof cashArrivalMount==='function')try{cashArrivalMount(report,rows);}catch{}
   const head=evergreenSectionView(_evergreenSection,cashHtml);desk.setAttribute('data-evergreen-part',head.section);
   if(head.section==='cash'){desk.innerHTML=head.html;_evergreenRows=rows;return;}
-  desk.innerHTML=head.html+evergreenDeskView(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'')+evergreenCompareView(model.funds)+evergreenReadingView(evergreenReading())+evergreenRemoteView(evergreenStored(EVERGREEN_REMOTE_KEY,{}))+(typeof evergreenSyncView==='function'?evergreenSyncView(evergreenSyncStamps(),_evergreenSyncNote):'')+evergreenPackView(_evergreenPackOpen,_evergreenPackMessage);
+  desk.innerHTML=head.html+evergreenDeskView(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'')+evergreenCompareView(model.funds,evergreenCompareAuto(report))+evergreenReadingView(evergreenReading())+evergreenRemoteView(evergreenStored(EVERGREEN_REMOTE_KEY,{}))+(typeof evergreenSyncView==='function'?evergreenSyncView(evergreenSyncStamps(),_evergreenSyncNote):'')+evergreenPackView(_evergreenPackOpen,_evergreenPackMessage);
   _evergreenRows=rows;
 }
 function evergreenLabelSet(key,patch){
