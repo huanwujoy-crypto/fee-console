@@ -907,7 +907,7 @@ async function calendarBox(saved = {}) {
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); }, removeItem: k => { memory.delete(k); } }, todayStr: () => "2026-11-20", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
   return { c: box.c, memory };
 }
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -1120,6 +1120,25 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
     assert.ok(parts.peers.includes('<tr><th>规模</th><td data-own="true">1</td><td>-</td><td>-</td></tr>')); assert.ok(parts.peers.endsWith('<p class="evergreen-meta">整理于 2026-11-25 · synthetic</p></details>'));
     assert.equal(c.evergreenProfileParts(c.evergreenProfileClean({ profile: { summary: "s" } })).peers, ""); assert.ok(c.evergreenProfileView(c.evergreenProfileClean({ profile: { summary: "s", peers } })).includes('</dl><details class="evergreen-peers">'));
     assert.match(html, /profile:x=>\(x\.profile\?\.summary\|\|'<p class="evergreen-meta">-<\/p>'\)\+\(x\.profile\?\.peers\|\|''\)\+\(x\.profile\?\.meta\|\|''\),/);}
+  {
+    // own-compare:v1 — synthetic figures only.
+    const compare = { since: "2024-04", months: 30, lots: 3, sells: 1, fundPct: 6.5, spPct: 12.3, cashPct: 4, totalPct: 15, spTotalPct: 30, year1Pct: -1.5, drawdownPct: -3.2, downMonths: 4, countedMonths: 29, redeem: "申请 9% <b>", unmet: "作废", asOf: "2026-10-31", junk: 1 };
+    const got = plain(c.evergreenProfileClean({ profile: { compare } })).compare;
+    assert.equal(got.junk, undefined); assert.equal(got.fundPct, 6.5); assert.equal(got.redeem, "申请 9% <b>");
+    for (const bad of [{ ...compare, since: "soon" }, { ...compare, asOf: "x" }, { ...compare, months: 0 }, { ...compare, fundPct: "6", totalPct: undefined }, [1], "x"]) assert.equal(c.evergreenProfileClean({ profile: { compare: bad } }).compare, undefined);
+    assert.equal(c.evergreenProfileClean({ profile: { compare: { ...compare, drawdownPct: 5 } } }).compare.drawdownPct, undefined);
+    const fresh = { since: "2026-04", months: 6, lots: 1, totalPct: 8, spTotalPct: 6, asOf: "2026-09-30" };
+    const ahead = { ...compare, fundPct: 14, spPct: 12 };
+    const html2 = c.evergreenCompareView([{ kind: "evergreen", name: "新基金", compare: fresh }, { kind: "evergreen", name: "领先", compare: ahead }, { kind: "evergreen", name: "落后 <x>", compare: got }, { kind: "hedge", name: "对冲", compare: got }, { kind: "evergreen", name: "无数据" }]);
+    assert.ok(html2.startsWith('<details class="evergreen-peers evergreen-compare"><summary>与标普对照 · 3 只'));
+    assert.ok(html2.indexOf("落后 &lt;x&gt;") < html2.indexOf("领先") && html2.indexOf("领先") < html2.indexOf("新基金"), "furthest behind first, short holdings last");
+    assert.ok(html2.includes('<tr data-own="true"><th scope="row">落后 &lt;x&gt;<br><small>2024-04 起 · 3 买 1 卖</small></th><td>+6.5%</td><td>+12.3%</td><td>+4%</td><td>-1.5%</td></tr>'));
+    assert.ok(html2.includes("<td>+8% 累计</td><td>+6% 累计</td><td>-</td><td>-</td>"));
+    assert.ok(html2.includes("<td>-3.2%</td><td>4／29</td><td>申请 9% &lt;b&gt;</td><td>作废</td>"));
+    assert.ok(!html2.includes("对冲") && !html2.includes("无数据") && html2.includes("净值截至 2026-10-31") && html2.includes("不构成投资建议"));
+    assert.equal(c.evergreenCompareView([{ kind: "evergreen", name: "a" }]), ""); assert.equal(c.evergreenCompareView(null), "");
+    assert.match(html, /fund\.compare=profiles\[fund\.key\]\?\.compare;/); assert.match(html, /_evergreenTab,''\)\+evergreenCompareView\(model\.funds\)\+/);
+  }
   assert.deepEqual(plain(c.evergreenProfileClean({})), {}); assert.deepEqual(plain(c.evergreenProfileClean(null)), {}); assert.deepEqual(plain(c.evergreenProfileClean({ profile: [1] })), {});
   const view = c.evergreenProfileView(c.evergreenProfileClean(profileFund));
   for (const text of ["<h3>基金概况</h3>", '<p class="evergreen-summary">投资全球&lt;私募&gt;股权。</p>', "<dt>管理人</dt><dd>Manager &lt;M&gt;</dd>", "<dt>成立时间</dt><dd>2024-01</dd>", "<dt>基金规模</dt><dd>US$6.9bn</dd>",
@@ -1179,7 +1198,7 @@ test("profiles and the reading list stay on the device, are shown in the sheet a
   assert.doesNotMatch(profileBlock, /changeDraft|EDIT\.|saveLedger|writeRemote|ghRead|fetch\(|ghApi|ratioCore|deriveManager|XMLHttpRequest|innerHTML/i);
   assert.ok(html.includes("profile:x=>(x.profile?.summary||'<p class=\"evergreen-meta\">-</p>')+(x.profile?.peers||'')+(x.profile?.meta||''),"));
   assert.match(html, /fund\.profile=evergreenProfileParts\(profiles\[fund\.key\],fund\.own,fund\.kind\);/);
-  assert.match(html, /evergreenDeskView\(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,''\)\+evergreenReadingView\(evergreenReading\(\)\)\+evergreenRemoteView\(evergreenStored\(EVERGREEN_REMOTE_KEY,\{\}\)\)\+\(typeof evergreenSyncView==='function'\?evergreenSyncView\(evergreenSyncStamps\(\),_evergreenSyncNote\):''\)\+evergreenPackView\(/);
+  assert.match(html, /evergreenDeskView\(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,''\)\+evergreenCompareView\(model\.funds\)\+evergreenReadingView\(evergreenReading\(\)\)\+evergreenRemoteView\(evergreenStored\(EVERGREEN_REMOTE_KEY,\{\}\)\)\+\(typeof evergreenSyncView==='function'\?evergreenSyncView\(evergreenSyncStamps\(\),_evergreenSyncNote\):''\)\+evergreenPackView\(/);
   // Every link the block writes opens in a new tab without handing the page to it.
   assert.equal((profileBlock.match(/<a href=/g) || []).length, 1); assert.equal((profileBlock.match(/target="_blank" rel="noopener noreferrer"/g) || []).length, 1);
   assert.match(html, /fund\.assessmentHtml=evergreenAssessmentView\(profiles\[fund\.key\]\);/); assert.ok(html.includes("assessment:x=>x.assessmentHtml||''};"));
