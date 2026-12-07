@@ -1136,6 +1136,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
     assert.ok(html2.includes("<td>+8% 累计</td><td>+6% 累计</td><td>-</td><td>-</td>"));
     assert.ok(html2.includes("<td>-3.2%</td><td>4／29</td><td>申请 9% &lt;b&gt;</td><td>作废</td>"));
     assert.ok(!html2.includes("对冲") && !html2.includes("无数据") && html2.includes("净值截至 2026-10-31") && html2.includes("不构成投资建议"));
+    assert.ok(html2.includes('<table class="evergreen-compare-risk"><thead><tr><th>基金</th><th>最大回撤</th>') && html.includes("#p-ratio .evergreen-compare-risk th:nth-child(5){width:17%}"), "the redemption column gets the room");
     assert.equal(c.evergreenCompareView([{ kind: "evergreen", name: "a" }]), ""); assert.equal(c.evergreenCompareView(null), "");
     assert.match(html, /fund\.compare=profiles\[fund\.key\]\?\.compare;/); assert.match(html, /_evergreenTab,''\)\+evergreenCompareView\(model\.funds\)\+/);
   }
