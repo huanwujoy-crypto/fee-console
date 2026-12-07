@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.107">
+<meta name="fee-console-build" content="4.10.108">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -200,7 +200,7 @@ section.pane{display:none} section.pane.on{display:block}
 .evergreen-ladder-title{font-size:12px;margin:14px 0 4px;color:var(--ink-2);font-weight:600}.evergreen-ladder li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 0;font-size:12px}.evergreen-ladder-quarter{color:var(--ink-2);font-variant-numeric:tabular-nums}.evergreen-ladder-track{display:flex;height:10px;background:var(--line);border-radius:5px;overflow:hidden}.evergreen-ladder-track i{display:block;height:100%}.evergreen-free{background:#3f9a78}.evergreen-later{margin:4px 0 2px;border-top:1px solid var(--grid)}.evergreen-later>summary{padding:10px 0;font-size:13px;color:var(--ink-1);cursor:pointer}.evergreen-later>ul{margin-top:0}.evergreen-ladder-amount{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap}.evergreen-ladder-amount small{font-size:10px;color:var(--ink-2)}
 .evergreen-terms{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:4px 0 8px}.evergreen-terms div{min-width:0}.evergreen-terms dt{font-size:10px;color:var(--ink-2)}.evergreen-terms dd{margin:0;font-size:12px;overflow-wrap:anywhere}.evergreen-lot-plans li{display:flex;flex-direction:column;gap:2px;padding:6px 0 6px 10px;border-left:2px solid var(--grid);font-size:12px}.evergreen-lot-plans li+li{margin-top:6px}.evergreen-lot-plans strong{font-weight:600}.evergreen-lot-plans strong[data-status="locked"]{color:#c8553d}.evergreen-lot-plans strong[data-status="fee"]{color:#b07a16}.evergreen-lot-plans small{font-size:11px;color:var(--ink-2)}
 #p-ratio .evergreen-pack{margin-top:14px;border-top:1px solid var(--grid)}.evergreen-sheet input{font-size:16px}.evergreen-pack-text{width:100%;margin-top:8px;font:16px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--border);border-radius:9px;padding:8px;background:var(--surface-1);color:var(--ink-1);box-sizing:border-box}
-.evergreen-summary{font-size:13px;line-height:1.6;margin:0 0 6px}#p-ratio .evergreen-peers{margin:10px 0 0;border-top:1px solid var(--grid)}#p-ratio .evergreen-peers>summary{padding:10px 0 6px;font-size:13px;color:var(--series-1);cursor:pointer}#p-ratio .evergreen-peers table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;line-height:1.45;margin:4px 0}#p-ratio .evergreen-peers th,#p-ratio .evergreen-peers td{width:auto;padding:6px 5px;border:0;border-top:1px solid var(--grid);text-align:left;vertical-align:top;font-weight:400;color:var(--ink-1);overflow-wrap:anywhere;white-space:normal}#p-ratio .evergreen-peers thead th{border-top:0;font-weight:600}#p-ratio .evergreen-peers tr>th:first-child{width:21%;color:var(--ink-2)}#p-ratio .evergreen-peers [data-own="true"]{background:rgba(127,127,127,.1)}#p-ratio .evergreen-compare-risk th:nth-child(2){width:13%}#p-ratio .evergreen-compare-risk th:nth-child(3){width:14%}#p-ratio .evergreen-compare-risk th:nth-child(5){width:17%}.evergreen-sheet h4{font-size:11px;font-weight:600;color:var(--ink-2);margin:12px 0 4px}.evergreen-mix,.evergreen-updates,.evergreen-links,.evergreen-reading{list-style:none;margin:0;padding:0}.evergreen-mix li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:12px;padding:3px 0}.evergreen-mix li>span:first-child{min-width:0;overflow-wrap:anywhere}.evergreen-mix-track{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.evergreen-mix-track i{display:block;height:100%;background:var(--series-1);border-radius:3px}.evergreen-mix b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.evergreen-summary{font-size:13px;line-height:1.6;margin:0 0 6px}#p-ratio .evergreen-peers{margin:10px 0 0;border-top:1px solid var(--grid)}#p-ratio .evergreen-peers>summary{padding:10px 0 6px;font-size:13px;color:var(--series-1);cursor:pointer}#p-ratio .evergreen-peers table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;line-height:1.45;margin:4px 0}#p-ratio .evergreen-peers th,#p-ratio .evergreen-peers td{width:auto;padding:6px 5px;border:0;border-top:1px solid var(--grid);text-align:left;vertical-align:top;font-weight:400;color:var(--ink-1);overflow-wrap:anywhere;white-space:normal}#p-ratio .evergreen-peers thead th{border-top:0;font-weight:600}#p-ratio .evergreen-peers tr>th:first-child{width:21%;color:var(--ink-2)}#p-ratio .evergreen-peers [data-own="true"]{background:rgba(127,127,127,.1)}#p-ratio .evergreen-compare-risk th:nth-child(2){width:13%}#p-ratio .evergreen-compare-risk th:nth-child(3){width:14%}#p-ratio .evergreen-compare-risk th:nth-child(5){width:17%}.evergreen-compare-class>h4{font-size:13px;font-weight:600;margin:12px 0 2px}.ratio-shadow-moved{font-size:12px;color:var(--ink-2);margin:8px 0 0}.evergreen-sheet h4{font-size:11px;font-weight:600;color:var(--ink-2);margin:12px 0 4px}.evergreen-mix,.evergreen-updates,.evergreen-links,.evergreen-reading{list-style:none;margin:0;padding:0}.evergreen-mix li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:12px;padding:3px 0}.evergreen-mix li>span:first-child{min-width:0;overflow-wrap:anywhere}.evergreen-mix-track{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.evergreen-mix-track i{display:block;height:100%;background:var(--series-1);border-radius:3px}.evergreen-mix b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
 .evergreen-updates li{display:flex;flex-direction:column;gap:2px;padding:6px 0 6px 10px;border-left:2px solid var(--grid);font-size:12px;line-height:1.55}.evergreen-updates li+li{margin-top:6px}.evergreen-updates b{font-weight:600;font-variant-numeric:tabular-nums}.evergreen-updates small,.evergreen-reading small{font-size:11px;color:var(--ink-2)}.evergreen-links li{padding:2px 0}.evergreen-links a,.evergreen-reading a{display:inline-block;padding:6px 0;font-size:13px;color:var(--series-1);text-decoration:underline;overflow-wrap:anywhere}
 .evergreen-reading li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--grid)}.evergreen-reading a{font-weight:600;padding:2px 0}.evergreen-reading p{font-size:12px;line-height:1.55;margin:2px 0}.evergreen-tags{display:flex;flex-wrap:wrap;gap:4px}.evergreen-tags i{font-style:normal;font-size:10px;padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--ink-2)}
 .evergreen-sub,.evergreen-meta{font-size:12px;color:var(--ink-2);line-height:1.6;margin:4px 0}.evergreen-filter{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;scrollbar-width:none}.evergreen-filter button,.evergreen-states button{flex:none;font:inherit;font-size:12px;color:var(--ink-2);background:var(--chip);border:1px solid transparent;border-radius:999px;padding:6px 12px;min-height:32px;cursor:pointer}.evergreen-filter button[aria-pressed="true"],.evergreen-states button[aria-pressed="true"]{color:var(--ink-1);border-color:var(--series-1);font-weight:600}
@@ -1211,7 +1211,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.107";
+const UI_VERSION_LABEL=" · v4.10.108";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4672,34 +4672,58 @@ function evergreenRows(report){
 // own-compare:v1 — one folded table across the evergreen funds: what the owner's own purchases earned beside the same
 // cash put into the S&P 500 on the same days (the same amount sold on the same days, as the shadow table does), then risk and redemption.
 // Furthest behind the index first; holdings under a year show a cumulative figure and come last. A simulation, labelled so.
-function evergreenCompareView(funds,auto){
+function evergreenCompareView(funds,sources){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const list=(Array.isArray(funds)?funds:[]).filter(f=>f&&f.kind==='evergreen'&&f.compare).map(f=>{const c=f.compare,short=c.months<12||c.fundPct===undefined||c.spPct===undefined;
     return {name:f.name||'',c,short,own:short?(c.totalPct??c.fundPct):c.fundPct,sp:short?(c.spTotalPct??c.spPct):c.spPct};});
-  // compare-auto:v1 (owner request 2026-12-07) — where the report carries each fund's own figure beside the benchmark's over
-  // the same days (the reading behind the hurdle card, sold funds included), the returns come from it and move with every
-  // publication; the pack then only supplies the notes on risk and redemption. Without it the pack's figures stand in.
-  const live=(Array.isArray(auto?.funds)?auto.funds:[]).filter(f=>f&&f.name&&f.from&&f.to&&typeof f.own==='number'&&typeof f.spy==='number').map(f=>({...f,short:evergreenAddMonths(f.from,12)>f.to}));
-  if(!list.length&&!live.length)return '';
+  // compare-one:v1 (owner request 2026-12-07) — one report where there were three. The yearly rates beside the benchmark and
+  // the stand-in (sold funds included), and the amounts beside the shadow, both come with every publication and are laid
+  // out by the views that already drew them; the pack adds only the notes on risk and redemption. A snapshot that carries
+  // neither reading shows the pack's own figures instead.
+  const parts=(Array.isArray(sources)?sources:[]).filter(x=>x&&x.cls&&(x.ratesHtml||x.gapHtml));
+  if(!list.length&&!parts.length)return '';
   list.sort((a,b)=>(a.short?1:0)-(b.short?1:0)||(a.own-a.sp)-(b.own-b.sp));
-  live.sort((a,b)=>(a.short?1:0)-(b.short?1:0)||(a.own-a.spy)-(b.own-b.spy)||(a.name<b.name?-1:a.name>b.name?1:0)||(a.from<b.from?-1:1));
   const pct=v=>v===undefined?'-':(v>0?'+':'')+v+'%',latest=list.map(x=>x.c.asOf).sort().pop();
   const first=x=>'<th scope="row">'+e(x.name)+'<br><small>'+e(x.c.since)+' 起'+(x.c.lots?' · '+x.c.lots+' 买'+(x.c.sells?' '+x.c.sells+' 卖':''):'')+'</small></th>';
-  const gain=live.length
-    ?'<table class="evergreen-compare-live"><thead><tr><th>基金</th><th>你的年化</th><th>同样的钱买标普</th><th>状态</th></tr></thead><tbody>'+live.map(x=>'<tr'+(!x.short&&x.own<x.spy?' data-own="true"':'')+'><th scope="row">'+e(x.name)+'<br><small>'+e(x.from.slice(0,7))+' 至 '+e(x.to.slice(0,7))+'</small></th><td>'+(x.short?'不满一年':pct(x.own))+'</td><td>'+(x.short?'-':pct(x.spy))+'</td><td>'+(x.held?'持有':'已清仓')+'</td></tr>').join('')+'</tbody></table>'
-    :'<table><thead><tr><th>基金</th><th>你的年化</th><th>同样的钱买标普</th><th>现金</th><th>净值近 12 月</th></tr></thead><tbody>'+list.map(x=>'<tr'+(x.own<x.sp?' data-own="true"':'')+'>'+first(x)+'<td>'+pct(x.own)+(x.short?' 累计':'')+'</td><td>'+pct(x.sp)+(x.short?' 累计':'')+'</td><td>'+(x.short?'-':pct(x.c.cashPct))+'</td><td>'+pct(x.c.year1Pct)+'</td></tr>').join('')+'</tbody></table>';
   const risk=list.length?'<table class="evergreen-compare-risk"><thead><tr><th>基金</th><th>最大回撤</th><th>下跌月数</th><th>赎回情况</th><th>未兑付的申请</th></tr></thead><tbody>'+list.map(x=>'<tr><th scope="row">'+e(x.name)+'</th><td>'+(x.c.drawdownPct===undefined?'-':x.c.drawdownPct+'%')+'</td><td>'+(x.c.downMonths===undefined||!x.c.countedMonths?'-':x.c.downMonths+'／'+x.c.countedMonths+(x.c.unit?' '+e(x.c.unit):''))+'</td><td>'+(x.c.redeem?e(x.c.redeem):'-')+'</td><td>'+(x.c.unmet?e(x.c.unmet):'-')+'</td></tr>').join('')+'</tbody></table>':'';
-  const how=live.length
-    ?'模拟，非 Sharesight 原生数字。上表每天随发布更新，与「回报门槛对照·同期实际」「持有期间对照」同一份读数：按你每一笔已确认的买入、卖出（同一基金分多笔持仓时逐笔列出，已清仓的也在内），同一天把同样的钱换成标普 500，算到该基金最近一次净值日或清仓日。灰底表示落后于标普；不满一年的不列年化。'+(list.length?'下表的回撤、下跌月数与赎回情况是人工整理的，净值截至 '+e(latest)+'，不会自动更新。':'')
-    :'模拟，非 Sharesight 原生数字。「你的年化」按你每一笔实际买入、卖出的日期和金额（含认购费）计算；「同样的钱买标普」是同一天把同样的钱买入标普 500（含股息），你卖出多少钱，它当天也卖出同样的钱，不计税费；做法与「持有期间对照」相同，那张表看金额差额，这张看年化、风险与赎回。灰底表示落后于标普。持有不满一年的只列累计。净值截至 '+e(latest)+'。';
-  return '<details class="evergreen-peers evergreen-compare"><summary>与标普对照 · '+(live.length||list.length)+(live.length?' 笔':' 只')+' · 按你每一笔买卖</summary>'+gain+risk
-    +'<p class="evergreen-meta">'+how+'回撤与下跌月数取自月度净值，净值由管理人估值，波动会比上市资产小。赎回情况来自公开披露，部分是同一策略的美国姊妹基金，以平台书面答复为准。只陈列事实，不构成投资建议。</p></details>';
+  const riskNote='回撤与下跌月数取自月度净值，净值由管理人估值，波动会比上市资产小。赎回情况来自公开披露，部分是同一策略的美国姊妹基金，以平台书面答复为准。';
+  if(parts.length)return '<details class="fund-hurdle evergreen-compare"><summary>与标普对照（模拟）· 每天随发布更新</summary><p class="evergreen-meta">原来分在几处的对照合在这里：年化对标普与替身（含已清仓）、金额差额、按长期假设的回报门槛、风险与赎回。同一份读数，按你每一笔已确认的买入、卖出，同一天把同样的钱换成标普 500。只陈列事实，不构成投资建议。</p>'
+    +parts.map(x=>'<section class="evergreen-compare-class"><h4>'+e(x.cls)+'</h4>'+(x.ratesHtml||'')+(x.gapHtml?'<details class="fund-actual-list"><summary>金额差额 · 现持有的基金</summary>'+x.gapHtml+'</details>':'')+'<div class="evergreen-compare-hurdle" data-compare-class="'+e(x.cls)+'"></div></section>').join('')
+    +(risk?'<details class="evergreen-peers evergreen-compare-notes"><summary>常青基金的风险与赎回 · 人工整理，净值截至 '+e(latest)+'</summary>'+risk+'<p class="evergreen-meta">'+riskNote+'这一张不会自动更新。</p></details>':'')+'</details>';
+  return '<details class="evergreen-peers evergreen-compare"><summary>与标普对照 · '+list.length+' 只 · 按你每一笔买卖</summary>'
+    +'<table><thead><tr><th>基金</th><th>你的年化</th><th>同样的钱买标普</th><th>现金</th><th>净值近 12 月</th></tr></thead><tbody>'+list.map(x=>'<tr'+(x.own<x.sp?' data-own="true"':'')+'>'+first(x)+'<td>'+pct(x.own)+(x.short?' 累计':'')+'</td><td>'+pct(x.sp)+(x.short?' 累计':'')+'</td><td>'+(x.short?'-':pct(x.c.cashPct))+'</td><td>'+pct(x.c.year1Pct)+'</td></tr>').join('')+'</tbody></table>'+risk
+    +'<p class="evergreen-meta">模拟，非 Sharesight 原生数字。「你的年化」按你每一笔实际买入、卖出的日期和金额（含认购费）计算；「同样的钱买标普」是同一天把同样的钱买入标普 500（含股息），你卖出多少钱，它当天也卖出同样的钱，不计税费。灰底表示落后于标普。持有不满一年的只列累计。净值截至 '+e(latest)+'。'+riskNote+'只陈列事实，不构成投资建议。</p></details>';
 }
-// The report's own section of evergreen funds carries the figures; the reader lives with the hurdle card.
-function evergreenCompareAuto(report){
-  if(typeof fundActualRead!=='function')return null;
-  for(const section of report?.querySelectorAll?.('.ratio-fund-distribution')||[])if((section.querySelector('h2')?.textContent||'').startsWith('常青基金'))try{return fundActualRead(section);}catch{return null;}
-  return null;
+// The report's own sections of funds carry both readings. They are drawn here by the views that drew them before, and the
+// table of amounts is left in the report out of sight, with a line saying where it went.
+function evergreenCompareSources(report){
+  const out=[];
+  try{
+    for(const section of report?.querySelectorAll?.('.ratio-fund-distribution')||[]){
+      const title=section.querySelector('h2')?.textContent||'',cls=['常青基金','对冲基金'].find(x=>title.startsWith(x));if(!cls)continue;
+      let ratesHtml='';
+      try{const actual=typeof fundActualRead==='function'?fundActualRead(section):null;
+        if(actual&&typeof fundActualView==='function'&&typeof fundActualModel==='function'&&typeof fundHurdleParams==='function'){const a=fundHurdleParams();ratesHtml=fundActualView(fundActualModel(cls,actual,a),a);}}catch{ratesHtml='';}
+      const shadow=section.querySelector('details.ratio-shadow'),table=shadow?.querySelector?.('table.ratio-shadow-table'),sum=shadow?.querySelector?.('p.ratio-shadow-sum');
+      const gapHtml=table?(sum?sum.outerHTML:'')+table.outerHTML:'';
+      if(shadow&&gapHtml&&!shadow.hidden){shadow.hidden=true;shadow.insertAdjacentHTML?.('afterend','<p class="ratio-shadow-moved">持有期间对照与回报门槛对照已并入「基金」页的「与标普对照」。</p>');}
+      if(ratesHtml||gapHtml)out.push({cls,ratesHtml,gapHtml});
+    }
+  }catch{}
+  return out;
+}
+// compare-one:v1 — the hurdle card is a live element with its own inputs, so it is carried, not redrawn: into its class's
+// place in the one report where that exists, back to its own section of the report where it does not.
+function evergreenHurdleBoxes(report){try{return [...report.querySelectorAll('details.fund-hurdle[data-hurdle-class]')];}catch{return [];}}
+function evergreenHurdlePlace(report,desk,boxes){
+  try{
+    for(const box of boxes){
+      const cls=box.getAttribute('data-hurdle-class');
+      const slot=[...desk.querySelectorAll('.evergreen-compare-hurdle')].find(x=>x.getAttribute('data-compare-class')===cls);
+      const home=[...report.querySelectorAll('.ratio-fund-distribution')].find(x=>(x.querySelector('h2')?.textContent||'').startsWith(cls));
+      const to=slot||home;if(to&&box.parentNode!==to)to.append(box);
+    }
+  }catch{}
 }
 function renderEvergreenDesk(root){
   const report=root?.querySelector?.('.ratio-report');if(!report)return;
@@ -4709,7 +4733,7 @@ function renderEvergreenDesk(root){
   const rows=evergreenBySize(evergreenRows(report)),today=todayStr(),terms=evergreenTerms(),due={};
   for(const row of rows){const p=evergreenPending(row,terms[row.key],today);if(p)due[row.key]=p;}
   const model=evergreenDeskModel(rows,evergreenLabels(),today,evergreenWeek(today),due),profiles=evergreenProfiles(),shares=evergreenShares(rows);
-  const redeems=evergreenRedeems();
+  const redeems=evergreenRedeems(),hurdles=evergreenHurdleBoxes(report);
   for(const fund of model.funds){fund.share=shares[fund.key]||'';fund.termsHtml=evergreenTermsView(fund,terms[fund.key],today);fund.profile=evergreenProfileParts(profiles[fund.key],fund.own,fund.kind);fund.assessmentHtml=evergreenAssessmentView(profiles[fund.key]);fund.compare=profiles[fund.key]?.compare;
     fund.redeemHtml=evergreenRedeemView(fund,redeems[fund.key],terms[fund.key],today,{open:_evergreenRedeemOpen,edit:_evergreenRedeemEdit,ask:_evergreenRedeemAsk,more:_evergreenRedeemMore,filed:_evergreenRedeemFiled});
     fund.apply=evergreenApplyDue(redeems[fund.key],terms[fund.key],evergreenCents(fund.amount),fund.kind,today,{planned:fund.label?.state==='prepare',lots:fund.lotList});}
@@ -4717,8 +4741,9 @@ function renderEvergreenDesk(root){
   const cashHtml=evergreenCashView(evergreenCashModel(model.funds,redeems,terms,today),today,_evergreenCashBy,{open:true,tab:_evergreenCashTab,month:_evergreenCashMonth});
   if(typeof cashArrivalMount==='function')try{cashArrivalMount(report,rows);}catch{}
   const head=evergreenSectionView(_evergreenSection,cashHtml);desk.setAttribute('data-evergreen-part',head.section);
-  if(head.section==='cash'){desk.innerHTML=head.html;_evergreenRows=rows;return;}
-  desk.innerHTML=head.html+evergreenDeskView(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'')+evergreenCompareView(model.funds,evergreenCompareAuto(report))+evergreenReadingView(evergreenReading())+evergreenRemoteView(evergreenStored(EVERGREEN_REMOTE_KEY,{}))+(typeof evergreenSyncView==='function'?evergreenSyncView(evergreenSyncStamps(),_evergreenSyncNote):'')+evergreenPackView(_evergreenPackOpen,_evergreenPackMessage);
+  if(head.section==='cash'){desk.innerHTML=head.html;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
+  desk.innerHTML=head.html+evergreenDeskView(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'')+evergreenCompareView(model.funds,evergreenCompareSources(report))+evergreenReadingView(evergreenReading())+evergreenRemoteView(evergreenStored(EVERGREEN_REMOTE_KEY,{}))+(typeof evergreenSyncView==='function'?evergreenSyncView(evergreenSyncStamps(),_evergreenSyncNote):'')+evergreenPackView(_evergreenPackOpen,_evergreenPackMessage);
+  evergreenHurdlePlace(report,desk,hurdles);
   _evergreenRows=rows;
 }
 function evergreenLabelSet(key,patch){
@@ -5193,17 +5218,16 @@ function fundHurdleMount(report){
     const items=fundHurdleCollect(section);if(!items.some(i=>i.status!=="none"))continue;
     const official=fundHurdleOfficial(report,items[0].cls);
     const box=document.createElement("details"),summary=document.createElement("summary"),body=document.createElement("div");
-    box.className="fund-hurdle";summary.textContent="回报门槛对照";body.className="fund-hurdle-body";box.append(summary,body);
-    const actual=fundActualRead(section);let mode="assumed";
-    const draw=()=>{const a=fundHurdleParams(),switcher=actual?`<div class="fund-hurdle-switch" role="group" aria-label="对照方式">${[["assumed","长期假设"],["actual","同期实际"]].map(([k,label])=>`<button type="button" data-hurdle-mode="${k}" aria-pressed="${k===mode}">${label}</button>`).join("")}</div>`:"";
-      body.innerHTML=switcher+(actual&&mode==="actual"?fundActualView(fundActualModel(items[0].cls,actual,a),a):fundHurdleView(fundHurdleModel(items,a,official),a));};
-    body.addEventListener("click",e=>{const next=e.target?.dataset?.hurdleMode;if(!next||next===mode)return;mode=next;draw();});
+    box.className="fund-hurdle";box.setAttribute("data-hurdle-class",items[0].cls);summary.textContent="回报门槛对照 · 长期假设";body.className="fund-hurdle-body";box.append(summary,body);
+    // compare-one:v1 — the reading over the very same days is drawn on the funds page, and this card is carried there too.
+    const draw=()=>{const a=fundHurdleParams();body.innerHTML=fundHurdleView(fundHurdleModel(items,a,official),a);};
     body.addEventListener("change",e=>{const k=e.target?.dataset?.hurdle,v=Number(e.target?.value);if(!k||!Object.hasOwn(FUND_HURDLE_DEFAULT,k))return;
       const a=fundHurdleParams();a[k]=Number.isFinite(v)&&v>=0&&v<=30?v:FUND_HURDLE_DEFAULT[k];try{store?.setItem(FUND_HURDLE_KEY,JSON.stringify(a));}catch(_){}
       for(const other of report.querySelectorAll(".fund-hurdle-body"))other.dispatchEvent(new CustomEvent("fund-hurdle-redraw"));});
     body.addEventListener("fund-hurdle-redraw",draw);draw();
     section.append(box);
   }
+  if(typeof evergreenHurdlePlace==="function"){const desk=report.querySelector(".evergreen-desk");if(desk)evergreenHurdlePlace(report,desk,evergreenHurdleBoxes(report));}
 }
 /* fund-hurdle:end */
 /* ratio-month:start */

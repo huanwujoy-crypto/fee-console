@@ -907,7 +907,7 @@ async function calendarBox(saved = {}) {
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); }, removeItem: k => { memory.delete(k); } }, todayStr: () => "2026-11-20", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenCompareAuto,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
   return { c: box.c, memory };
 }
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -1138,18 +1138,33 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
     assert.ok(!html2.includes("对冲") && !html2.includes("无数据") && html2.includes("净值截至 2026-10-31") && html2.includes("不构成投资建议"));
     assert.ok(html2.includes('<table class="evergreen-compare-risk"><thead><tr><th>基金</th><th>最大回撤</th>') && html.includes("#p-ratio .evergreen-compare-risk th:nth-child(5){width:17%}"), "the redemption column gets the room");
     {
-      // compare-auto:v1 — the report's own figures take the returns; the pack keeps the notes.
-      const auto = { funds: [{ name: "乙", from: "2024-01-05", to: "2026-10-31", own: 12.5, spy: 9.25, held: true }, { name: "甲 <x>", from: "2023-03-01", to: "2025-06-30", own: 3.1, spy: 15.2, held: false }, { name: "新", from: "2026-03-01", to: "2026-10-31", own: 40, spy: 10, held: true }, { name: "", from: "2024-01-01", to: "2025-01-01", own: 1, spy: 2 }] };
-      const live = c.evergreenCompareView([{ kind: "evergreen", name: "落后", compare: got }], auto);
-      assert.ok(live.includes("与标普对照 · 3 笔") && live.includes('<table class="evergreen-compare-live">'));
-      assert.ok(live.includes('<tr data-own="true"><th scope="row">甲 &lt;x&gt;<br><small>2023-03 至 2025-06</small></th><td>+3.1%</td><td>+15.2%</td><td>已清仓</td></tr>'));
-      assert.ok(live.indexOf("甲 &lt;x&gt;") < live.indexOf("乙") && live.includes("<td>不满一年</td><td>-</td><td>持有</td>"));
-      assert.ok(live.includes("<td>+12.5%</td><td>+9.25%</td><td>持有</td>") && live.includes("每天随发布更新") && live.includes('<table class="evergreen-compare-risk">') && !live.includes("净值近 12 月"));
-      assert.ok(c.evergreenCompareView([], auto).includes("与标普对照 · 3 笔") && !c.evergreenCompareView([], auto).includes("evergreen-compare-risk"));
-      assert.equal(c.evergreenCompareView([], { funds: [] }), ""); assert.equal(c.evergreenCompareAuto(null), null);
+      // compare-one:v1 — the report's own readings, drawn by the views that drew them, with the pack's notes under them.
+      const sources = [{ cls: "常青基金", ratesHtml: "<table id=r1></table>", gapHtml: "<table id=g1></table>" }, { cls: "对冲基金", ratesHtml: "<table id=r2></table>", gapHtml: "" }, { cls: "", ratesHtml: "x" }, { cls: "对冲基金" }];
+      const one = c.evergreenCompareView([{ kind: "evergreen", name: "落后", compare: got }], sources);
+      assert.ok(one.startsWith('<details class="fund-hurdle evergreen-compare"><summary>与标普对照（模拟）· 每天随发布更新</summary>'));
+      assert.ok(one.includes('<section class="evergreen-compare-class"><h4>常青基金</h4><table id=r1></table><details class="fund-actual-list"><summary>金额差额 · 现持有的基金</summary><table id=g1></table></details><div class="evergreen-compare-hurdle" data-compare-class="常青基金"></div></section><section class="evergreen-compare-class"><h4>对冲基金</h4><table id=r2></table><div class="evergreen-compare-hurdle" data-compare-class="对冲基金"></div></section>'));
+      assert.ok(one.includes('<details class="evergreen-peers evergreen-compare-notes"><summary>常青基金的风险与赎回 · 人工整理，净值截至 2026-10-31</summary><table class="evergreen-compare-risk">') && !one.includes("净值近 12 月") && one.includes("不构成投资建议"));
+      assert.ok(!c.evergreenCompareView([], sources).includes("evergreen-compare-notes")); assert.equal(c.evergreenCompareView([], [{ cls: "常青基金" }]), "");
+      // The reader hides the report's own table once, leaves a line where it was, and survives a page that has neither.
+      const made = []; const shadow = { hidden: false, querySelector: q => q === "table.ratio-shadow-table" ? { outerHTML: "<table>T</table>" } : q === "p.ratio-shadow-sum" ? { outerHTML: "<p>S</p>" } : null, insertAdjacentHTML: (where, text) => made.push(where + text) };
+      const section = { querySelector: q => q === "h2" ? { textContent: "常青基金分布" } : q === "details.ratio-shadow" ? shadow : null };
+      const report = { querySelectorAll: () => [section, { querySelector: q => q === "h2" ? { textContent: "别的" } : null }] };
+      assert.deepEqual(plain(c.evergreenCompareSources(report)), [{ cls: "常青基金", ratesHtml: "", gapHtml: "<p>S</p><table>T</table>" }]);
+      assert.equal(shadow.hidden, true); assert.equal(made.length, 1); assert.ok(made[0].startsWith("afterend") && made[0].includes("已并入「基金」页"));
+      c.evergreenCompareSources(report); assert.equal(made.length, 1);
+      assert.deepEqual(plain(c.evergreenCompareSources(null)), []);
+      assert.ok(!html.includes("data-hurdle-mode"));
+      // The hurdle card is carried to its class's place in the report, or back to its own section where there is none.
+      const moved = [], place = name => ({ name, append: b => { moved.push(name); b.parentNode = name; }, getAttribute: () => "对冲基金", querySelector: () => ({ textContent: "对冲基金分布" }) });
+      const slot = place("slot"), homeSection = place("home"), box = { parentNode: null, getAttribute: () => "对冲基金" };
+      const rep2 = { querySelectorAll: q => q === ".ratio-fund-distribution" ? [homeSection] : [box] };
+      c.evergreenHurdlePlace(rep2, { querySelectorAll: () => [slot] }, c.evergreenHurdleBoxes(rep2)); assert.deepEqual(moved, ["slot"]);
+      c.evergreenHurdlePlace(rep2, { querySelectorAll: () => [] }, [box]); assert.deepEqual(moved, ["slot", "home"]);
+      c.evergreenHurdlePlace(null, null, [box]); assert.deepEqual(plain(c.evergreenHurdleBoxes(null)), []);
+      assert.match(html, /if\(head\.section==='cash'\)\{desk\.innerHTML=head\.html;evergreenHurdlePlace\(report,desk,hurdles\);/);
     }
     assert.equal(c.evergreenCompareView([{ kind: "evergreen", name: "a" }]), ""); assert.equal(c.evergreenCompareView(null), "");
-    assert.match(html, /fund\.compare=profiles\[fund\.key\]\?\.compare;/); assert.match(html, /_evergreenTab,''\)\+evergreenCompareView\(model\.funds,evergreenCompareAuto\(report\)\)\+/);
+    assert.match(html, /fund\.compare=profiles\[fund\.key\]\?\.compare;/); assert.match(html, /_evergreenTab,''\)\+evergreenCompareView\(model\.funds,evergreenCompareSources\(report\)\)\+/);
   }
   assert.deepEqual(plain(c.evergreenProfileClean({})), {}); assert.deepEqual(plain(c.evergreenProfileClean(null)), {}); assert.deepEqual(plain(c.evergreenProfileClean({ profile: [1] })), {});
   const view = c.evergreenProfileView(c.evergreenProfileClean(profileFund));
@@ -1210,7 +1225,7 @@ test("profiles and the reading list stay on the device, are shown in the sheet a
   assert.doesNotMatch(profileBlock, /changeDraft|EDIT\.|saveLedger|writeRemote|ghRead|fetch\(|ghApi|ratioCore|deriveManager|XMLHttpRequest|innerHTML/i);
   assert.ok(html.includes("profile:x=>(x.profile?.summary||'<p class=\"evergreen-meta\">-</p>')+(x.profile?.peers||'')+(x.profile?.meta||''),"));
   assert.match(html, /fund\.profile=evergreenProfileParts\(profiles\[fund\.key\],fund\.own,fund\.kind\);/);
-  assert.match(html, /evergreenDeskView\(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,''\)\+evergreenCompareView\(model\.funds,evergreenCompareAuto\(report\)\)\+evergreenReadingView\(evergreenReading\(\)\)\+evergreenRemoteView\(evergreenStored\(EVERGREEN_REMOTE_KEY,\{\}\)\)\+\(typeof evergreenSyncView==='function'\?evergreenSyncView\(evergreenSyncStamps\(\),_evergreenSyncNote\):''\)\+evergreenPackView\(/);
+  assert.match(html, /evergreenDeskView\(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,''\)\+evergreenCompareView\(model\.funds,evergreenCompareSources\(report\)\)\+evergreenReadingView\(evergreenReading\(\)\)\+evergreenRemoteView\(evergreenStored\(EVERGREEN_REMOTE_KEY,\{\}\)\)\+\(typeof evergreenSyncView==='function'\?evergreenSyncView\(evergreenSyncStamps\(\),_evergreenSyncNote\):''\)\+evergreenPackView\(/);
   // Every link the block writes opens in a new tab without handing the page to it.
   assert.equal((profileBlock.match(/<a href=/g) || []).length, 1); assert.equal((profileBlock.match(/target="_blank" rel="noopener noreferrer"/g) || []).length, 1);
   assert.match(html, /fund\.assessmentHtml=evergreenAssessmentView\(profiles\[fund\.key\]\);/); assert.ok(html.includes("assessment:x=>x.assessmentHtml||''};"));
@@ -1651,7 +1666,7 @@ test("a fund marked 赎回中 or 部分赎回 gets the request form in its 状�
     assert.ok(funds.html.includes('data-evergreen-section="funds" aria-pressed="true">基金管理</button>'));assert.ok(funds.html.includes('data-evergreen-section="cash" aria-pressed="false">赎回到账预测</button>'));
     assert.ok(!funds.html.includes('evergreen-cash"'));assert.ok(cash.html.includes('<details class="evergreen-cash" open>'));assert.ok(cash.html.includes('aria-pressed="true">赎回到账预测'));
     assert.ok(empty.html.includes('还没有赎回登记'));
-    assert.ok(html.includes("const head=evergreenSectionView(_evergreenSection,cashHtml);desk.setAttribute('data-evergreen-part',head.section);\n  if(head.section==='cash'){desk.innerHTML=head.html;_evergreenRows=rows;return;}"));
+    assert.ok(html.includes("const head=evergreenSectionView(_evergreenSection,cashHtml);desk.setAttribute('data-evergreen-part',head.section);\n  if(head.section==='cash'){desk.innerHTML=head.html;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}"));
     assert.ok(html.includes("if(part){_evergreenSection=part.getAttribute('data-evergreen-section');again();return;}"));
     assert.ok(html.includes('.evergreen-desk>.evergreen-section+h2{display:none}'));
     // The card must not carry the attribute the buttons are found by, or every tap inside it would switch section.
