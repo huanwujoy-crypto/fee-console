@@ -1144,12 +1144,18 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.ok(one.startsWith('<details class="fund-hurdle evergreen-compare"><summary>与标普对照（模拟）· 每天随发布更新</summary>'));
       assert.ok(one.includes('<section class="evergreen-compare-class"><h4>常青基金</h4><table id=r1></table><details class="fund-actual-list"><summary>金额差额 · 现持有的基金</summary><table id=g1></table></details><div class="evergreen-compare-hurdle" data-compare-class="常青基金"></div></section><section class="evergreen-compare-class"><h4>对冲基金</h4><table id=r2></table><div class="evergreen-compare-hurdle" data-compare-class="对冲基金"></div></section>'));
       assert.ok(one.includes('<details class="evergreen-peers evergreen-compare-notes"><summary>常青基金的风险与赎回 · 人工整理，净值截至 2026-10-31</summary><table class="evergreen-compare-risk">') && !one.includes("净值近 12 月") && one.includes("不构成投资建议"));
+      // price-risk:v1 — the report's own fall and falling months take the table; the pack keeps the words; the longest series of a name stands.
+      const risky = [{ ...sources[0], risks: [{ name: "落后", draw: -4.25, down: 3, steps: 20, held: true }, { name: "落后", draw: -1, down: 1, steps: 6, held: true }, { name: "走了 <x>", draw: -9.5, down: 7, steps: 30, held: false }, { name: "", draw: -1, down: 0, steps: 5 }] }];
+      const auto = c.evergreenCompareView([{ kind: "evergreen", name: "落后", compare: got }], risky);
+      assert.ok(auto.includes("<summary>常青基金的风险与赎回 · 回撤随发布更新</summary>") && !auto.includes("<td>-3.2%</td>"));
+      assert.ok(auto.includes('<tr><th scope="row">走了 &lt;x&gt;<br><small>已清仓</small></th><td>-9.5%</td><td>7／30</td><td>-</td><td>-</td></tr><tr><th scope="row">落后</th><td>-4.25%</td><td>3／20</td><td>申请 9% &lt;b&gt;</td><td>作废</td></tr></tbody>'));
+      assert.ok(c.evergreenCompareView([], risky).includes("回撤随发布更新"));
       assert.ok(!c.evergreenCompareView([], sources).includes("evergreen-compare-notes")); assert.equal(c.evergreenCompareView([], [{ cls: "常青基金" }]), "");
       // The reader hides the report's own table once, leaves a line where it was, and survives a page that has neither.
       const made = []; const shadow = { hidden: false, querySelector: q => q === "table.ratio-shadow-table" ? { outerHTML: "<table>T</table>" } : q === "p.ratio-shadow-sum" ? { outerHTML: "<p>S</p>" } : null, insertAdjacentHTML: (where, text) => made.push(where + text) };
       const section = { querySelector: q => q === "h2" ? { textContent: "常青基金分布" } : q === "details.ratio-shadow" ? shadow : null };
       const report = { querySelectorAll: () => [section, { querySelector: q => q === "h2" ? { textContent: "别的" } : null }] };
-      assert.deepEqual(plain(c.evergreenCompareSources(report)), [{ cls: "常青基金", ratesHtml: "", gapHtml: "<p>S</p><table>T</table>" }]);
+      assert.deepEqual(plain(c.evergreenCompareSources(report)), [{ cls: "常青基金", ratesHtml: "", gapHtml: "<p>S</p><table>T</table>", risks: [] }]);
       assert.equal(shadow.hidden, true); assert.equal(made.length, 1); assert.ok(made[0].startsWith("afterend") && made[0].includes("已并入「基金」页"));
       c.evergreenCompareSources(report); assert.equal(made.length, 1);
       assert.deepEqual(plain(c.evergreenCompareSources(null)), []);

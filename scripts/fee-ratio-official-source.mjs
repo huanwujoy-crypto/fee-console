@@ -444,6 +444,16 @@ export function createOfficialRatioSourceCore(){
         const mx=x.reduce((n,v)=>n+v,0)/x.length,my=y.reduce((n,v)=>n+v,0)/y.length,spread=x.reduce((n,v)=>n+(v-mx)**2,0);if(!(spread>0))return null;
         const centi=Math.round(x.reduce((n,v,i)=>n+(v-mx)*(y[i]-my),0)/spread*100);return Number.isSafeInteger(centi)&&Math.abs(centi)<=1000?{betaCenti:centi===0?0:centi,betaMonths:x.length}:null;
       };
+      // price-risk:v1 (owner request 2026-12-07) — from the same month-end values, since the owner's first purchase: the
+      // deepest fall from a high, and how many of the counted steps fell. At least four values; the same placeholder rule.
+      const priceRisk=(prices,from)=>{
+        let begin=prices.length-1;while(begin>0&&prices[begin][1]<=2*prices[begin-1][1]&&prices[begin-1][1]<=2*prices[begin][1])begin--;
+        const ends=prices.slice(begin).filter(p=>p[0]>=from.slice(0,7)).filter((p,i,list)=>i===list.length-1||list[i+1][0].slice(0,7)!==p[0].slice(0,7));
+        if(ends.length<4)return null;
+        let peak=0,draw=0,down=0;
+        for(const [i,p]of ends.entries()){peak=Math.max(peak,p[1]);draw=Math.min(draw,p[1]/peak-1);if(i>0&&p[1]<ends[i-1][1])down++;}
+        const bp=Math.round(draw*10000);return Number.isSafeInteger(bp)&&bp<=0&&bp>=-10000?{drawBp:bp===0?0:bp,downMonths:down,priceMonths:ends.length-1}:null;
+      };
       const rowOf=new Map(positions.map(r=>[r.sourceRow,r])),used=new Set(),built=[];
       for(const it of F.items){
         const held=it?.sourceRow!==null;
@@ -453,9 +463,9 @@ export function createOfficialRatioSourceCore(){
         for(const [i,f]of it.flows.entries())if(!exact(f,['date','cents'])||!date(f.date)||f.date>it.to||i>0&&f.date<it.flows[i-1].date||!Number.isSafeInteger(f.cents)||f.cents===0||Math.abs(f.cents)>1e14||!known(f.date))fail();
         if(it.flows[0].cents<0||!known(next(it.to)))fail();
         for(const [i,p]of it.prices.entries())if(!Array.isArray(p)||p.length!==2||!date(p[0])||p[0]>c.asOf||i>0&&p[0]<=it.prices[i-1][0]||typeof p[1]!=='number'||!Number.isFinite(p[1])||p[1]<=0||p[1]>1e12)fail();
-        const x={category:it.category,flows:it.flows,to:it.to,bookCents:held?cents(rowOf.get(it.sourceRow).valueUSD):0,endCents:(held?cents(rowOf.get(it.sourceRow).valueUSD):0)+it.payoutCents,put:it.flows.reduce((n,f)=>n+Math.max(0,f.cents),0)},r=rates([x]),b=beta(it.prices);
+        const x={category:it.category,flows:it.flows,to:it.to,bookCents:held?cents(rowOf.get(it.sourceRow).valueUSD):0,endCents:(held?cents(rowOf.get(it.sourceRow).valueUSD):0)+it.payoutCents,put:it.flows.reduce((n,f)=>n+Math.max(0,f.cents),0)},r=rates([x]),b=beta(it.prices),k=priceRisk(it.prices,it.flows[0].date);
         if(!Number.isSafeInteger(x.endCents))fail();
-        if(r)built.push({...x,held,out:{held,account:it.account,name:it.name,securityCode:it.securityCode,from:it.flows[0].date,to:it.to,rateBp:r,...(b||{})}});
+        if(r)built.push({...x,held,out:{held,account:it.account,name:it.name,securityCode:it.securityCode,from:it.flows[0].date,to:it.to,rateBp:r,...(b||{}),...(k||{})}});
       }
       // now-estimate:v1 (owner question 2026-12-02) — a held fund's value stops at its last priced day while the benchmark side
       // runs to the report date. Each held fund is carried forward from that day the way its twin moved: cash, and its own

@@ -461,9 +461,11 @@ test('the fund hurdle card also reads each fund against the same days, sold fund
   box.store=null;vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');"+block+';globalThis.R=fundActualRead;globalThis.M=fundActualModel;globalThis.V=fundActualView;',box);
   const plain=v=>JSON.parse(JSON.stringify(v)),a={stock:8,cash:4,credit:6.5,premium:2.5},section=rows=>({querySelector:q=>q==='ul.ratio-fund-compare'?{children:rows.map(dataset=>({dataset}))}:null}),text=v=>v.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
   const rows=[{group:'all',count:'4',rates:'885 1900 1800',beta:'30'},{group:'held',count:'2',rates:'1240 1900 1800',beta:'25'},{group:'sold',count:'2',rates:'489 1900 1800'},
-    {fund:'held',strategy:'多策略',name:'Fund <A>',from:'2023-06-15',to:'2026-10-31',rates:'1250 1900 1800',beta:'10',months:'37'},{fund:'held',strategy:'量化',name:'Fund B',from:'2026-07-01',to:'2026-09-30',rates:'3300 900 800'},
+    {fund:'held',strategy:'多策略',name:'Fund <A>',from:'2023-06-15',to:'2026-10-31',rates:'1250 1900 1800',beta:'10',months:'37',draw:'-425',down:'3',steps:'12'},{fund:'held',strategy:'量化',name:'Fund B',from:'2026-07-01',to:'2026-09-30',rates:'3300 900 800'},
     {fund:'sold',strategy:'宏观',name:'Fund C',from:'2024-01-27',to:'2025-11-15',rates:'-40 2000 1900',beta:'-20',months:'20'},{fund:'sold',strategy:'宏观',name:'Fund D',from:'2024-01-27',to:'2025-11-15',rates:'400 2000 1900'}];
-  const data=plain(box.R(section(rows)));assert.deepEqual([Object.keys(data.groups),data.funds.length],[['all','held','sold'],4]);
+  const data=plain(box.R(section(rows)));
+  // price-risk:v1 — the fall and the falling months are read when all three are there, and left out otherwise.
+  assert.deepEqual([data.funds[0].draw,data.funds[0].down,data.funds[0].steps,Object.hasOwn(data.funds[1],'draw')],[-4.25,3,12,false]);assert.equal(Object.hasOwn(plain(box.R(section([rows[0],{...rows[3],steps:'x'}]))).funds[0],'draw'),false);assert.deepEqual([Object.keys(data.groups),data.funds.length],[['all','held','sold'],4]);
   const m=plain(box.M('对冲基金',data,a));
   // Cash plus the fund's own share of the market: 4 + 0.1 × 15; never less than cash for a fund that moved against it.
   assert.ok(Math.abs(m.held[0].pct-5.5)<1e-9&&Math.abs(m.held[0].gap-7)<1e-9);assert.deepEqual([m.held.length,m.young],[1,1]);
