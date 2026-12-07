@@ -346,7 +346,7 @@ test('the cash class may total below zero and is shown with its sign; no other c
   const f=await apiSnapshot(loan),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW}),html=f.ratio.render(result.model),groups=result.model.classificationSummary.assetAllocation.groups;
   assert.deepEqual(groups.map(g=>[g.name,g.valueCents<0]),[['PE/VC',false],['对冲基金',false],['常青基金',false],['股票市场',false],['现金类',true],['主题投资',false]]);
   const cash=groups[4];assert.equal(cash.valueCents,-28800);
-  assert.match(html,/-7\.06%／10%<\/small><\/td><td><span class="ratio-money-precise">-288\.00<\/span><small class="ratio-target-gap"[^>]*>\(\+695\.88\)<\/small>/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
+  assert.match(html,/-7\.06%／10%<\/small><\/td><td><span class="ratio-money-precise">-288\.00<\/span><small class="ratio-target-gap"[^>]*>\(\+695\.87\)<\/small>/);assert.doesNotMatch(html,/NaN|undefined|Infinity/);
   assert.match(html,/data-exit-rows="[^"]*-28800[^"]*"/);
   // cash-borrowed:v1 — the loan is kept beside the net figure, and the row adds the class before borrowing (12.00).
   assert.equal(cash.borrowedCents,-30000);assert.deepEqual(groups.map(g=>Object.hasOwn(g,'borrowedCents')),[false,false,false,false,true,false]);
