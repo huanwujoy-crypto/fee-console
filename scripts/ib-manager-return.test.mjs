@@ -421,7 +421,7 @@ test('the fund hurdle table compares each annualised fund return with an assumed
   assert.deepEqual(m.rows.map(r=>[r.name,r.hurdle,r.gap]),[['Fund <A>',10.5,1.5],['Fund E',10.5,0],['Fund B',9,-4]]);
   assert.deepEqual([m.above,m.young,m.blank],[2,1,1]);
   const view=box.V(box.M(items,a),a),text=view.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
-  assert.match(text,/已满一年的 3 笔中，2 笔不低于门槛；另有 1 笔未满一年，1 笔暂无年化收益率，未比较。/);
+  assert.match(text,/满一年的 3 笔中 2 笔达标。达标＝年化不低于门槛。未比较：1 笔未满一年，1 笔暂无年化收益率。/);
   assert.match(view,/<td class="risk-ok">\+1\.50<\/td>/);assert.match(view,/<td class="risk-ok">\+0\.00<\/td>/);assert.match(view,/<td class="risk-bad">−4\.00<\/td>/);
   assert.match(view,/Fund &lt;A>/);assert.doesNotMatch(view,/Fund C|Fund D|NaN|undefined/);
   assert.match(text,/仅供比较，不构成买卖建议。/);assert.equal(view.split('data-hurdle="').length,5);
@@ -432,18 +432,19 @@ test('the fund hurdle table compares each annualised fund return with an assumed
     // Compared 300+100+600; at or above the hurdle 300+600; not compared 50+25. The weighted hurdle is (10.5*900+9*100)/1000.
     assert.deepEqual([pm.value.compared,pm.value.above,pm.value.rest],[1000,900,75]);assert.equal(pm.value.aboveShare,.9);
     assert.ok(Math.abs(pm.value.hurdle-10.35)<1e-9);assert.ok(Math.abs(pm.value.gap-(-.95))<1e-9);assert.ok(Math.abs(pm.value.restShare-75/1075)<1e-12);
-    assert.match(pt,/按市值 90\.0% 不低于门槛 已比较 \$1,000，其中 \$900；未比较 \$75，占本类持仓 7\.0%/);
-    assert.match(pt,/本类整体 9\.40% 对 10\.35%\s+−0\.95 左：Sharesight 本类年化，含已平仓；右：各笔门槛按市值加权/);assert.match(pv,/<i class="risk-bad">−0\.95<\/i>/);
+    // hurdle-plain:v1 — three plain rows: how many clear it, how much money that is, and the class's rate beside the hurdle.
+    assert.match(pt,/达标的基金 2／3 笔 达标的金额 90\.0% \$900／\$1,000 本类年化 对 门槛 9\.40% 对 10\.35%\s+−0\.95 年化取自 Sharesight，含已清仓；门槛按各笔金额加权。 达标＝年化不低于门槛。未比较：1 笔未满一年，1 笔暂无年化收益率（\$75）。/);assert.doesNotMatch(pv,/按市值|本类整体|左：/);
+    assert.match(pv,/<i class="risk-bad">−0\.95<\/i>/);
     assert.equal(pv.split('fund-hurdle-amount').length,4);assert.match(pv,/<small class="fund-hurdle-amount">\$300<\/small>/);
     // The fund returns themselves are never averaged: no weighted return appears anywhere in the model.
     assert.deepEqual(Object.keys(pm.value).sort(),['above','aboveShare','compared','gap','hurdle','official','rest','restShare']);
     // fund-hurdle:v3 — a class figure whose report does not say whether it is annualised is shown, marked, and left uncoloured.
     {const off={pct:9.4,annualised:false,unspecified:true},x=plain(box.M(priced,a,off)),xv=box.V(box.M(priced,a,off),a);
       assert.equal(x.value.official,9.4);assert.equal(x.value.unspecified,true);assert.ok(Math.abs(x.value.gap-(-.95))<1e-9);
-      assert.match(xv,/9\.40% 对 10\.35%　<i>−0\.95<\/i>/);assert.match(xv,/左：Sharesight 本类收益率，含已平仓，原报表未注明是否年化；右：各笔门槛按市值加权/);
-      assert.equal(Object.hasOwn(pm.value,'unspecified'),false);assert.doesNotMatch(pv,/未注明是否年化；右/);}
+      assert.match(xv,/9\.40% 对 10\.35%　<i>−0\.95<\/i>/);assert.match(xv,/年化取自 Sharesight，含已清仓，原报表未注明是否年化；门槛按各笔金额加权。/);
+      assert.equal(Object.hasOwn(pm.value,'unspecified'),false);assert.doesNotMatch(pv,/未注明是否年化/);}
     // A class figure that is not annualised, or absent, is not compared; the weighted hurdle still shows.
-    for(const off of [null,{pct:9.4,annualised:false},{pct:9.4,annualised:false,unspecified:false},{pct:NaN,annualised:true},{pct:NaN,annualised:false,unspecified:true}]){const x=plain(box.M(priced,a,off));assert.equal(Object.hasOwn(x.value,'official'),false);assert.match(box.V(box.M(priced,a,off),a),/加权门槛 10\.35%/);}
+    for(const off of [null,{pct:9.4,annualised:false},{pct:9.4,annualised:false,unspecified:false},{pct:NaN,annualised:true},{pct:NaN,annualised:false,unspecified:true}]){const x=plain(box.M(priced,a,off));assert.equal(Object.hasOwn(x.value,'official'),false);assert.match(box.V(box.M(priced,a,off),a),/<span>本类门槛<\/span><b>10\.35%<\/b>/);}
     // One missing amount anywhere leaves the value reading out rather than understating a side.
     assert.equal(box.M(priced.map((it,i)=>i===2?{...it,amount:NaN}:it),a,official).value,null);assert.equal(box.M(priced.map((it,i)=>i===0?{...it,amount:0}:it),a,official).value,null);}
   // Nothing to compare still shows the assumptions and says why.
