@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.113">
+<meta name="fee-console-build" content="4.10.114">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1211,7 +1211,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.113";
+const UI_VERSION_LABEL=" · v4.10.114";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -5281,8 +5281,9 @@ function fundHurdleMount(report){
 // ratio-month:v1 (owner request 2026-11-29) — the asset page is read once a month. When the snapshot carries the previous
 // month end, that reading is shown first and the latest is one tap away; the choice is remembered on the device. A
 // margin-call warning is shown in either reading. Display only: both readings are already in the rendered report.
-const RATIO_MONTH_KEY="fee-ratio-month-v1";let _ratioMonth=null;
-function ratioMonthOn(){if(_ratioMonth!==null)return _ratioMonth;try{return store?.getItem(RATIO_MONTH_KEY)!=="0";}catch(_){return true;}}
+/* month-first:v1 the latest day is shown only while asked for: every visit to the page starts at the month end */
+let _ratioMonth=null;
+function ratioMonthOn(){return _ratioMonth!==false;}
 function ratioMonthAlert(){
   try{
     const p=riskDeskParams(),risk=_riskPoint?riskDeskModel(_riskPoint,DB.accounts,{maint:p.maint,levMaint:p.levMaint,rate:p.rate,scope:"spx",shock:0}):null;
@@ -5307,7 +5308,7 @@ function ratioMonthApply(report){
 }
 document.addEventListener("click",event=>{
   const b=event.target?.closest?.("[data-ratio-month]"),report=b?.closest?.(".ratio-report");if(!report)return;
-  _ratioMonth=b.getAttribute("data-ratio-month")==="1";try{store?.setItem(RATIO_MONTH_KEY,_ratioMonth?"1":"0");}catch(_){}
+  _ratioMonth=b.getAttribute("data-ratio-month")==="1";
   ratioMonthApply(report);
 });
 /* ratio-month:end */
@@ -5700,7 +5701,7 @@ async function renderRatioManagement(){
   syncRatioNavigation();
   const allowed=ratioAuthorized(),tab=document.getElementById("ratioTab"),pane=document.getElementById("p-ratio"),notice=document.getElementById("ratioNotice");
   tab.hidden=!allowed;tab.style.display=allowed?"":"none";pane.hidden=!allowed;
-  if(allowed&&_managerLanding){_managerLanding=false;if(document.getElementById("p-home").classList.contains("on")){setRatioView("all");document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b===tab));document.querySelectorAll("section.pane").forEach(s=>s.classList.toggle("on",s===pane));globalThis.scrollTo?.(0,0);}}
+  if(allowed&&_managerLanding){_managerLanding=false;if(document.getElementById("p-home").classList.contains("on")){const first=document.getElementById("evergreenTab");setRatioView("evergreen");document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b===first));document.querySelectorAll("section.pane").forEach(s=>s.classList.toggle("on",s===pane));globalThis.scrollTo?.(0,0);}}
   if(allowed&&_ratioReturn){const view=_ratioReturn,back=view==="evergreen"?document.getElementById("evergreenTab"):tab;_ratioReturn=null;if(document.getElementById("p-investors").classList.contains("on")){setRatioView(view);document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b===back));document.querySelectorAll("section.pane").forEach(s=>s.classList.toggle("on",s===pane));}}
   {const loading=isMgr()&&_receiptSource.state==="loading";if(loading)_ratioAway=false;_ratioReturn=ratioReturnNote(allowed,pane.classList.contains("on"),loading,_ratioView,_ratioReturn,_ratioAway);}
   if(!allowed){clearRatioManagement();notice.textContent="核验管理人身份后读取。";if(pane.classList.contains("on")){pane.classList.remove("on");document.getElementById("p-investors").classList.add("on");document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.p==="p-investors"));}return;}
@@ -7880,7 +7881,7 @@ function showShare(){
 
 /* ============ 事件 ============ */
 document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-p]");if(!b)return;_managerLanding=false;_ratioReturn=null;_ratioAway=false;
-  if(b.dataset.p==="p-ratio"&&(!ratioAuthorized()||b.classList.contains("on")))return;if(b.dataset.p==="p-ratio"&&typeof setRatioView==='function')setRatioView(b.dataset.view);clearRatioRecipientPreview();clearRatioManagement(false);document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll("section.pane").forEach(s=>s.classList.toggle("on",s.id===b.dataset.p));globalThis.scrollTo?.(0,0);renderRatioManagement();try{syncJumpChips();}catch{}});
+  if(b.dataset.p==="p-ratio"&&(!ratioAuthorized()||b.classList.contains("on")))return;if(b.dataset.p==="p-ratio"&&typeof setRatioView==='function')setRatioView(b.dataset.view);if(b.id==="ratioTab")_ratioMonth=null;clearRatioRecipientPreview();clearRatioManagement(false);document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll("section.pane").forEach(s=>s.classList.toggle("on",s.id===b.dataset.p));globalThis.scrollTo?.(0,0);renderRatioManagement();try{syncJumpChips();}catch{}});
 document.getElementById("cfmCancel").onclick=()=>{_cfmCb=null;document.getElementById("cfm").classList.remove("on");};
 document.getElementById("cfmOk").onclick=()=>{const cb=_cfmCb;_cfmCb=null;document.getElementById("cfm").classList.remove("on");if(cb)cb();};
 document.body.addEventListener("click",e=>{const T=e.target;

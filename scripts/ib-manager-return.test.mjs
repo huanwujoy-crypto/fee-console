@@ -563,8 +563,8 @@ test('the asset page shows the previous month end first when the snapshot carrie
     querySelectorAll:()=>[...chips,section]};
   box.document={addEventListener:(type,fn)=>handlers.push([type,fn]),createElement:tag=>{note=element(tag.toUpperCase());return note;}};
   vm.runInContext(block+';globalThis.On=ratioMonthOn;globalThis.Apply=ratioMonthApply;globalThis.Alert=ratioMonthAlert;',box);
-  // On unless the reader chose the latest reading.
-  assert.equal(box.On(),true);memory.set('fee-ratio-month-v1','0');assert.equal(box.On(),false);memory.set('fee-ratio-month-v1','x');assert.equal(box.On(),true);memory.delete('fee-ratio-month-v1');
+  // On at every start: an earlier choice of the latest reading is not kept on the device.
+  assert.equal(box.On(),true);memory.set('fee-ratio-month-v1','0');assert.equal(box.On(),true);memory.delete('fee-ratio-month-v1');
   // A report without the switch (an earlier snapshot) is left exactly alone.
   assert.equal(box.Apply({querySelector:()=>null,classList:{toggle(){throw new Error('touched');}}}),false);assert.equal(box.Apply(null),false);
   // Month end first: the switch says so, the stock ranking is put away and a reader on it is moved to the first tab.
@@ -576,12 +576,13 @@ test('the asset page shows the previous month end first when the snapshot carrie
   box.Apply(report);assert.equal(bar.next,note);assert.equal(note.textContent,'追缴预警：标普再跌 12.0% 触发，融资 $1');assert.equal(note.className,'ratio-month-alert risk-warn');
   alertItems=[];box.Apply(report);assert.equal(note.removed,true);
   box.dayBriefItems=()=>{throw new Error('x');};assert.equal(box.Alert(),'');box.dayBriefItems=()=>alertItems;
-  // One tap on either side chooses, remembers and applies; a tap elsewhere does nothing.
+  // One tap on either side chooses and applies for this visit only; a tap elsewhere does nothing.
   assert.deepEqual(handlers.map(h=>h[0]),['click']);const tap=b=>handlers[0][1]({target:{closest:sel=>sel==='[data-ratio-month]'?b:null}});
   buttons[1].closest=buttons[0].closest=sel=>sel==='.ratio-report'?report:null;
   tap(null);assert.equal(memory.has('fee-ratio-month-v1'),false);
-  tap(buttons[1]);assert.equal(box.On(),false);assert.equal(memory.get('fee-ratio-month-v1'),'0');assert.equal(reportClasses.has('ratio-monthly'),false);assert.deepEqual(buttons.map(b=>b.getAttribute('aria-pressed')),['false','true']);
-  tap(buttons[0]);assert.equal(box.On(),true);assert.equal(memory.get('fee-ratio-month-v1'),'1');assert.equal(reportClasses.has('ratio-monthly'),true);
+  tap(buttons[1]);assert.equal(box.On(),false);assert.equal(memory.has('fee-ratio-month-v1'),false);assert.equal(reportClasses.has('ratio-monthly'),false);assert.deepEqual(buttons.map(b=>b.getAttribute('aria-pressed')),['false','true']);
+  tap(buttons[0]);assert.equal(box.On(),true);assert.equal(memory.has('fee-ratio-month-v1'),false);assert.equal(reportClasses.has('ratio-monthly'),true);
+  assert.match(html,/if\(b\.id==="ratioTab"\)_ratioMonth=null;/);
   // Page wiring: which parts each reading shows, the six-class chart ignores the adjusted lines, and the manager's page has no switch.
   assert.match(html,/\.ratio-report:not\(\.ratio-monthly\) \.ratio-month-end,\.ratio-report\.ratio-monthly \.ratio-overview-table tbody:not\(\.ratio-month-end\),/);
   assert.match(html,/\.ratio-report\.ratio-monthly>\.ratio-stock-allocation\{display:none\}/);

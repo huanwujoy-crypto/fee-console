@@ -1406,7 +1406,7 @@ test("the verified manager lands on 资产配置 once, and only the manager sees
     assert.ok(html.includes('Promise.resolve(requestAutomaticPull()).then('));
     const kick=html.indexOf('if(!allowed){clearRatioManagement();notice.textContent='),plan=html.indexOf('  scheduleRatioRenewal();\n  if(!pane.classList.contains("on"))');assert.ok(kick>0&&plan>kick);   // only an authorised manager is renewed
   }
-  assert.ok(html.includes('if(allowed&&_managerLanding){_managerLanding=false;if(document.getElementById("p-home").classList.contains("on")){setRatioView("all");'));
+  assert.ok(html.includes('if(allowed&&_managerLanding){_managerLanding=false;if(document.getElementById("p-home").classList.contains("on")){const first=document.getElementById("evergreenTab");setRatioView("evergreen");document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b===first));'));
   assert.ok(html.includes('const b=e.target.closest("button[data-p]");if(!b)return;_managerLanding=false;_ratioReturn=null;_ratioAway=false;'));
   // refresh-return:v1 — a refresh that moves the manager off the pane brings them back to the same view once it verifies.
   {const note=new Function(html.match(/function ratioReturnNote\([^\n]+/)[0]+';return ratioReturnNote')();
