@@ -919,7 +919,7 @@ async function calendarBox(saved = {}) {
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); }, removeItem: k => { memory.delete(k); } }, todayStr: () => "2026-11-20", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenCompareSlots,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenOverviewView,evergreenOverview,evergreenCompareSlots,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
   return { c: box.c, memory };
 }
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -1146,34 +1146,53 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
     assert.ok(html2.indexOf("落后 &lt;x&gt;") < html2.indexOf("领先") && html2.indexOf("领先") < html2.indexOf("新基金"), "furthest behind first, short holdings last");
     assert.ok(html2.includes('<tr data-own="true"><th scope="row">落后 &lt;x&gt;<br><small>2024-04 起 · 3 买 1 卖</small></th><td>+6.5%</td><td>+12.3%</td><td>+4%</td><td>-1.5%</td></tr>'));
     assert.ok(html2.includes("<td>+8% 累计</td><td>+6% 累计</td><td>-</td><td>-</td>"));
-    assert.ok(html2.includes("<td>-3.2%</td><td>4／29</td><td>申请 9% &lt;b&gt;</td><td>作废</td>"));
+    assert.ok(html2.includes("<td>-3.2%</td><td>4／29</td><td>申请 9% &lt;b&gt;</td></tr>") && !html2.includes("未兑付"));
     assert.ok(!html2.includes("对冲") && !html2.includes("无数据") && html2.includes("净值截至 2026-10-31") && html2.includes("不构成投资建议"));
-    assert.ok(html2.includes('<table class="evergreen-compare-risk"><thead><tr><th>基金</th><th>最大回撤</th>') && html.includes("#p-ratio .evergreen-compare-risk th:nth-child(5){width:17%}"), "the redemption column gets the room");
+    assert.ok(html2.includes('<table class="evergreen-compare-risk"><thead><tr><th>基金</th><th>最大回撤</th>') && html.includes("#p-ratio .evergreen-compare-risk th:nth-child(4){width:30%}"), "the redemption column gets the room");
     {
       // compare-one:v1 — the report's own readings, drawn by the views that drew them, with the pack's notes under them.
       const sources = [{ cls: "常青基金", ratesHtml: "<table id=r1></table>", gapHtml: "<table id=g1></table>" }, { cls: "对冲基金", ratesHtml: "<table id=r2></table>", gapHtml: "" }, { cls: "", ratesHtml: "x" }, { cls: "对冲基金" }];
       const one = c.evergreenCompareView([{ kind: "evergreen", name: "落后", compare: got }], sources);
       // compare-desk:v1 — one class on show, one line of words, the other class's place for the hurdle card kept out of sight.
       sources[0].noteHtml = "<details id=n1></details>";
-      assert.ok(one.startsWith('<div class="evergreen-compare"><div class="evergreen-filter evergreen-compare-kind" role="group" aria-label="按类别"><button type="button" data-evergreen-compare="常青基金" aria-pressed="true">常青基金</button><button type="button" data-evergreen-compare="对冲基金" aria-pressed="false">对冲基金</button></div><p class="evergreen-meta">模拟：同样的钱，同一天买卖标普 500。随发布更新，不构成投资建议。</p><table id=r1></table><details class="fund-actual-list"><summary>金额差额 · 美元 · 现持有</summary><table id=g1></table></details><details class="fund-actual-list evergreen-compare-notes"><summary>回撤与赎回 · 人工整理，净值截至 2026-10-31</summary><table class="evergreen-compare-risk">'));
+      assert.ok(one.startsWith('<div class="evergreen-compare"><div class="evergreen-filter evergreen-compare-kind" role="group" aria-label="按类别"><button type="button" data-evergreen-compare="常青基金" aria-pressed="true">常青基金</button><button type="button" data-evergreen-compare="对冲基金" aria-pressed="false">对冲基金</button></div><p class="evergreen-meta">模拟：同样的钱，同一天买卖标普 500。随发布更新，不构成投资建议。</p><table id=r1></table><details class="fund-actual-list"><summary>金额差额 · 逐只 · 美元</summary><h4 class="evergreen-compare-part">现持有</h4><table id=g1></table></details><details class="fund-actual-list evergreen-compare-notes evergreen-overview"><summary>基金一览 · 1 只</summary><div class="evergreen-filter" role="group" aria-label="看哪一组"><button type="button" data-evergreen-overview="terms" aria-pressed="true">条款</button><button type="button" data-evergreen-overview="facts" aria-pressed="false">概况</button><button type="button" data-evergreen-overview="risk" aria-pressed="false">风险</button></div><table class="evergreen-compare-risk evergreen-overview-table"><thead><tr><th>基金</th><th>赎回频率</th><th>锁定／费用期</th><th>到期日</th></tr></thead><tbody><tr><th scope="row">落后</th><td>-</td><td>-</td><td>-</td></tr></tbody></table>'));
+      // sold-gap:v1, gap-trend:v1 — the sold funds stand apart under their own heading, and the monthly picture comes first, open.
+      const more = c.evergreenCompareView([], [{ ...sources[0], soldHtml: "<table id=s1></table>", trendHtml: "<svg id=t1></svg>" }]);
+      assert.ok(more.includes('<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend"><svg id=t1></svg></div>') && more.includes('<h4 class="evergreen-compare-part">现持有</h4><table id=g1></table><h4 class="evergreen-compare-part">已清仓</h4><table id=s1></table></details>'));
+      assert.ok(more.indexOf("按月走势") < more.indexOf("逐只") && !more.includes("基金一览"));
+      // fund-overview:v1 — one table, three sets of columns; the words come ready and a gap is a dash.
+      const fund = { kind: "evergreen", name: "甲 <x>", compare: got, overview: { frequency: "每季度", notice: "提前 90 天", lock: "锁定 12 个月", fee: "24 个月内有费", end: "2027-03-31", lots: "3 笔中 1 笔已过" }, facts: { size: "USD 3bn", inception: "2021-05", positions: "120" } };
+      const view = (tab, open) => c.evergreenOverviewView([fund, { kind: "hedge", name: "别类" }, { kind: "evergreen", name: "空" }], [{ name: "甲 <x>", draw: -4.2, down: 3, steps: 20, held: true }, { name: "走了", draw: -9.5, down: 7, steps: 30, held: false }], "常青基金", tab, open);
+      assert.ok(view("terms").includes('<tr><th scope="row">甲 &lt;x&gt;</th><td>每季度<small>提前 90 天</small></td><td>锁定 12 个月<small>24 个月内有费</small></td><td>2027-03-31<small>3 笔中 1 笔已过</small></td></tr><tr><th scope="row">空</th><td>-</td><td>-</td><td>-</td></tr></tbody>'));
+      assert.ok(view("facts").includes('<th>规模</th><th>成立</th><th>持仓数</th>') && view("facts").includes("<td>USD 3bn</td><td>2021-05</td><td>120</td>") && view("facts").includes('aria-pressed="true">概况'));
+      assert.ok(view("risk").includes('<td>-4.2%</td><td>3／20</td><td>申请 9% &lt;b&gt;</td></tr><tr><th scope="row">空</th><td>-</td><td>-</td><td>-</td></tr><tr><th scope="row">走了<br><small>已清仓</small></th><td>-9.5%</td><td>7／30</td><td>-</td></tr></tbody>'));
+      assert.ok(!view("risk").includes("别类") && !view("risk").includes("未兑付") && view("x").includes('aria-pressed="true">条款') && view("risk", true).startsWith('<details class="fund-actual-list evergreen-compare-notes evergreen-overview" open><summary>基金一览 · 2 只'));
+      assert.equal(c.evergreenOverviewView([{ kind: "hedge", name: "别类" }], [], "常青基金", "terms"), "");
+      assert.ok(c.evergreenOverviewView([{ kind: "evergreen", name: "旧", compare: got }], [], "常青基金", "risk").includes("<td>-3.2%</td><td>4／29</td><td>申请 9% &lt;b&gt;</td>"));
+      // Its words: how often, how long a purchase is held or charged, and when the last purchase is past that.
+      const lots = [{ date: "2025-01-15" }, { date: "2026-06-30" }, { date: "bad" }];
+      assert.deepEqual({ ...c.evergreenOverview({ lotList: lots }, { frequency: "quarterly", noticeDays: 90, lockupMonths: 12, softLockMonths: 24 }, "2027-02-01") }, { frequency: "每季度", notice: "提前 90 天", lock: "锁定 12 个月", fee: "24 个月内有费", end: "2028-06-30", lots: "2 笔中 1 笔已过" });
+      assert.deepEqual({ ...c.evergreenOverview({ lotList: lots }, { softLockMonths: 12 }, "2027-07-01") }, { frequency: "", notice: "", lock: "12 个月内有费", fee: "", end: "已过", lots: "" });
+      assert.deepEqual({ ...c.evergreenOverview({ lotList: lots }, { lockupMonths: 0 }, "2027-07-01") }, { frequency: "", notice: "", lock: "无", fee: "", end: "随时", lots: "" });
+      assert.deepEqual({ ...c.evergreenOverview({}, undefined, "2027-07-01") }, { frequency: "", notice: "", lock: "", fee: "", end: "", lots: "" });
       assert.ok(!one.includes("净值近 12 月") && !one.includes("替身") && !one.includes("影子") && !one.includes("原来分在几处"));
       const two = c.evergreenCompareView([{ kind: "evergreen", name: "落后", compare: got }], sources, "对冲基金");
-      assert.ok(two.includes('aria-pressed="true">对冲基金</button>') && two.includes("<table id=r2></table>") && !two.includes("id=r1") && !two.includes("回撤与赎回") && !two.includes("金额差额"));
+      assert.ok(two.includes('aria-pressed="true">对冲基金</button>') && two.includes("<table id=r2></table>") && !two.includes("id=r1") && !two.includes("基金一览") && !two.includes("金额差额"));
       assert.ok(two.endsWith('<div class="evergreen-compare-hurdle" data-compare-class="常青基金" hidden></div><div class="evergreen-compare-hurdle" data-compare-class="对冲基金"></div></div>'));
       assert.ok(c.evergreenCompareView([], sources, "没有").endsWith('<div class="evergreen-compare-hurdle" data-compare-class="对冲基金" hidden></div><details id=n1></details></div>'));
       assert.ok(!c.evergreenCompareView([], [sources[0]]).includes("evergreen-compare-kind"));
       // price-risk:v1 — the report's own fall and falling months take the table; the pack keeps the words; the longest series of a name stands.
       const risky = [{ ...sources[0], risks: [{ name: "落后", draw: -4.25, down: 3, steps: 20, held: true }, { name: "落后", draw: -1, down: 1, steps: 6, held: true }, { name: "走了 <x>", draw: -9.5, down: 7, steps: 30, held: false }, { name: "", draw: -1, down: 0, steps: 5 }] }];
-      const auto = c.evergreenCompareView([{ kind: "evergreen", name: "落后", compare: got }], risky);
-      assert.ok(auto.includes("<summary>回撤与赎回</summary>") && !auto.includes("<td>-3.2%</td>"));
-      assert.ok(auto.includes('<tr><th scope="row">走了 &lt;x&gt;<br><small>已清仓</small></th><td>-9.5%</td><td>7／30</td><td>-</td><td>-</td></tr><tr><th scope="row">落后</th><td>-4.25%</td><td>3／20</td><td>申请 9% &lt;b&gt;</td><td>作废</td></tr></tbody>'));
-      assert.ok(c.evergreenCompareView([], risky).includes("随发布更新；净值是管理人估值"));
+      const auto = c.evergreenCompareView([{ kind: "evergreen", name: "落后", compare: got }], risky, "", { tab: "risk" });
+      assert.ok(auto.includes("<summary>基金一览 · 1 只</summary>") && !auto.includes("<td>-3.2%</td>") && !auto.includes("回撤与赎回"));
+      assert.ok(auto.includes('<tr><th scope="row">落后</th><td>-4.25%</td><td>3／20</td><td>申请 9% &lt;b&gt;</td></tr><tr><th scope="row">走了 &lt;x&gt;<br><small>已清仓</small></th><td>-9.5%</td><td>7／30</td><td>-</td></tr></tbody>'));
+      assert.ok(c.evergreenCompareView([], risky, "", { tab: "risk", open: true }).includes("随发布更新；净值是管理人估值"));
       assert.ok(!c.evergreenCompareView([], sources).includes("evergreen-compare-notes")); assert.equal(c.evergreenCompareView([], [{ cls: "常青基金" }]), "");
       // The reader hides the report's own table once, leaves a line where it was, and survives a page that has neither.
       const made = []; const shadow = { hidden: false, querySelector: q => q === "table.ratio-shadow-table" ? { outerHTML: "<table>T</table>" } : q === "p.ratio-shadow-sum" ? { outerHTML: "<p>S</p>" } : null, insertAdjacentHTML: (where, text) => made.push(where + text) };
       const section = { querySelector: q => q === "h2" ? { textContent: "常青基金分布" } : q === "details.ratio-shadow" ? shadow : null };
       const report = { querySelectorAll: () => [section, { querySelector: q => q === "h2" ? { textContent: "别的" } : null }] };
-      assert.deepEqual(plain(c.evergreenCompareSources(report)), [{ cls: "常青基金", ratesHtml: "", gapHtml: "<p>S</p><table>T</table>", risks: [], noteHtml: "" }]);
+      assert.deepEqual(plain(c.evergreenCompareSources(report)), [{ cls: "常青基金", ratesHtml: "", gapHtml: "<p>S</p><table>T</table>", risks: [], noteHtml: "", soldHtml: "", trendHtml: "" }]);
       assert.equal(shadow.hidden, true); assert.equal(made.length, 1); assert.ok(made[0].startsWith("afterend") && made[0].includes("已并入「基金」页的「业绩对照」"));
       c.evergreenCompareSources(report); assert.equal(made.length, 1);
       assert.deepEqual(plain(c.evergreenCompareSources(null)), []);
@@ -1186,7 +1205,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       c.evergreenHurdlePlace(rep2, { querySelectorAll: () => [] }, [box]); assert.deepEqual(moved, ["slot", "home"]);
       c.evergreenHurdlePlace(null, null, [box]); assert.deepEqual(plain(c.evergreenHurdleBoxes(null)), []);
       assert.match(html, /if\(head\.section==='cash'\)\{desk\.innerHTML=head\.html\+hold;evergreenHurdlePlace\(report,desk,hurdles\);/);
-      assert.match(html, /if\(head\.section==='compare'\)\{desk\.innerHTML=head\.html\+\(evergreenCompareView\(model\.funds,sources,_evergreenCompareKind\)\|\|/);
+      assert.match(html, /if\(head\.section==='compare'\)\{desk\.innerHTML=head\.html\+\(evergreenCompareView\(model\.funds,sources,_evergreenCompareKind,\{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen\}\)\|\|/);
       assert.equal(c.evergreenCompareSlots([{ cls: "a<" }, null, { cls: "" }], "x"), '<div class="evergreen-compare-hurdle" data-compare-class="a&lt;" hidden></div>'); assert.equal(c.evergreenCompareSlots(null), "");
     }
     assert.equal(c.evergreenCompareView([{ kind: "evergreen", name: "a" }]), ""); assert.equal(c.evergreenCompareView(null), "");
