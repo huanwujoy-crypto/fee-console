@@ -919,7 +919,7 @@ async function calendarBox(saved = {}) {
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); }, removeItem: k => { memory.delete(k); } }, todayStr: () => "2026-11-20", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenOverviewView,evergreenOverview,evergreenSizeWords,evergreenLessonsClean,evergreenLessonsView,evergreenLessons,evergreenCompareSlots,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenOverviewView,evergreenOverview,evergreenSizeWords,evergreenLessonsClean,evergreenLessonsView,evergreenLessons,evergreenCompareSlots,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenAhead,evergreenAheadView,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
   return { c: box.c, memory };
 }
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -955,6 +955,29 @@ test("each purchase lot gets its own lock, fee and deadline", async () => {
   // A soft lock without a fee percentage is not called a fee.
   assert.equal(c.evergreenLotPlan("2026-05-27", { ...quarterly, earlyFeePct: undefined }, today).status, "free");
   // Missing pieces are named, never guessed.
+  // redeem-ahead:v1 — the coming year's notice deadlines by month; monthly funds apart; funds with the same days share a line.
+  {
+    const termsBy = { q1: { frequency: "quarterly", noticeDays: 45, settlementDays: 30, gatePct: 5 }, q2: { frequency: "quarterly", noticeDays: 45, settlementDays: 30, gatePct: 5 }, m1: { frequency: "monthly", noticeDays: 10 }, lk: { frequency: "quarterly", noticeDays: 10, lockupMonths: 12, softLockMonths: 24, earlyFeePct: 2 }, x1: { frequency: "quarterly" } };
+    const list = [{ key: "q1", name: "甲 <b>", lotList: [{ date: "2024-01-01" }] }, { key: "q2", name: "乙", lotList: [] }, { key: "m1", name: "月", lotList: [{ date: "2020-01-01" }] }, { key: "lk", name: "锁", lotList: [{ date: "2026-06-01" }, { date: "2025-05-01" }] }, { key: "x1", name: "缺" }, { key: "none", name: "无" }];
+    const cal = plain(c.evergreenAhead(list, termsBy, "2026-12-08", 12));
+    assert.deepEqual([cal.funds, cal.soon, cal.missing], [4, 2, ["缺", "无"]]);
+    assert.deepEqual(cal.months.map(m => m.ym), ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09", "2027-10", "2027-11"]);
+    // 45 days ahead of 03-31 is 02-14: the two quarterly funds share that line; the December line is the locked fund's and the monthly fund's.
+    assert.deepEqual(cal.months[2].rows, [{ notice: "2027-02-14", dealing: "2027-03-31", cash: "2027-04-30", gate: "5", status: "free", soon: false, names: ["甲 <b>", "乙"] }]);
+    assert.deepEqual(cal.months[0], { ym: "2026-12", count: 1, monthlyCount: 1, first: "2026-12-21", rows: [{ notice: "2026-12-21", dealing: "2026-12-31", cash: "", gate: "", status: "part", soon: true, names: ["锁"] }], monthly: [{ notice: "2026-12-21", dealing: "2026-12-31", cash: "", gate: "", status: "free", soon: true, names: ["月"] }] });
+    // Past the lock-up but inside the charged period it says so; past both it is free.
+    assert.deepEqual(cal.months.flatMap(m => m.rows.filter(r => r.names[0] === "锁").map(r => r.dealing + " " + r.status)), ["2026-12-31 part", "2027-03-31 part", "2027-06-30 fee", "2027-09-30 fee"]);
+    assert.deepEqual(plain(c.evergreenAhead(list, termsBy, "bad", 12)), { months: [], missing: [], soon: 0, funds: 0 }); assert.deepEqual(plain(c.evergreenAhead(null, null, "2026-12-08")).months, []);
+    const view = c.evergreenAheadView(cal, { open: false, month: null });
+    assert.ok(view.startsWith('<details class="fund-actual-list evergreen-ahead"><summary>赎回日程 · 未来 12 个月 · 14 天内截止 2 只</summary><details class="evergreen-ahead-month" data-evergreen-ahead-month="2026-12" open><summary><span>2026-12</span><span>最早截止 12-21</span><span>1 只 · 每月 1 只</span></summary>'));
+    assert.ok(view.includes('<tr data-soon="true"><td>12-21</td><th scope="row">锁<small>部分锁定</small></th><td>12-31</td><td>未知</td><td>-</td></tr><tr class="evergreen-overview-group"><th colspan="5" scope="colgroup">每月可赎 · 1 只</th></tr><tr data-soon="true"><td>12-21</td><th scope="row">月</th>'));
+    assert.ok(view.includes('<tr><td>02-14</td><th scope="row">甲 &lt;b&gt;、乙</th><td>03-31</td><td>04-30</td><td>5%</td></tr>') && view.includes("条款不足，排不进日程：缺、无。") && view.includes("以基金文件和平台通知为准") && !view.includes("data-evergreen-ahead-only"));
+    const picked = c.evergreenAheadView(cal, { open: true, month: "2027-02", only: true });
+    assert.ok(picked.startsWith('<details class="fund-actual-list evergreen-ahead" open>') && picked.includes('data-evergreen-ahead-month="2027-02" open>') && !picked.includes('data-evergreen-ahead-month="2026-12" open>') && picked.includes('<button type="button" data-evergreen-ahead-only="1" aria-pressed="true">只看准备赎回</button>'));
+    assert.equal(c.evergreenAheadView({ months: [], missing: [], soon: 0, funds: 0 }, {}), ""); assert.equal(c.evergreenAheadView(null), "");
+    // Wiring: above the fund list, what is open stays open, and the funds already being redeemed are left out.
+    assert.ok(html.includes("desk.innerHTML=head.html+aheadHtml+evergreenDeskView(") && html.includes("model.funds.filter(f=>f.label?.state!=='redeeming'&&") && html.includes("else if(has('evergreen-ahead'))_evergreenAheadOpen=el.open;") && html.includes(".evergreen-desk>.evergreen-ahead+h2{display:none}"));
+  }
   assert.equal(c.evergreenLotPlan("2024-08-31", { frequency: "quarterly" }, today).status, "no-terms");
   assert.equal(c.evergreenLotPlan("2024-08-31", null, today).status, "no-terms");
   assert.equal(c.evergreenLotPlan("", quarterly, today).status, "no-date"); assert.equal(c.evergreenLotPlan("2024-13-01", quarterly, today).status, "no-date");
