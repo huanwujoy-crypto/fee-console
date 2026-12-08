@@ -919,7 +919,7 @@ async function calendarBox(saved = {}) {
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); }, removeItem: k => { memory.delete(k); } }, todayStr: () => "2026-11-20", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenOverviewView,evergreenOverview,evergreenSizeWords,evergreenCompareSlots,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenOverviewView,evergreenOverview,evergreenSizeWords,evergreenLessonsClean,evergreenLessonsView,evergreenLessons,evergreenCompareSlots,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
   return { c: box.c, memory };
 }
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -1168,6 +1168,16 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.ok(view("risk").includes('<td>-4.2%</td><td>3／20</td><td>申请 9% &lt;b&gt;</td></tr><tr><th scope="row">空</th><td>-</td><td>-</td><td>-</td></tr><tr><th scope="row">走了<br><small>已清仓</small></th><td>-9.5%</td><td>7／30</td><td>-</td></tr></tbody>'));
       assert.ok(!view("risk").includes("别类") && !view("risk").includes("未兑付") && view("x").includes('aria-pressed="true">条款') && view("risk", true).startsWith('<details class="fund-actual-list evergreen-compare-notes evergreen-overview" open><summary>基金一览 · 2 只'));
       assert.equal(c.evergreenOverviewView([{ kind: "hedge", name: "别类" }], [], "常青基金", "terms"), "");
+      // two-sides:v1 — the pack's hand-written list for the class on show: cleaned on the way in, laid out as it came, judged by nobody here.
+      const lessons = c.evergreenLessonsClean([{ cls: "常青基金", asOf: "2026-12-08", lead: "一句 <b>", barsTitle: "年化", bars: [{ label: "我们", text: "5.0%", width: 50, own: true }, { label: "指数", text: "10.0%", width: 100 }, { label: "坏", text: "x", width: 101 }, { text: "无名" }],
+        points: [{ claim: "更稳", mark: "half", general: "研究说", ours: "我们见" }, { claim: "更高", mark: "no", ours: "没有" }, { claim: "乱", mark: "maybe", general: "g" }, { claim: "", general: "g" }, { claim: "空" }], open: ["还要多久", 3, ""] }, { cls: "别的", points: [{ claim: "a", general: "b" }] }, { cls: "对冲基金", points: [] }, null]);
+      assert.equal(lessons.length, 1); assert.deepEqual(lessons[0].points.map(q => q.mark), ["half", "no", "half"]); assert.deepEqual(lessons[0].bars.map(b => b.width), [50, 100, 0]); assert.deepEqual(plain(lessons[0].open), ["还要多久"]);
+      const sides = c.evergreenLessonsView(lessons, "常青基金", true);
+      assert.ok(sides.startsWith('<details class="fund-actual-list evergreen-lessons" open><summary>两面看 · 3 个说法：0 支持 · 2 一半 · 1 不支持</summary><p class="evergreen-lessons-lead">一句 &lt;b&gt;</p><div class="evergreen-lessons-bars"><h4>年化</h4><div data-own="true"><span>我们</span><span class="evergreen-mix-track"><i style="width:50%"></i></span><b>5.0%</b></div>'));
+      assert.ok(sides.includes('<li data-mark="no"><div><strong>更高</strong><i>数据不支持</i></div><p><span>我们</span>没有</p></li>') && sides.includes('<h4>还没有答案</h4><ul class="evergreen-lessons-open"><li>还要多久</li></ul>') && sides.includes("人工整理于 2026-12-08") && sides.includes("不构成投资建议"));
+      assert.equal(c.evergreenLessonsView(lessons, "对冲基金", true), ""); assert.equal(c.evergreenLessonsView(undefined, "常青基金"), ""); assert.ok(!c.evergreenLessonsView(lessons, "常青基金").includes(" open>"));
+      const withSides = c.evergreenCompareView([], [{ cls: "常青基金", ratesHtml: "<table id=r1></table>" }], "常青基金", { lessons });
+      assert.ok(withSides.indexOf("两面看") > 0 && withSides.indexOf("两面看") < withSides.indexOf("id=r1") && !c.evergreenCompareView([], [{ cls: "常青基金", ratesHtml: "<table id=r1></table>" }], "常青基金").includes("两面看"));
       // By strategy, the largest first, with the sold funds as a last group; the size reads the same way for every fund.
       const packed = tab => c.evergreenOverviewView([{ kind: "evergreen", name: "小", strategy: "乙类", amount: "USD 100.00" }, { kind: "evergreen", name: "大", strategy: "甲类", amount: "USD 900.00" }, { kind: "evergreen", name: "无", amount: "USD 1.00" }], [{ name: "走了", draw: -9.5, down: 7, steps: 30, held: false }], "常青基金", tab);
       assert.ok(packed("terms").includes('<tbody><tr class="evergreen-overview-group"><th colspan="4" scope="colgroup">甲类 · 1 只</th></tr><tr><th scope="row">大</th>') && packed("terms").indexOf("乙类 · 1 只") < packed("terms").indexOf("未分类 · 1 只") && !packed("terms").includes("已清仓"));
@@ -1213,7 +1223,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       c.evergreenHurdlePlace(rep2, { querySelectorAll: () => [] }, [box]); assert.deepEqual(moved, ["slot", "home"]);
       c.evergreenHurdlePlace(null, null, [box]); assert.deepEqual(plain(c.evergreenHurdleBoxes(null)), []);
       assert.match(html, /if\(head\.section==='cash'\)\{desk\.innerHTML=head\.html\+hold;evergreenHurdlePlace\(report,desk,hurdles\);/);
-      assert.match(html, /if\(head\.section==='compare'\)\{desk\.innerHTML=head\.html\+\(evergreenCompareView\(model\.funds,sources,_evergreenCompareKind,\{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen\}\)\|\|/);
+      assert.match(html, /if\(head\.section==='compare'\)\{desk\.innerHTML=head\.html\+\(evergreenCompareView\(model\.funds,sources,_evergreenCompareKind,\{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen,lessons:evergreenLessons\(\),lessonsOpen:_evergreenLessonsOpen\}\)\|\|/);
       assert.equal(c.evergreenCompareSlots([{ cls: "a<" }, null, { cls: "" }], "x"), '<div class="evergreen-compare-hurdle" data-compare-class="a&lt;" hidden></div>'); assert.equal(c.evergreenCompareSlots(null), "");
     }
     assert.equal(c.evergreenCompareView([{ kind: "evergreen", name: "a" }]), ""); assert.equal(c.evergreenCompareView(null), "");
@@ -1265,6 +1275,10 @@ test("one pack may carry terms, profiles, labels and the reading list, and the p
   // A later pack for one fund leaves the others and the reading list as they were.
   c.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [{ key: "P|Z", profile: { summary: "z" } }] }));
   assert.deepEqual(Object.keys(plain(c.evergreenProfiles())).sort(), ["P|A", "P|Z"]); assert.equal(c.evergreenReading().length, 1);
+  // two-sides:v1 — the pack may also carry the hand-written two-sides list; a later pack without one leaves it alone.
+  assert.equal(c.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [], lessons: [{ cls: "对冲基金", points: [{ claim: "更稳", general: "g" }] }] })), "已导入 两面要点 1 类。");
+  c.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [{ key: "P|Z", profile: { summary: "z" } }] }));
+  assert.equal(c.evergreenLessons()[0].cls, "对冲基金"); assert.equal(c.evergreenPackBuild([], {}, {}, "2026-12-08", {}, [], c.evergreenLessons()).lessons.length, 1);
   // The export carries profiles and the reading list back out, still without any amount.
   const out = c.evergreenPackBuild([{ key: "P|A", name: "A", platform: "P", strategy: "S", amount: "USD 123.45", lotList: [] }], {}, {}, "2026-11-20", c.evergreenProfiles(), c.evergreenReading());
   assert.equal(out.funds[0].profile.size, "US$6.9bn"); assert.equal(out.funds[0].links, undefined); assert.equal(out.funds[0].assessment.sections.length, 1); assert.equal(out.funds[0].profile.assessment, undefined); assert.equal(out.funds[0].updates.length, 3); assert.equal(out.reading.length, 1);
