@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.118">
+<meta name="fee-console-build" content="4.10.119">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -203,7 +203,7 @@ section.pane{display:none} section.pane.on{display:block}
 .evergreen-ladder-title{font-size:12px;margin:14px 0 4px;color:var(--ink-2);font-weight:600}.evergreen-ladder li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 0;font-size:12px}.evergreen-ladder-quarter{color:var(--ink-2);font-variant-numeric:tabular-nums}.evergreen-ladder-track{display:flex;height:10px;background:var(--line);border-radius:5px;overflow:hidden}.evergreen-ladder-track i{display:block;height:100%}.evergreen-free{background:#3f9a78}.evergreen-later{margin:4px 0 2px;border-top:1px solid var(--grid)}.evergreen-later>summary{padding:10px 0;font-size:13px;color:var(--ink-1);cursor:pointer}.evergreen-later>ul{margin-top:0}.evergreen-ladder-amount{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap}.evergreen-ladder-amount small{font-size:10px;color:var(--ink-2)}
 .evergreen-terms{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:4px 0 8px}.evergreen-terms div{min-width:0}.evergreen-terms dt{font-size:10px;color:var(--ink-2)}.evergreen-terms dd{margin:0;font-size:12px;overflow-wrap:anywhere}.evergreen-lot-plans li{display:flex;flex-direction:column;gap:2px;padding:6px 0 6px 10px;border-left:2px solid var(--grid);font-size:12px}.evergreen-lot-plans li+li{margin-top:6px}.evergreen-lot-plans strong{font-weight:600}.evergreen-lot-plans strong[data-status="locked"]{color:#c8553d}.evergreen-lot-plans strong[data-status="fee"]{color:#b07a16}.evergreen-lot-plans small{font-size:11px;color:var(--ink-2)}
 #p-ratio .evergreen-pack{margin-top:14px;border-top:1px solid var(--grid)}.evergreen-sheet input{font-size:16px}.evergreen-pack-text{width:100%;margin-top:8px;font:16px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--border);border-radius:9px;padding:8px;background:var(--surface-1);color:var(--ink-1);box-sizing:border-box}
-.evergreen-summary{font-size:13px;line-height:1.6;margin:0 0 6px}#p-ratio .evergreen-peers{margin:10px 0 0;border-top:1px solid var(--grid)}#p-ratio .evergreen-peers>summary{padding:10px 0 6px;font-size:13px;color:var(--series-1);cursor:pointer}#p-ratio .evergreen-peers table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;line-height:1.45;margin:4px 0}#p-ratio .evergreen-peers th,#p-ratio .evergreen-peers td{width:auto;padding:6px 5px;border:0;border-top:1px solid var(--grid);text-align:left;vertical-align:top;font-weight:400;color:var(--ink-1);overflow-wrap:anywhere;white-space:normal}#p-ratio .evergreen-peers thead th{border-top:0;font-weight:600}#p-ratio .evergreen-peers tr>th:first-child{width:21%;color:var(--ink-2)}#p-ratio .evergreen-peers [data-own="true"]{background:rgba(127,127,127,.1)}#p-ratio .evergreen-compare-risk th:nth-child(2){width:13%}#p-ratio .evergreen-compare-risk th:nth-child(3){width:14%}#p-ratio .evergreen-compare-risk th:nth-child(4){width:30%}.fund-hurdle-whole{gap:0;border:1px solid var(--border);border-radius:10px;padding:2px 10px}.fund-hurdle-whole>div{border:0;border-top:1px solid var(--border);border-radius:0;padding:7px 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px}.fund-hurdle-whole>div:first-child{border-top:0}.fund-hurdle-whole span{font-size:12px}.fund-hurdle-whole b{font-size:14px;text-align:right}.fund-hurdle-whole small{flex-basis:100%}.evergreen-group{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--ink-2);margin:14px 0 2px;padding:0 0 4px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}.evergreen-list>.evergreen-group:first-child{margin-top:4px}.fund-actual-table th:first-child,.fund-actual-table td:first-child{width:auto}.fund-actual-table th:not(:first-child){width:21%}.fund-actual-table td b{font-weight:600}.ratio-shadow-moved{font-size:12px;color:var(--ink-2);margin:8px 0 0}.evergreen-sheet h4{font-size:11px;font-weight:600;color:var(--ink-2);margin:12px 0 4px}.evergreen-mix,.evergreen-updates,.evergreen-links,.evergreen-reading{list-style:none;margin:0;padding:0}.evergreen-mix li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:12px;padding:3px 0}.evergreen-mix li>span:first-child{min-width:0;overflow-wrap:anywhere}.evergreen-mix-track{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.evergreen-mix-track i{display:block;height:100%;background:var(--series-1);border-radius:3px}.evergreen-mix b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.evergreen-summary{font-size:13px;line-height:1.6;margin:0 0 6px}#p-ratio .evergreen-peers{margin:10px 0 0;border-top:1px solid var(--grid)}#p-ratio .evergreen-peers>summary{padding:10px 0 6px;font-size:13px;color:var(--series-1);cursor:pointer}#p-ratio .evergreen-peers table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;line-height:1.45;margin:4px 0}#p-ratio .evergreen-peers th,#p-ratio .evergreen-peers td{width:auto;padding:6px 5px;border:0;border-top:1px solid var(--grid);text-align:left;vertical-align:top;font-weight:400;color:var(--ink-1);overflow-wrap:anywhere;white-space:normal}#p-ratio .evergreen-peers thead th{border-top:0;font-weight:600}#p-ratio .evergreen-peers tr>th:first-child{width:21%;color:var(--ink-2)}#p-ratio .evergreen-peers [data-own="true"]{background:rgba(127,127,127,.1)}#p-ratio .evergreen-compare-risk th:nth-child(2){width:13%}#p-ratio .evergreen-compare-risk th:nth-child(3){width:14%}#p-ratio .evergreen-compare-risk th:nth-child(4){width:30%}.fund-hurdle-whole{gap:0;border:1px solid var(--border);border-radius:10px;padding:2px 10px}.fund-hurdle-whole>div{border:0;border-top:1px solid var(--border);border-radius:0;padding:7px 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px}.fund-hurdle-whole>div:first-child{border-top:0}.fund-hurdle-whole span{font-size:12px}.fund-hurdle-whole b{font-size:14px;text-align:right}.fund-hurdle-whole small{flex-basis:100%}.evergreen-group{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--ink-2);margin:14px 0 2px;padding:0 0 4px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}.evergreen-list>.evergreen-group:first-child{margin-top:4px}.fund-actual-table th:first-child,.fund-actual-table td:first-child{width:auto}.fund-actual-table th:not(:first-child){width:21%}.fund-actual-table td b{font-weight:600}.ratio-shadow-moved{font-size:12px;color:var(--ink-2);margin:8px 0 0}.evergreen-sheet h4{font-size:11px;font-weight:600;color:var(--ink-2);margin:12px 0 4px}.evergreen-mix,.evergreen-updates,.evergreen-links,.evergreen-reading{list-style:none;margin:0;padding:0}.evergreen-lessons-lead{font-size:13px;line-height:1.55;margin:2px 0 10px}.evergreen-lessons h4{font-size:12px;font-weight:600;color:var(--ink-2);margin:12px 0 4px}.evergreen-lessons-bars>div{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:12px;padding:3px 0}.evergreen-lessons-bars>div>span:first-child{min-width:0;overflow-wrap:anywhere}.evergreen-lessons-bars b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}.evergreen-lessons-bars .evergreen-mix-track i{background:var(--ink-2)}.evergreen-lessons-bars [data-own] .evergreen-mix-track i{background:var(--series-1)}.evergreen-lessons-bars [data-own]>span:first-child,.evergreen-lessons-bars [data-own] b{font-weight:600}.evergreen-lessons-list,.evergreen-lessons-open{list-style:none;margin:0;padding:0}.evergreen-lessons-list li{padding:9px 0;border-top:1px solid var(--grid)}.evergreen-lessons-list li>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.evergreen-lessons-list strong{font-size:13px;font-weight:600;min-width:0}.evergreen-lessons-list i{flex:none;font-style:normal;font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid var(--border);color:var(--ink-2)}.evergreen-lessons-list [data-mark=yes] i{color:var(--good-text);border-color:currentColor}.evergreen-lessons-list [data-mark=no] i{color:var(--critical);border-color:currentColor}.evergreen-lessons-list p{display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px;font-size:12px;line-height:1.5;margin:4px 0 0}.evergreen-lessons-list p span{font-size:11px;color:var(--ink-2)}.evergreen-lessons-open li{font-size:12px;line-height:1.5;padding:3px 0 3px 12px;position:relative}.evergreen-lessons-open li::before{content:'?';position:absolute;left:0;color:var(--ink-2)}.evergreen-mix li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:12px;padding:3px 0}.evergreen-mix li>span:first-child{min-width:0;overflow-wrap:anywhere}.evergreen-mix-track{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.evergreen-mix-track i{display:block;height:100%;background:var(--series-1);border-radius:3px}.evergreen-mix b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
 .evergreen-updates li{display:flex;flex-direction:column;gap:2px;padding:6px 0 6px 10px;border-left:2px solid var(--grid);font-size:12px;line-height:1.55}.evergreen-updates li+li{margin-top:6px}.evergreen-updates b{font-weight:600;font-variant-numeric:tabular-nums}.evergreen-updates small,.evergreen-reading small{font-size:11px;color:var(--ink-2)}.evergreen-links li{padding:2px 0}.evergreen-links a,.evergreen-reading a{display:inline-block;padding:6px 0;font-size:13px;color:var(--series-1);text-decoration:underline;overflow-wrap:anywhere}
 .evergreen-reading li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--grid)}.evergreen-reading a{font-weight:600;padding:2px 0}.evergreen-reading p{font-size:12px;line-height:1.55;margin:2px 0}.evergreen-tags{display:flex;flex-wrap:wrap;gap:4px}.evergreen-tags i{font-style:normal;font-size:10px;padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--ink-2)}
 .evergreen-sub,.evergreen-meta{font-size:12px;color:var(--ink-2);line-height:1.6;margin:4px 0}.evergreen-filter{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;scrollbar-width:none}.evergreen-filter button,.evergreen-states button{flex:none;font:inherit;font-size:12px;color:var(--ink-2);background:var(--chip);border:1px solid transparent;border-radius:999px;padding:6px 12px;min-height:32px;cursor:pointer}.evergreen-filter button[aria-pressed="true"],.evergreen-states button[aria-pressed="true"]{color:var(--ink-1);border-color:var(--series-1);font-weight:600}
@@ -1214,7 +1214,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.118";
+const UI_VERSION_LABEL=" · v4.10.119";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4110,7 +4110,7 @@ function createRatioSnapshotCore(ratioCore,exposureCore,sourceFactory,parseJson,
 // factual updates, links to the owner's own filed documents, and a reading list of public commentary. All of it
 // arrives in the terms pack, prepared from the funds' own reports, and stays on this device. Nothing is fetched;
 // a link only opens when the owner taps it. Missing pieces are simply not shown.
-const EVERGREEN_PROFILE_KEY='feeConsole.evergreen.profile.v1',EVERGREEN_READING_KEY='feeConsole.evergreen.reading.v1';
+const EVERGREEN_PROFILE_KEY='feeConsole.evergreen.profile.v1',EVERGREEN_READING_KEY='feeConsole.evergreen.reading.v1',EVERGREEN_LESSONS_KEY='feeConsole.evergreen.lessons.v1';
 function evergreenText(v,max){return typeof v==='string'&&v.trim()?v.trim().slice(0,max):'';}
 // Only plain https links, so a pasted pack cannot plant a script or a local address behind a title.
 function evergreenUrl(v){
@@ -4162,6 +4162,28 @@ function evergreenProfiles(){
   return Object.fromEntries(Object.entries(v).map(([k,r])=>[k,evergreenProfileClean({profile:r,updates:r?.updates,assessment:r?.assessment})]).filter(([,r])=>Object.keys(r).length));
 }
 function evergreenReading(){return evergreenReadingClean(evergreenStored(EVERGREEN_READING_KEY,[]));}
+// two-sides:v1 (owner request 2026-12-08) — what these funds are sold on, set beside what the research says and what the
+// owner's own holdings have shown: one short list for each class. The words, the marks and the bars all arrive in the
+// pack, written by hand and dated; the page lays them out and judges nothing. Not advice.
+function evergreenLessonsClean(list){
+  const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';
+  return (Array.isArray(list)?list:[]).map(x=>({cls:['常青基金','对冲基金'].includes(x?.cls)?x.cls:'',asOf:day(x?.asOf),lead:evergreenText(x?.lead,90),
+    points:(Array.isArray(x?.points)?x.points:[]).map(q=>({claim:evergreenText(q?.claim,24),mark:['yes','half','no'].includes(q?.mark)?q.mark:'half',general:evergreenText(q?.general,110),ours:evergreenText(q?.ours,110)})).filter(q=>q.claim&&(q.general||q.ours)).slice(0,8),
+    barsTitle:evergreenText(x?.barsTitle,50),bars:(Array.isArray(x?.bars)?x.bars:[]).map(b=>({label:evergreenText(b?.label,24),text:evergreenText(b?.text,12),width:Number.isInteger(b?.width)&&b.width>=0&&b.width<=100?b.width:0,own:b?.own===true})).filter(b=>b.label&&b.text).slice(0,6),
+    open:(Array.isArray(x?.open)?x.open:[]).map(t=>evergreenText(t,90)).filter(Boolean).slice(0,4)})).filter(x=>x.cls&&x.points.length).slice(0,2);
+}
+function evergreenLessons(){return evergreenLessonsClean(evergreenStored(EVERGREEN_LESSONS_KEY,[]));}
+function evergreenLessonsView(list,cls,open){
+  const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const x=(Array.isArray(list)?list:[]).find(l=>l&&l.cls===cls);if(!x)return '';
+  const MARK={yes:'数据支持',half:'一半',no:'数据不支持'},count=k=>x.points.filter(q=>q.mark===k).length;
+  return '<details class="fund-actual-list evergreen-lessons"'+(open?' open':'')+'><summary>两面看 · '+x.points.length+' 个说法：'+count('yes')+' 支持 · '+count('half')+' 一半 · '+count('no')+' 不支持</summary>'
+    +(x.lead?'<p class="evergreen-lessons-lead">'+e(x.lead)+'</p>':'')
+    +(x.bars.length?'<div class="evergreen-lessons-bars">'+(x.barsTitle?'<h4>'+e(x.barsTitle)+'</h4>':'')+x.bars.map(b=>'<div'+(b.own?' data-own="true"':'')+'><span>'+e(b.label)+'</span><span class="evergreen-mix-track"><i style="width:'+b.width+'%"></i></span><b>'+e(b.text)+'</b></div>').join('')+'</div>':'')
+    +'<ul class="evergreen-lessons-list">'+x.points.map(q=>'<li data-mark="'+q.mark+'"><div><strong>'+e(q.claim)+'</strong><i>'+MARK[q.mark]+'</i></div>'+(q.general?'<p><span>研究</span>'+e(q.general)+'</p>':'')+(q.ours?'<p><span>我们</span>'+e(q.ours)+'</p>':'')+'</li>').join('')+'</ul>'
+    +(x.open.length?'<h4>还没有答案</h4><ul class="evergreen-lessons-open">'+x.open.map(t=>'<li>'+e(t)+'</li>').join('')+'</ul>':'')
+    +'<p class="evergreen-meta">人工整理'+(x.asOf?'于 '+e(x.asOf):'')+'，不随发布更新；最新读数看下面各表。「研究」为公开研究的常见结论，未逐条重新查证。只陈列事实与两面，不构成投资建议。</p></details>';
+}
 // fund-tabs:v1 — the same content in the pieces the sheet's tabs show; evergreenProfileView joins them in the old order.
 function evergreenProfileParts(record,own,kind){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4333,10 +4355,10 @@ function evergreenTermsView(fund,terms,today){
   return '<dl class="evergreen-terms">'+facts+'</dl>'+(t.note?'<p class="evergreen-meta">'+e(t.note)+'</p>':'')+'<ul class="evergreen-lot-plans">'+lots+'</ul><p class="evergreen-meta">'+(t.source?'出处：'+e(t.source):'出处未填')+(t.asOf?' · 截至 '+e(t.asOf):'')+' · 以基金文件和平台通知为准</p>';
 }
 // The terms pack: one text the owner copies out, has filled in from the fund documents, and pastes back.
-function evergreenPackBuild(rows,termsByKey,labels,today,profiles,reading){
+function evergreenPackBuild(rows,termsByKey,labels,today,profiles,reading,lessons){
   const record=k=>{const {updates,assessment,...profile}=profiles?.[k]||{};return {...(Object.keys(profile).length?{profile}:{}),...(updates?{updates}:{}),...(assessment?{assessment}:{})};};
   return {schema:EVERGREEN_PACK_SCHEMA,exportedAt:today,funds:(rows||[]).map(r=>({key:r.key,...(r.kind?{kind:r.kind}:{}),name:r.name,platform:r.platform,strategy:r.strategy,purchases:(r.lotList||[]).map(l=>l.date).filter(Boolean),
-    terms:termsByKey?.[r.key]||{},label:evergreenLabelClean(labels?.[r.key]),...record(r.key)})),...(reading?.length?{reading}:{})};
+    terms:termsByKey?.[r.key]||{},label:evergreenLabelClean(labels?.[r.key]),...record(r.key)})),...(reading?.length?{reading}:{}),...(lessons?.length?{lessons}:{})};
 }
 // Pure: pasted text in, cleaned terms and labels out, or a reason. Funds are matched by their exact key only.
 function evergreenPackRead(text){
@@ -4348,7 +4370,7 @@ function evergreenPackRead(text){
     const t=evergreenTermsClean(fund.terms),l=evergreenLabelClean(fund.label),p=evergreenProfileClean(fund);
     if(Object.keys(t).length)terms[fund.key]=t;if(l.state||l.note||l.reviewBy)labels[fund.key]=l;if(Object.keys(p).length)profiles[fund.key]=p;
   }
-  return {ok:true,terms,labels,profiles,reading:evergreenReadingClean(pack.reading),funds:pack.funds.length};
+  return {ok:true,terms,labels,profiles,reading:evergreenReadingClean(pack.reading),lessons:evergreenLessonsClean(pack.lessons),funds:pack.funds.length};
 }
 function evergreenPackView(open,message){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4369,16 +4391,17 @@ function evergreenPackApply(text,remote){
   try{if(count(read.terms))store.setItem(EVERGREEN_TERMS_KEY,JSON.stringify(merge(evergreenTerms(),read.terms)));
     if(count(read.labels)){store.setItem(EVERGREEN_KEY,JSON.stringify({...evergreenLabels(),...read.labels}));if(typeof evergreenSyncTouch==='function')evergreenSyncTouch({labels:Object.keys(read.labels)});}
     if(count(read.profiles))store.setItem(EVERGREEN_PROFILE_KEY,JSON.stringify(merge(evergreenProfiles(),read.profiles)));
-    if(read.reading.length)store.setItem(EVERGREEN_READING_KEY,JSON.stringify(read.reading));}catch{return '本机无法保存';}
+    if(read.reading.length)store.setItem(EVERGREEN_READING_KEY,JSON.stringify(read.reading));
+    if(read.lessons.length)store.setItem(EVERGREEN_LESSONS_KEY,JSON.stringify(read.lessons));}catch{return '本机无法保存';}
   // Say what arrived, in the owner's words; a pack may carry any mix of the four.
-  const parts=[count(read.terms)?matched+' 只基金的条款':'',count(read.profiles)?count(read.profiles)+' 只基金的资料':'',count(read.labels)?count(read.labels)+' 只基金的状态':'',read.reading.length?'阅读清单 '+read.reading.length+' 篇':''].filter(Boolean);
+  const parts=[count(read.terms)?matched+' 只基金的条款':'',count(read.profiles)?count(read.profiles)+' 只基金的资料':'',count(read.labels)?count(read.labels)+' 只基金的状态':'',read.reading.length?'阅读清单 '+read.reading.length+' 篇':'',read.lessons.length?'两面要点 '+read.lessons.length+' 类':''].filter(Boolean);
   return (parts.length?'已导入 '+parts.join('、'):'文本里没有可导入的内容')+(unmatched?'；另有 '+unmatched+' 只的名称与当前持仓对不上，已保存但不会显示':'')+'。';
 }
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('click',async event=>{
   const button=event.target?.closest?.('[data-evergreen-pack]');if(!button)return;
   const area=button.closest('.evergreen-pack')?.querySelector('[data-evergreen-pack-text]');_evergreenPackOpen=true;
   if(button.getAttribute('data-evergreen-pack')==='export'){
-    const text=JSON.stringify(evergreenPackBuild(_evergreenRows,evergreenTerms(),evergreenLabels(),todayStr(),evergreenProfiles(),evergreenReading()),null,1);
+    const text=JSON.stringify(evergreenPackBuild(_evergreenRows,evergreenTerms(),evergreenLabels(),todayStr(),evergreenProfiles(),evergreenReading(),evergreenLessons()),null,1);
     let copied=false;try{await navigator.clipboard.writeText(text);copied=true;}catch{}
     _evergreenPackMessage=copied?'清单已复制，可以粘贴到别处。':'无法自动复制，清单已放在下面的文本框里，请手动全选复制。';
     renderEvergreenDesk(document.getElementById('ratioContent'));
@@ -4654,6 +4677,7 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function')
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('toggle',event=>{
   const el=event.target,has=name=>el?.classList?.contains(name);
   if(has('evergreen-overview'))_evergreenOverviewOpen=el.open;
+  if(has('evergreen-lessons'))_evergreenLessonsOpen=el.open;
   else if(has('evergreen-cash'))_evergreenCashOpen=el.open;
   else if(has('evergreen-month')){const ym=el.getAttribute('data-evergreen-month')||'';if(el.open)_evergreenCashMonth=ym;else if(_evergreenCashMonth===ym)_evergreenCashMonth='';}
   else if(has('evergreen-redeem-more')){const id=el.closest('.evergreen-redeem')?.getAttribute('data-redeem-id')||'';if(el.open)_evergreenRedeemMore=id;else if(_evergreenRedeemMore===id)_evergreenRedeemMore='';}
@@ -4670,7 +4694,7 @@ const EVERGREEN_STATES=[['hold','持有'],['watch','观察'],['prepare','准备�
 // fund-tabs:v1 (owner request 2026-11-24) — one fund's sheet is cut into tabs, so nothing needs scrolling to reach.
 const EVERGREEN_TABS=[['status','状态'],['position','持仓'],['terms','条款'],['profile','概况'],['mix','分布'],['news','动态'],['assessment','评估']];
 const EVERGREEN_KEY='feeConsole.evergreen.labels.v1';
-let _ratioView='all',_evergreenFilter='all',_evergreenKind='all',_evergreenTab='status',_evergreenSection='funds',_evergreenCompareKind='',_evergreenOverviewTab='terms',_evergreenOverviewOpen=false;const _evergreenOpen=new Set();
+let _ratioView='all',_evergreenFilter='all',_evergreenKind='all',_evergreenTab='status',_evergreenSection='funds',_evergreenCompareKind='',_evergreenOverviewTab='terms',_evergreenOverviewOpen=false,_evergreenLessonsOpen=false;const _evergreenOpen=new Set();
 function setRatioView(view){
   _ratioView=view==='evergreen'?'evergreen':'all';
   const pane=typeof document!=='undefined'&&document.getElementById('p-ratio');if(pane)pane.setAttribute('data-view',_ratioView);
@@ -4790,6 +4814,7 @@ function evergreenCompareView(funds,sources,cls,ui){
     const shown=(parts.find(x=>x.cls===cls)||parts[0]).cls,x=parts.find(p=>p.cls===shown);
     return '<div class="evergreen-compare">'
       +(parts.length>1?'<div class="evergreen-filter evergreen-compare-kind" role="group" aria-label="按类别">'+parts.map(p=>'<button type="button" data-evergreen-compare="'+e(p.cls)+'" aria-pressed="'+String(p.cls===shown)+'">'+e(p.cls)+'</button>').join('')+'</div>':'')
+      +(typeof evergreenLessonsView==='function'?evergreenLessonsView(ui?.lessons,shown,ui?.lessonsOpen):'')
       +'<p class="evergreen-meta">模拟：同样的钱，同一天买卖标普 500。随发布更新，不构成投资建议。</p>'
       +(x.ratesHtml||'')
       +(x.trendHtml?'<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend">'+x.trendHtml+'</div><p class="evergreen-meta">含已清仓。点图上任一月看数字。月与月之间按基金净值估算；基金净值按月更新，所以以月为单位。</p></details>':'')
@@ -4883,7 +4908,7 @@ function renderEvergreenDesk(root){
   if(typeof cashArrivalMount==='function')try{cashArrivalMount(report,rows);}catch{}
   const head=evergreenSectionView(_evergreenSection,cashHtml);desk.setAttribute('data-evergreen-part',head.section);
   if(head.section==='cash'){desk.innerHTML=head.html+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
-  if(head.section==='compare'){desk.innerHTML=head.html+(evergreenCompareView(model.funds,sources,_evergreenCompareKind,{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen})||'<p class="evergreen-meta">这份快照还没有对照读数，下次发布后显示。</p>');evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
+  if(head.section==='compare'){desk.innerHTML=head.html+(evergreenCompareView(model.funds,sources,_evergreenCompareKind,{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen,lessons:evergreenLessons(),lessonsOpen:_evergreenLessonsOpen})||'<p class="evergreen-meta">这份快照还没有对照读数，下次发布后显示。</p>');evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
   desk.innerHTML=head.html+evergreenDeskView(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'')+hold+evergreenReadingView(evergreenReading())+evergreenRemoteView(evergreenStored(EVERGREEN_REMOTE_KEY,{}))+(typeof evergreenSyncView==='function'?evergreenSyncView(evergreenSyncStamps(),_evergreenSyncNote):'')+evergreenPackView(_evergreenPackOpen,_evergreenPackMessage);
   evergreenHurdlePlace(report,desk,hurdles);
   _evergreenRows=rows;
