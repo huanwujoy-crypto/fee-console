@@ -463,9 +463,13 @@ export function createOfficialRatioSourceCore(){
         for(const [i,f]of it.flows.entries())if(!exact(f,['date','cents'])||!date(f.date)||f.date>it.to||i>0&&f.date<it.flows[i-1].date||!Number.isSafeInteger(f.cents)||f.cents===0||Math.abs(f.cents)>1e14||!known(f.date))fail();
         if(it.flows[0].cents<0||!known(next(it.to)))fail();
         for(const [i,p]of it.prices.entries())if(!Array.isArray(p)||p.length!==2||!date(p[0])||p[0]>c.asOf||i>0&&p[0]<=it.prices[i-1][0]||typeof p[1]!=='number'||!Number.isFinite(p[1])||p[1]<=0||p[1]>1e12)fail();
-        const x={category:it.category,flows:it.flows,to:it.to,bookCents:held?cents(rowOf.get(it.sourceRow).valueUSD):0,endCents:(held?cents(rowOf.get(it.sourceRow).valueUSD):0)+it.payoutCents,put:it.flows.reduce((n,f)=>n+Math.max(0,f.cents),0)},r=rates([x]),b=beta(it.prices),k=priceRisk(it.prices,it.flows[0].date);
+        const x={category:it.category,flows:it.flows,to:it.to,prices:it.prices,payoutCents:it.payoutCents,bookCents:held?cents(rowOf.get(it.sourceRow).valueUSD):0,endCents:(held?cents(rowOf.get(it.sourceRow).valueUSD):0)+it.payoutCents,put:it.flows.reduce((n,f)=>n+Math.max(0,f.cents),0)},r=rates([x]),b=beta(it.prices),k=priceRisk(it.prices,it.flows[0].date);
         if(!Number.isSafeInteger(x.endCents))fail();
-        if(r)built.push({...x,held,out:{held,account:it.account,name:it.name,securityCode:it.securityCode,from:it.flows[0].date,to:it.to,rateBp:r,...(b||{}),...(k||{})}});
+        // sold-gap:v1 (owner request 2026-12-08) — a sold fund's money beside the same buys and sells of the benchmark, up to
+        // the day it was sold: what went in, what came back, and how much more or less that was than the benchmark's side.
+        const sold=held?null:(()=>{const put=x.put,back=x.flows.reduce((n,f)=>n-Math.min(0,f.cents),0)+it.payoutCents,gapCents=Math.round(x.endCents-x.flows.reduce((n,f)=>n+f.cents*bench(f.date,it.to),0));
+          return [put,back,gapCents].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1e14)&&put>0&&back>=0?{inCents:put,outCents:back,gapCents:gapCents===0?0:gapCents}:null;})();
+        if(r)built.push({...x,held,out:{held,account:it.account,name:it.name,securityCode:it.securityCode,from:it.flows[0].date,to:it.to,rateBp:r,...(b||{}),...(k||{}),...(sold||{})}});
       }
       // now-estimate:v1 (owner question 2026-12-02) — a held fund's value stops at its last priced day while the benchmark side
       // runs to the report date. Each held fund is carried forward from that day the way its twin moved: cash, and its own
@@ -490,7 +494,35 @@ export function createOfficialRatioSourceCore(){
           return {count:list.length,rateBp:r,...(weight>0?{betaCenti:Math.round(seen.reduce((n,x)=>n+x.out.betaCenti*x.put,0)/weight)+0}:{})};
         };
         const groups={};for(const [key,list]of [['all',mine],['held',mine.filter(x=>x.held)],['sold',mine.filter(x=>!x.held)]]){const p=pooled(list);if(p)groups[key]=p;}
-        if(Object.hasOwn(groups,'all'))classes.push({name,...groups,items:mine.map(x=>x.out)});
+        // gap-trend:v1 (owner request 2026-12-08) — the class's money beside the benchmark's side, month by month: on the last
+        // priced day of each month, what the funds were worth (each purchase carried by the fund's own values, a held fund
+        // set to its reported value) less what the same buys and sells of the benchmark would have been worth. A sold fund
+        // keeps the difference it left with. An estimate between the priced days; the benchmark runs on where a fund's
+        // values stop. At least three months.
+        const trend=(()=>{
+          const rows=mine.map(x=>{
+            let begin=x.prices.length-1;while(begin>0&&x.prices[begin][1]<=2*x.prices[begin-1][1]&&x.prices[begin-1][1]<=2*x.prices[begin][1])begin--;
+            const p=x.prices.slice(Math.max(0,begin)),nav=day=>{let v=p.length?p[0][1]:1;for(const q of p){if(q[0]>day)break;v=q[1];}return v;};
+            const worth=day=>x.flows.reduce((n,f)=>f.date<=day?n+f.cents*nav(day)/nav(f.date):n,0),at=x.held?worth(x.to):0,scale=at>0&&x.bookCents/at>0.5&&x.bookCents/at<2?x.bookCents/at:1;
+            return {x,worth:day=>worth(day)*scale};
+          });
+          const first=mine.map(x=>x.flows[0].date).sort()[0],marks=new Map();
+          for(const x of mine)for(const [day]of x.prices)if(day>=first&&known(next(day))&&!(marks.get(day.slice(0,7))>=day))marks.set(day.slice(0,7),day);
+          marks.set(c.asOf.slice(0,7),c.asOf);
+          const days=[...marks.values()].sort(),gapCents=[],netCents=[];
+          for(const e of days){
+            let gap=0,net=0;
+            for(const r of rows){
+              const x=r.x;if(x.flows[0].date>e)continue;
+              if(!x.held&&e>=x.to){gap+=x.endCents-x.flows.reduce((n,f)=>n+f.cents*bench(f.date,x.to),0);continue;}
+              gap+=r.worth(e)+(e>=x.to?x.payoutCents:0)-x.flows.reduce((n,f)=>f.date<=e?n+f.cents*bench(f.date,e):n,0);
+              net+=x.flows.reduce((n,f)=>f.date<=e?n+f.cents:n,0);
+            }
+            gapCents.push(Math.round(gap)+0);netCents.push(Math.round(net)+0);
+          }
+          return days.length>=3&&days.length<=400&&[...gapCents,...netCents].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1e14)?{days,gapCents,netCents}:null;
+        })();
+        if(Object.hasOwn(groups,'all'))classes.push({name,...groups,items:mine.map(x=>x.out),...(trend?{trend}:{})});
       }
       if(classes.length)classification.assetAllocation.fundCompare={classes};
     }

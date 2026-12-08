@@ -786,7 +786,12 @@ test('every hedge and evergreen fund, sold ones included, is set beside the same
     assert.deepEqual([x.downMonths,x.priceMonths],[17,17]);assert.ok(Math.abs(x.drawBp-Math.round((Math.exp(-0.0004*515)-1)*10000))<=30,'fall '+x.drawBp);
     assert.ok(k.all.rateBp[0]<k.held.rateBp[0]);assert.ok(Math.abs(k.sold.betaCenti+100)<=4);
     // A fund no longer held has no value to carry forward.
-    assert.equal(Object.hasOwn(x,'estCents')||Object.hasOwn(x,'valueCents'),false);assert.ok(k.items.filter(i=>i.held).every(i=>Object.hasOwn(i,'estCents')));}
+    assert.equal(Object.hasOwn(x,'estCents')||Object.hasOwn(x,'valueCents'),false);assert.ok(k.items.filter(i=>i.held).every(i=>Object.hasOwn(i,'estCents')));
+    // sold-gap:v1 — what went in, what came back with the payout, and the difference from the benchmark's side on the day it was sold; held funds carry none.
+    assert.deepEqual([x.inCents,x.outCents],[10000,10600]);assert.ok(Number.isSafeInteger(x.gapCents)&&Math.abs(x.gapCents)<5000);assert.ok(k.items.filter(i=>i.held).every(i=>!Object.hasOwn(i,'gapCents')));
+    // gap-trend:v1 — one point a month up to the report date; the sold fund's difference stays in every month after it left.
+    const t=k.trend,held=k.items.filter(i=>i.held);assert.ok(t.days.length>=12);assert.equal(t.days.at(-1),D);assert.deepEqual([t.gapCents.length,t.netCents.length],[t.days.length,t.days.length]);
+    assert.ok(t.days.every((d,i)=>i===0||d>t.days[i-1]));assert.ok(t.netCents.at(-1)>0&&t.netCents.every(Number.isSafeInteger)&&t.gapCents.every(Number.isSafeInteger));}
   // Without the sold fund's values it is still compared, only without the movement; a record out of shape leaves that one fund out.
   {const s=await run(sold(r=>r.delete(price(890001))),{benchmarkLines:library}),x=JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation.fundCompare.classes.flatMap(k=>k.items).find(i=>!i.held);assert.equal(s.shadow.compare,'KEPT');assert.equal(Object.hasOwn(x,'betaCenti'),false);assert.equal(Object.hasOwn(x,'drawBp')||Object.hasOwn(x,'priceMonths'),false);}
   for(const edit of [(r,b)=>{r.get(`${API}/api/v3/portfolios/${funds(b)[0].portfolio.id}/trades.json?consolidated=false&end_date=${D}`).trades.at(-2).state='unconfirmed';},(r,b,row)=>{row.instrument.name='Synthetic - 申购预付款';},(r,b,row)=>{row.value=1;},(r,b,row)=>{delete row.payout_gain;}]){
