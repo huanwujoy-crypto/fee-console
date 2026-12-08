@@ -975,8 +975,8 @@ test("each purchase lot gets its own lock, fee and deadline", async () => {
     const picked = c.evergreenAheadView(cal, { open: true, month: "2027-02", only: true });
     assert.ok(picked.startsWith('<details class="fund-actual-list evergreen-ahead" open>') && picked.includes('data-evergreen-ahead-month="2027-02" open>') && !picked.includes('data-evergreen-ahead-month="2026-12" open>') && picked.includes('<button type="button" data-evergreen-ahead-only="1" aria-pressed="true">只看准备赎回</button>'));
     assert.equal(c.evergreenAheadView({ months: [], missing: [], soon: 0, funds: 0 }, {}), ""); assert.equal(c.evergreenAheadView(null), "");
-    // Wiring: above the fund list, what is open stays open, and the funds already being redeemed are left out.
-    assert.ok(html.includes("desk.innerHTML=head.html+aheadHtml+evergreenDeskView(") && html.includes("model.funds.filter(f=>f.label?.state!=='redeeming'&&") && html.includes("else if(has('evergreen-ahead'))_evergreenAheadOpen=el.open;") && html.includes(".evergreen-desk>.evergreen-ahead+h2{display:none}"));
+    // Wiring: in the redemption part, the month open stays open, and the funds already being redeemed are left out.
+    assert.ok(html.includes("desk.innerHTML=head.html+evergreenDeskView(") && html.includes("const aheadPool=model.funds.filter(f=>f.label?.state!=='redeeming'),") && html.includes("else if(has('evergreen-ahead-month')){"));
   }
   assert.equal(c.evergreenLotPlan("2024-08-31", { frequency: "quarterly" }, today).status, "no-terms");
   assert.equal(c.evergreenLotPlan("2024-08-31", null, today).status, "no-terms");
@@ -1759,11 +1759,18 @@ test("a fund marked 赎回中 or 部分赎回 gets the request form in its 状�
     const funds=view('funds','<details class="evergreen-cash" open></details>'),cash=view('cash','<details class="evergreen-cash" open></details>'),empty=view('cash',''),odd=view('zzz','x');
     assert.equal(funds.section,'funds');assert.equal(odd.section,'funds');assert.equal(cash.section,'cash');
     // compare-desk:v1 — the comparison is the third part, to the right of the forecast.
-    {const third=view('compare','x');assert.equal(third.section,'compare');assert.ok(third.html.endsWith('data-evergreen-section="cash" aria-pressed="false">赎回到账预测</button><button type="button" data-evergreen-section="compare" aria-pressed="true">业绩对照</button></div>'));assert.ok(html.includes("if(compareKind){_evergreenCompareKind=compareKind.getAttribute('data-evergreen-compare');again();return;}"));}
-    assert.ok(funds.html.includes('data-evergreen-section="funds" aria-pressed="true">基金管理</button>'));assert.ok(funds.html.includes('data-evergreen-section="cash" aria-pressed="false">赎回到账预测</button>'));
-    assert.ok(!funds.html.includes('evergreen-cash"'));assert.ok(cash.html.includes('<details class="evergreen-cash" open>'));assert.ok(cash.html.includes('aria-pressed="true">赎回到账预测'));
+    {const third=view('compare','x');assert.equal(third.section,'compare');assert.ok(third.html.endsWith('data-evergreen-section="cash" aria-pressed="false">赎回</button><button type="button" data-evergreen-section="compare" aria-pressed="true">业绩对照</button></div>'));assert.ok(html.includes("if(compareKind){_evergreenCompareKind=compareKind.getAttribute('data-evergreen-compare');again();return;}"));}
+    assert.ok(funds.html.includes('data-evergreen-section="funds" aria-pressed="true">基金管理</button>'));assert.ok(funds.html.includes('data-evergreen-section="cash" aria-pressed="false">赎回</button>'));
+    assert.ok(!funds.html.includes('evergreen-cash"'));assert.ok(cash.html.includes('<details class="evergreen-cash" open>'));assert.ok(cash.html.includes('aria-pressed="true">赎回</button>'));
     assert.ok(empty.html.includes('还没有赎回登记'));
-    assert.ok(html.includes("const head=evergreenSectionView(_evergreenSection,cashHtml);desk.setAttribute('data-evergreen-part',head.section);\n  if(head.section==='cash'){desk.innerHTML=head.html+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}"));
+    assert.ok(html.includes("const head=evergreenSectionView(_evergreenSection,flowHtml,aheadAll.soon);desk.setAttribute('data-evergreen-part',head.section);\n  if(head.section==='cash'){desk.innerHTML=head.html+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}"));
+    // redeem-section:v1 — the part is named 赎回 and holds both ends: what can be filed first, what has been filed second; its button counts the near deadlines.
+    assert.ok(view('funds','x',3).html.includes('data-evergreen-section="cash" aria-pressed="false">赎回 · 3</button>')&&!view('funds','x',0).html.includes(' · '));
+    {const flow=new Function(html.match(/function evergreenFlowView[\s\S]*?\n}\n/)[0]+';return evergreenFlowView')();
+      assert.ok(flow('ahead','<i id=a></i>','<i id=c></i>').startsWith('<div class="evergreen-filter evergreen-flow" role="group" aria-label="赎回的哪一段"><button type="button" data-evergreen-flow="ahead" aria-pressed="true">可申请</button><button type="button" data-evergreen-flow="filed" aria-pressed="false">已申请</button></div><i id=a></i>'));
+      assert.ok(flow('filed','<i id=a></i>','<i id=c></i>').endsWith('aria-pressed="true">已申请</button></div><i id=c></i>')&&flow('zzz','A','C').endsWith('A'));
+      assert.ok(flow('filed','A','').includes('还没有赎回登记')&&flow('ahead','','C').includes('没有可推算的截止日'));
+      assert.ok(html.includes("if(flow){_evergreenFlow=flow.getAttribute('data-evergreen-flow');again();return;}")&&html.includes("const flowHtml=evergreenFlowView(_evergreenFlow,evergreenAheadView("));}
     assert.ok(html.includes("if(part){_evergreenSection=part.getAttribute('data-evergreen-section');again();return;}"));
     assert.ok(html.includes('.evergreen-desk>.evergreen-section+h2{display:none}'));
     // The card must not carry the attribute the buttons are found by, or every tap inside it would switch section.
