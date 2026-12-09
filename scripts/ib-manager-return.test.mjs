@@ -459,7 +459,7 @@ test('the fund hurdle table compares each annualised fund return with an assumed
 // fund-hurdle:v4 (owner request 2026-12-01). Synthetic figures only.
 test('the fund hurdle card also reads each fund against the same days, sold funds included, with its own share of the market',()=>{
   const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* fund-hurdle:start */'),html.indexOf('/* fund-hurdle:end */')),box={};vm.createContext(box);
-  box.store=null;vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');"+block+';globalThis.R=fundActualRead;globalThis.M=fundActualModel;globalThis.V=fundActualView;globalThis.N=fundActualNote;',box);
+  box.store=null;vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');"+block+';globalThis.R=fundActualRead;globalThis.M=fundActualModel;globalThis.V=fundActualView;globalThis.N=fundActualNote;globalThis.RR=fundReturnRows;',box);
   const plain=v=>JSON.parse(JSON.stringify(v)),a={stock:8,cash:4,credit:6.5,premium:2.5},section=rows=>({querySelector:q=>q==='ul.ratio-fund-compare'?{children:rows.map(dataset=>({dataset}))}:null}),text=v=>v.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
   const rows=[{group:'all',count:'4',rates:'885 1900 1800',beta:'30'},{group:'held',count:'2',rates:'1240 1900 1800',beta:'25'},{group:'sold',count:'2',rates:'489 1900 1800'},
     {fund:'held',strategy:'多策略',name:'Fund <A>',from:'2023-06-15',to:'2026-10-31',rates:'1250 1900 1800',beta:'10',months:'37',draw:'-426',down:'3',steps:'12'},{fund:'held',strategy:'量化',name:'Fund B',from:'2026-07-01',to:'2026-09-30',rates:'3300 900 800'},
@@ -467,6 +467,10 @@ test('the fund hurdle card also reads each fund against the same days, sold fund
   const data=plain(box.R(section(rows)));
   // price-risk:v1 — the fall and the falling months are read when all three are there, and left out otherwise.
   assert.deepEqual([data.funds[0].draw,data.funds[0].down,data.funds[0].steps,Object.hasOwn(data.funds[1],'draw')],[-4.3,3,12,false]);assert.equal(Object.hasOwn(plain(box.R(section([rows[0],{...rows[3],steps:'x'}]))).funds[0],'draw'),false);assert.deepEqual([Object.keys(data.groups),data.funds.length],[['all','held','sold'],4]);
+  // overview-returns:v1 — ready words for the table of all funds: target, own yearly rate, gap; under a year has no rate; one row a fund.
+  const rr=plain(box.RR('对冲基金',{funds:[...data.funds,{...data.funds[0],from:'2025-01-01'}]},a));
+  assert.deepEqual(rr.map(r=>[r.name,r.held,r.target,r.ref,r.own,r.since,r.gap,r.ok,r.young]),[['Fund <A>',true,'8.1%','四成股票＋六成现金','+12.5%','2023-06 起','+4.4',true,false],['Fund B',true,'8.1%','四成股票＋六成现金','','2026-07 起','',null,true],['Fund C',false,'8.1%','四成股票＋六成现金','−0.4%','2024-01 起','−8.5',false,false],['Fund D',false,'8.1%','四成股票＋六成现金','+4.0%','2024-01 起','−4.1',false,false]]);
+  assert.deepEqual(plain(box.RR('常青基金',{funds:[{name:'x',strategy:'私募债',from:'2024-01-01',to:'2026-01-01',own:9,held:true},{name:'',own:1},{name:'y',from:'bad',to:'bad',own:1}]},a)).map(r=>[r.target,r.ref,r.gap,r.ok]),[['9.0%','高收益债','+0.0',true]]);assert.deepEqual(plain(box.RR('常青基金',null,a)),[]);
   const m=plain(box.M('对冲基金',data,a));
   // Cash plus the fund's own share of the market: 4 + 0.1 × 15; never less than cash for a fund that moved against it.
   assert.ok(Math.abs(m.held[0].pct-5.5)<1e-9&&Math.abs(m.held[0].gap-7)<1e-9);assert.deepEqual([m.held.length,m.young],[1,1]);
