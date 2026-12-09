@@ -598,6 +598,12 @@ test('fund holdings show each position\'s own two returns and first-buy date; lo
  // Two lots: one line with the total, the lots underneath oldest first, each with its own amount and figures; nothing averaged.
  const lots=line('F12');assert.match(lots,/data-source-count="2"/);assert.match(lots,/<span>USD 195\.00<\/span><details class="ratio-holding-lots"><summary>2 笔 · 各笔收益率<\/summary><ul><li><span class="ratio-holding-lot-amount">USD 97\.00<\/span>.*全部<\/span><strong>13\.00%<\/strong>.*首次买入 2020-07-08<\/span><\/span><\/li><li><span class="ratio-holding-lot-amount">USD 98\.00<\/span>.*全部<\/span><strong>12\.00%<\/strong>.*首次买入 2022-01-10<\/span><\/span><\/li><\/ul><\/details><\/li>$/);
  // No figure for a position: a dash, never zero. The other fund class has no rows here.
+ // first-buy:v1 (owner request 2026-12-09) — the holding-period table names each compared lot's first buy, so the two lots of
+ // one product, which are two rows of one name there, are told apart.
+ {const s=structuredClone(m),hh=s.classificationSummary.fundDistributions[1].groups[0].holdings;for(const i of [0,2,3])hh[i].shadowCents=9000;
+  const t=f.ratio.render(s),block=t.slice(t.indexOf('<details class="ratio-shadow">')),rows=block.slice(0,block.indexOf('</tbody>')).split('<tr><td>').slice(1);
+  assert.equal(rows.length,3);assert.ok(rows.some(r=>r.includes(' · 首次买入 2021-05-06</small>')));
+  const twin=rows.filter(r=>r.includes(' · 首次买入 2022-01-10</small>')||r.includes(' · 首次买入 2020-07-08</small>'));assert.equal(twin.length,2);assert.equal(twin[0].split('<small>')[0],twin[1].split('<small>')[0],'one name, two dates');}
  assert.match(line('F14'),/<span class="ratio-holding-yield ratio-holding-yield-none">收益率 —<\/span><\/li>$/);assert.match(line('F20'),/收益率 —/);
  assert.equal((html.match(/各基金的收益率取自 Sharesight 对该笔持仓的原值/g)||[]).length,2);assert.doesNotMatch(html,/此快照未包含各基金的收益率/);
  // Amounts, shares and strategy returns are what they were.
