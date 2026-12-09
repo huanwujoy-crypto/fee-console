@@ -1751,6 +1751,8 @@ test("a fund marked 赎回中 or 部分赎回 gets the request form in its 状�
   assert.ok(view.includes("<strong>尾款</strong><small>审计后，估 · 最晚 06-29</small>")); assert.ok(view.includes("data-evergreen-redeem-del>删除这笔</button>")); assert.ok(view.includes("加密同步到你的其它管理人设备。"));
   const whole = r.evergreenRedeemView(fund("redeeming"), [{ id: "a1", requested: "2026-11-10" }], undefined, today);
   assert.ok(whole.includes("<strong>第 1 笔 · 全部</strong><small>到账日待定</small>")); assert.ok(whole.includes('data-state="redeeming">日期待定</span>')); assert.ok(whole.includes('placeholder="全部"')); assert.ok(whole.includes("<b>待定</b>"));
+  const estOnly = r.evergreenRedeemView(fund("partial"), [{ id: "e1", requested: "2026-11-10", estCents: 5000000 }], q, today);
+  assert.ok(estOnly.includes("<strong>第 1 笔 · 约 USD 50,000</strong>"), "est-head:v1: an estimate alone is not 全部"); assert.equal(estOnly.includes("第 1 笔 · 全部"), false);
   const facts = r.evergreenRedeemView(fund("partial"), [{ id: "s1", shares: 77, estCents: 10000000, dealing: "2026-11-30", cashBy: "2026-12-14", note: "订单 <待处理>" }, { id: "s2", shares: 52.711, hold: true }, { id: "s3", shares: 7.757, estCents: 1118577, received: true }], q, today);
   assert.ok(facts.includes("<strong>第 1 笔 · 77 份（约 USD 100,000）</strong><small>约 26-12-14 到账</small>")); assert.ok(facts.includes('<p class="evergreen-meta">订单 &lt;待处理&gt;</p>')); assert.ok(facts.includes('<small>申请</small><b>待定</b>'));
   assert.ok(facts.includes('USD 100,000<small>估</small>')); assert.ok(facts.includes('<strong>第 2 笔 · 52.711 份</strong></span><span class="evergreen-pill" data-state="watch">待处理</span>'), "on hold: no arrival line");
