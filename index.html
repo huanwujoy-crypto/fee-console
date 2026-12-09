@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.124">
+<meta name="fee-console-build" content="4.10.125">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1214,7 +1214,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.124";
+const UI_VERSION_LABEL=" · v4.10.125";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4881,7 +4881,7 @@ function evergreenCompareView(funds,sources,cls,ui){
       +(x.ratesHtml||'')
       +(x.trendHtml?'<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend">'+x.trendHtml+'</div><p class="evergreen-meta">含已清仓。点图上任一月看数字。月与月之间按基金净值估算；基金净值按月更新，所以以月为单位。</p></details>':'')
       +(x.gapHtml||x.soldHtml?'<details class="fund-actual-list"><summary>金额差额 · 逐只 · 美元</summary>'+(x.gapHtml?'<h4 class="evergreen-compare-part">现持有</h4>'+x.gapHtml:'')+(x.soldHtml?'<h4 class="evergreen-compare-part">已清仓</h4>'+x.soldHtml:'')+'</details>':'')
-      +evergreenOverviewView(funds,x.risks,shown,ui?.tab,ui?.open)
+      +evergreenOverviewView(funds,x.risks,shown,ui?.tab,ui?.open,x.returns)
       +evergreenCompareSlots(parts,shown)+(x.noteHtml||'')+'</div>';
   }
   return '<details class="evergreen-peers evergreen-compare" open><summary>对照标普 · '+list.length+' 只 · 人工整理</summary>'
@@ -4893,25 +4893,32 @@ function evergreenCompareView(funds,sources,cls,ui){
 // falling months, what is known of redemptions). The words come ready; nothing is worked out here.
 // overview-groups:v1 (owner request 2026-12-08) — set out by strategy as the fund list is, the largest strategy first, a
 // line above each; the sold funds are a group of their own at the end. One strategy alone gets no line.
-function evergreenOverviewView(funds,risks,cls,tab,open){
+// overview-returns:v1 (owner request 2026-12-09) — a fourth set of columns: the target, the fund's own yearly rate and the
+// gap between them, so the terms, the fund, its risk and its return are read in one place. The words come ready.
+function evergreenOverviewView(funds,risks,cls,tab,open,returns){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),kind=cls==='常青基金'?'evergreen':'hedge',d=v=>v?e(v):'-';
   const list=(Array.isArray(funds)?funds:[]).filter(f=>f&&f.kind===kind),seen=new Map();
   for(const r of Array.isArray(risks)?risks:[])if(r&&r.name&&typeof r.draw==='number'&&(!seen.has(r.name)||r.steps>seen.get(r.name).steps))seen.set(r.name,r);
   const gone=[...seen.values()].filter(r=>!r.held&&!list.some(f=>f.name===r.name)).sort((a,b)=>a.name<b.name?-1:1);
   if(!list.length&&!gone.length)return '';
-  const TABS=[['terms','条款'],['facts','概况'],['risk','风险']],shown=TABS.some(t=>t[0]===tab)?tab:'terms',name=f=>'<th scope="row">'+e(f.name)+'</th>';
-  const head={terms:['赎回频率','锁定／费用期','到期日'],facts:['规模','成立','持仓数'],risk:['最大回撤','下跌月数','赎回情况']}[shown];
+  const got=new Map();for(const r of Array.isArray(returns)?returns:[])if(r&&r.name&&!got.has(r.name))got.set(r.name,r);
+  const sold=[...got.values()].filter(r=>!r.held&&!list.some(f=>f.name===r.name)).sort((a,b)=>a.name<b.name?-1:1);
+  const gain=r=>!r?'<td>-</td><td>-</td><td>-</td>':'<td>'+e(r.target)+'<small>'+e(r.ref)+'</small></td><td>'+(r.young?'-<small>未满一年</small>':e(r.own)+'<small>'+e(r.since)+'</small>')+'</td><td'+(r.ok===true?' class="risk-ok"':r.ok===false?' class="risk-bad"':'')+'>'+(r.gap?e(r.gap):'-')+'</td>';
+  const TABS=[['terms','条款'],['facts','概况'],['risk','风险'],['returns','收益']],shown=TABS.some(t=>t[0]===tab)?tab:'terms',name=f=>'<th scope="row">'+e(f.name)+'</th>';
+  const head={terms:['赎回频率','锁定／费用期','到期日'],facts:['规模','成立','持仓数'],risk:['最大回撤','下跌月数','赎回情况'],returns:['目标','实际年化','差距']}[shown];
   const fall=r=>r?'<td>'+r.draw+'%</td><td>'+r.down+'／'+r.steps+'</td>':'<td>-</td><td>-</td>';
   // A long size is cut to the figure: the words before it and the bracket after it are in the fund's own page.
   const brief=v=>String(v||'').replace(/\s*[（(].*$/,'').replace(/^[A-Za-z .:：]*?(?=(?:US|USD|EUR|GBP|HKD|CNY|RMB)\b|[$€£¥]|\d)/,'');
   const row=f=>{const o=f.overview||{},p=f.facts||{};
     return '<tr>'+name(f)+(shown==='terms'?'<td>'+d(o.frequency)+(o.notice?'<small>'+e(o.notice)+'</small>':'')+'</td><td>'+d(o.lock)+(o.fee?'<small>'+e(o.fee)+'</small>':'')+'</td><td>'+d(o.end)+(o.lots?'<small>'+e(o.lots)+'</small>':'')+'</td>'
       :shown==='facts'?'<td>'+d(brief(p.size))+'</td><td>'+d(brief(p.inception))+'</td><td>'+d(brief(p.positions))+'</td>'
+      :shown==='returns'?gain(got.get(f.name))
       :(seen.has(f.name)||f.compare?.drawdownPct===undefined?fall(seen.get(f.name)):'<td>'+f.compare.drawdownPct+'%</td><td>'+(f.compare.downMonths===undefined||!f.compare.countedMonths?'-':f.compare.downMonths+'／'+f.compare.countedMonths)+'</td>')+'<td>'+d(f.compare?.redeem)+'</td>')+'</tr>';};
   const packs=new Map();for(const f of list){const id=f.strategy||'';if(!packs.has(id))packs.set(id,{strategy:id,funds:[],cents:0});const g=packs.get(id);g.funds.push(f);g.cents+=typeof evergreenCents==='function'?evergreenCents(f.amount)??0:0;}
   const groups=[...packs.values()].sort((a,b)=>b.cents-a.cents),lines=groups.length>1,line=(words,n)=>'<tr class="evergreen-overview-group"><th colspan="4" scope="colgroup">'+e(words)+' · '+n+' 只</th></tr>';
-  const rows=groups.map(g=>(lines?line(g.strategy||'未分类',g.funds.length):'')+g.funds.map(row).join('')).join('')+(shown==='risk'&&gone.length?(lines?line('已清仓',gone.length):'')+gone.map(r=>'<tr><th scope="row">'+e(r.name)+(lines?'':'<br><small>已清仓</small>')+'</th>'+fall(r)+'<td>-</td></tr>').join(''):'');
-  const note={terms:'到期日＝最后一笔买入过了锁定期或费用期的日子；条款取自基金文件，以平台通知为准。',facts:'取自各基金的资料页，更新日期见该基金的「概况」。规模统一写成亿，货币不换算。',risk:'回撤自首次买入起，按月末净值，随发布更新；净值是基金管理人估值，波动偏小。赎回情况为人工整理，以平台书面答复为准。'}[shown];
+  const rows=groups.map(g=>(lines?line(g.strategy||'未分类',g.funds.length):'')+g.funds.map(row).join('')).join('')+(shown==='risk'&&gone.length?(lines?line('已清仓',gone.length):'')+gone.map(r=>'<tr><th scope="row">'+e(r.name)+(lines?'':'<br><small>已清仓</small>')+'</th>'+fall(r)+'<td>-</td></tr>').join(''):'')
+    +(shown==='returns'&&sold.length?(lines?line('已清仓',sold.length):'')+sold.map(r=>'<tr><th scope="row">'+e(r.name)+(lines?'':'<br><small>已清仓</small>')+'</th>'+gain(r)+'</tr>').join(''):'');
+  const note={terms:'到期日＝最后一笔买入过了锁定期或费用期的日子；条款取自基金文件，以平台通知为准。',facts:'取自各基金的资料页，更新日期见该基金的「概况」。规模统一写成亿，货币不换算。',risk:'回撤自首次买入起，按月末净值，随发布更新；净值是基金管理人估值，波动偏小。赎回情况为人工整理，以平台书面答复为准。',returns:'目标＝参照资产的长期假设年化＋流动性补偿，是你自己的假设，可在下方「回报门槛对照」里改；实际＝自首次买入起的年化，按金额加权，含已卖出部分，随发布更新。未满一年不列年化。不构成投资建议。'}[shown];
   return '<details class="fund-actual-list evergreen-compare-notes evergreen-overview"'+(open?' open':'')+'><summary>基金一览 · '+list.length+' 只</summary><div class="evergreen-filter" role="group" aria-label="看哪一组">'+TABS.map(t=>'<button type="button" data-evergreen-overview="'+t[0]+'" aria-pressed="'+String(t[0]===shown)+'">'+t[1]+'</button>').join('')+'</div>'
     +'<table class="evergreen-compare-risk evergreen-overview-table evergreen-overview-'+shown+'"><thead><tr><th>基金</th>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table><p class="evergreen-meta">'+note+'</p></details>';
 }
@@ -4927,15 +4934,16 @@ function evergreenCompareSources(report){
   try{
     for(const section of report?.querySelectorAll?.('.ratio-fund-distribution')||[]){
       const title=section.querySelector('h2')?.textContent||'',cls=['常青基金','对冲基金'].find(x=>title.startsWith(x));if(!cls)continue;
-      let ratesHtml='',noteHtml='',risks=[];
+      let ratesHtml='',noteHtml='',risks=[],returns=[];
       try{const actual=typeof fundActualRead==='function'?fundActualRead(section):null;
         risks=(actual?.funds||[]).filter(f=>typeof f.draw==='number'&&f.name).map(f=>({name:f.name,draw:f.draw,down:f.down,steps:f.steps,held:f.held}));
+        try{returns=actual&&typeof fundReturnRows==='function'&&typeof fundHurdleParams==='function'?fundReturnRows(cls,actual,fundHurdleParams()):[];}catch{returns=[];}
         if(actual&&typeof fundActualView==='function'&&typeof fundActualModel==='function'&&typeof fundHurdleParams==='function'){const a=fundHurdleParams(),m=fundActualModel(cls,actual,a);ratesHtml=fundActualView(m,a);noteHtml=typeof fundActualNote==='function'?fundActualNote(m,a):'';}}catch{ratesHtml='';noteHtml='';}
       const shadow=section.querySelector('details.ratio-shadow'),table=shadow?.querySelector?.('table.ratio-shadow-table'),sum=shadow?.querySelector?.('p.ratio-shadow-sum');
       const gapHtml=table?(sum?sum.outerHTML:'')+table.outerHTML:'';
       if(shadow&&gapHtml&&!shadow.hidden){shadow.hidden=true;shadow.insertAdjacentHTML?.('afterend','<p class="ratio-shadow-moved">持有期间对照与回报门槛对照已并入「基金」页的「业绩对照」。</p>');}
       const soldHtml=section.querySelector('.ratio-sold-gap')?.innerHTML||'',trendHtml=section.querySelector('.ratio-gap-trend')?.innerHTML||'';
-      if(ratesHtml||gapHtml)out.push({cls,ratesHtml,gapHtml,risks,noteHtml,soldHtml,trendHtml});
+      if(ratesHtml||gapHtml)out.push({cls,ratesHtml,gapHtml,risks,returns,noteHtml,soldHtml,trendHtml});
     }
   }catch{}
   return out;
@@ -5409,6 +5417,20 @@ function fundActualRead(section){
 // The stand-in over the same days: cash plus the fund's own share of the market for a hedge fund (never less than cash: a
 // figure below zero drawn from a few dozen rising months would only lower the bar), the planned stock mix
 // for private equity. Private credit, infrastructure and property have no stand-in with daily prices here, so none is made up.
+// overview-returns:v1 (owner request 2026-12-09) — for the table of all funds: each fund's own yearly rate since its first
+// purchase beside its target (the long-term stand-in plus the premium, the viewer's own assumptions), as ready words.
+// A fund held under a year has no yearly rate to set beside a target. One row a fund: the longest period wins.
+function fundReturnRows(cls,data,a){
+  const n=v=>(Math.round(v*10)/10).toFixed(1),signed=v=>(v>=0?"+":"−")+n(Math.abs(v)),by=new Map();
+  for(const f of Array.isArray(data?.funds)?data.funds:[]){
+    if(!f||!f.name||!Number.isFinite(f.own))continue;
+    const days=Math.round((Date.parse(f.to+"T00:00:00Z")-Date.parse(f.from+"T00:00:00Z"))/86400000);if(!Number.isFinite(days))continue;
+    const proxy=fundHurdleProxy(cls,f.strategy,a),target=proxy.pct+a.premium,young=days<365;
+    const row={name:f.name,held:Boolean(f.held),days,target:n(target)+"%",ref:proxy.label,since:String(f.from).slice(0,7)+" 起",young,own:young?"":signed(f.own)+"%",gap:young?"":signed(f.own-target),ok:young?null:f.own>=target};
+    if(!by.has(f.name)||by.get(f.name).days<days)by.set(f.name,row);
+  }
+  return [...by.values()];
+}
 function fundActualProxy(cls,row,a){
   if(cls==="对冲基金")return row.beta===null?null:{pct:a.cash+Math.max(0,row.beta)*(row.spy-a.cash),label:row.beta>0?"现金＋β×标普":"现金"};
   return row.strategy&&/^私募债|地产|基建/.test(row.strategy)?null:{pct:row.world,label:"全球股票"};
