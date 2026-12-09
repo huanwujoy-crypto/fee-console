@@ -473,6 +473,8 @@ test('a snapshot that carries the planned mix still shows each fund against the 
   assert.ok(block.includes('实际合计 USD '+usd(actual)+'，投标普合计 USD 210；另有 '+(h.length-2)+' 笔未比较。'));
   // Each row: the fund, the benchmark amount, and the difference with its sign and colour.
   const cell=(a,o)=>'<td>'+usd(o)+'</td><td class="'+(a-o>=0?'risk-ok':'risk-bad')+'">'+(a-o>=0?'+':'−')+usd(Math.abs(a-o))+'</td>';
+  // first-buy:v1 — a snapshot without each fund's own figures has no first-buy date to show, and shows none.
+  {const rows=block.slice(0,block.indexOf('</tbody>')).split('<tr><td>').slice(1);assert.equal(rows.length,2);for(const r of rows)assert.doesNotMatch(r,/首次买入|期初记录/);}
   assert.ok(block.includes('<td>'+usd(h[0].valueCents)+'</td>'+cell(h[0].valueCents,9000)+'</tr>'));assert.ok(block.includes('<td>'+usd(h[1].valueCents)+'</td>'+cell(h[1].valueCents,12000)+'</tr>'));
   assert.ok(block.includes('<tfoot><tr><td>合计</td><td>'+usd(actual)+'</td>'+cell(actual,21000)+'</tr></tfoot>'));
   assert.doesNotMatch(html,/计划组合|对计划|ratio-shadow-both/);assert.match(block,/这是模拟，不是 Sharesight 的原值。/);assert.match(block,/不构成买卖建议。/);
@@ -804,6 +806,7 @@ test('the report carries each fund\'s figures over the same days out of sight, o
     await f.ratio.validateModel(more);const h=f.ratio.render(more);assert.doesNotMatch(h,/NaN|undefined|Infinity/);
     assert.ok(h.includes('<div class="ratio-sold-gap" hidden><p class="ratio-shadow-sum">已清仓 1 笔：投入合计 USD 40,000，收回合计 USD 43,000。差额算到各自卖出日，之后不再变动。</p>'));
     assert.match(h,/<small>[^<]* · 卖出 2025-01-31<\/small><\/td><td>40,000<\/td><td>43,000<\/td><td class="risk-bad">−5,200<\/td><\/tr><\/tbody>/);
+    {const it=more.classificationSummary.assetAllocation.fundCompare.classes[0].items[1];assert.ok(it.from&&h.includes(' · 首次买入 '+it.from+' · 卖出 2025-01-31</small>'),'first-buy:v1 — a sold fund also says when it was first bought');}
     const t=h.match(/<div class="ratio-gap-trend" hidden>.*?<\/p><\/div>/)[0];
     // Four chips: now, three months, the lowest; a year only when there are more than twelve months.
     assert.ok(t.includes('<div><span>现在</span><b class="risk-bad">−1.2 万</b><small>2024-04</small></div><div><span>近 3 个月</span><b class="risk-bad">−1.2 万</b></div><div><span>最低</span><b class="risk-bad">−1.2 万</b><small>2024-04</small></div>'));assert.doesNotMatch(t,/近 12 个月/);
