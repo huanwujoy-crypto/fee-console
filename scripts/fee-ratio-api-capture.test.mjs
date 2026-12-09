@@ -762,6 +762,20 @@ test('every hedge and evergreen fund, sold ones included, is set beside the same
   for(const x of items){assert.equal(x.held,true);assert.deepEqual([x.from,x.to],['2020-03-04',P]);assert.ok(Math.abs(x.rateBp[0]-x.rateBp[1])<=2&&Math.abs(x.rateBp[1]-year)<=4);assert.ok(x.rateBp[2]<x.rateBp[1]);assert.ok(Math.abs(x.betaCenti-100)<=3);assert.equal(x.betaMonths,ends.length-1);
     // price-risk:v1 — a value that only rises has no fall and no falling month, counted from the month of the first purchase.
     assert.deepEqual([x.drawBp,x.downMonths],[0,0]);assert.ok(Object.is(x.drawBp,0)&&x.priceMonths>=3&&x.priceMonths<=x.betaMonths);}
+  // fund-swing:v1 (owner request 2026-12-09) — a fund that is the benchmark falls, swings and has its worst month as the
+  // benchmark does over the same months; the benchmark never falls here, so there is no share of its falls.
+  for(const x of items){assert.ok(Object.is(x.spyDrawBp,0));assert.equal(x.stepMonths,x.priceMonths);assert.ok(Math.abs(x.volBp-x.spyVolBp)<=2&&Math.abs(x.worstBp-x.spyWorstBp)<=2&&x.worstBp>0,'swing '+[x.volBp,x.spyVolBp,x.worstBp,x.spyWorstBp]);assert.equal(Object.hasOwn(x,'downCapturePct')||Object.hasOwn(x,'spyDownMonths'),false);}
+  // A benchmark that falls every other month: a fund that is it takes all of each fall, one that moves by the square root of
+  // it about half, and one that only rises takes none (a share below nought). The same months, the same benchmark.
+  {const wig=x=>Number(x.slice(5,7))%2?1:0.95,lib={...library,lines:{...library.lines,'SPY.NYSE':{...library.lines['SPY.NYSE'],price:days.map(x=>Math.round(close('SPY.NYSE',E)*wig(E)/(close('SPY.NYSE',x)*wig(x))*1000000))}}};
+    const level=on=>close('SPY.NYSE',on)*wig(on);
+    const s=await run(build((r,b)=>{for(const p of r.get(price(880000)).prices)p.last_traded_price=level(p.last_traded_on);for(const p of r.get(price(880001)).prices)p.last_traded_price=Math.sqrt(level(p.last_traded_on));}),{benchmarkLines:lib});
+    const list=JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation.fundCompare.classes.flatMap(k=>k.items);
+    const same=list.filter(x=>Math.abs(x.downCapturePct-100)<=2),half=list.filter(x=>x.downCapturePct>=47&&x.downCapturePct<=54),rest=list.filter(x=>x.downCapturePct<0);
+    assert.deepEqual([same.length,half.length,rest.length],[1,1,list.length-2],'shares '+list.map(x=>x.downCapturePct));
+    for(const x of list){assert.ok(x.spyDownMonths>=Math.floor(x.stepMonths/2)-1&&x.spyDownMonths<=Math.ceil(x.stepMonths/2)+1,'falling months '+x.spyDownMonths);assert.ok(x.spyDrawBp<-300&&x.spyWorstBp<-300&&x.spyVolBp>1500,'benchmark '+[x.spyDrawBp,x.spyWorstBp,x.spyVolBp]);}
+    assert.ok(Math.abs(same[0].volBp-same[0].spyVolBp)<=5&&Math.abs(same[0].worstBp-same[0].spyWorstBp)<=2&&Math.abs(same[0].drawBp-same[0].spyDrawBp)<=2);
+    assert.ok(Math.abs(half[0].volBp/half[0].spyVolBp-0.5)<0.03&&half[0].worstBp>half[0].spyWorstBp&&half[0].drawBp>half[0].spyDrawBp);}
   for(const k of F.classes){assert.equal(k.all.count,k.items.length);assert.deepEqual(k.all,k.held);assert.equal(Object.hasOwn(k,'sold'),false);}
   // now-estimate:v1 (owner question 2026-12-02) - each held fund is carried from its last priced day to the report date the way
   // its twin moved. These funds move one for one with the benchmark, so the estimate is the benchmark's own growth over those days.
