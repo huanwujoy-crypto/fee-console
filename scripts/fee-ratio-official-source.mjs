@@ -452,7 +452,25 @@ export function createOfficialRatioSourceCore(){
         if(ends.length<4)return null;
         let peak=0,draw=0,down=0;
         for(const [i,p]of ends.entries()){peak=Math.max(peak,p[1]);draw=Math.min(draw,p[1]/peak-1);if(i>0&&p[1]<ends[i-1][1])down++;}
-        const bp=Math.round(draw*10000);return Number.isSafeInteger(bp)&&bp<=0&&bp>=-10000?{drawBp:bp===0?0:bp,downMonths:down,priceMonths:ends.length-1}:null;
+        const bp=Math.round(draw*10000);if(!(Number.isSafeInteger(bp)&&bp<=0&&bp>=-10000))return null;
+        const out={drawBp:bp===0?0:bp,downMonths:down,priceMonths:ends.length-1};
+        // fund-swing:v1 (owner request 2026-12-09) — beside the fall, the benchmark's own fall over the very same month-ends;
+        // and from the months that follow one another, how widely the fund's month swung, its worst month, and in the
+        // benchmark's falling months how much of the benchmark's fall the fund took, each beside the benchmark's. Twelve
+        // months for the swing, four of them falling ones for the share. Nothing more is asked for.
+        if(ends.every(p=>known(next(p[0])))){let top=0,low=0;for(const p of ends){const v=1000000/ppm(0,next(p[0]));top=Math.max(top,v);low=Math.min(low,v/top-1);}const s=Math.round(low*10000)+0;if(Number.isSafeInteger(s)&&s<=0&&s>=-10000)out.spyDrawBp=s;}
+        const sx=[],sy=[];
+        for(let i=1;i<ends.length;i++){const [a,v]=ends[i-1],[b,w]=ends[i],days=gap(a,b);if(days<20||days>45||!known(next(a))||!known(next(b)))continue;sx.push(ppm(0,next(a))/ppm(0,next(b))-1);sy.push(w/v-1);}
+        if(sy.length>=12){
+          const swing=list=>{const m=list.reduce((n,v)=>n+v,0)/list.length;return Math.round(Math.sqrt(list.reduce((n,v)=>n+(v-m)**2,0)/(list.length-1)*12)*10000)+0;};
+          const row={volBp:swing(sy),spyVolBp:swing(sx),worstBp:Math.round(Math.min(...sy)*10000)+0,spyWorstBp:Math.round(Math.min(...sx)*10000)+0,stepMonths:sy.length};
+          if(Object.values(row).every(Number.isSafeInteger)&&row.volBp<=1000000&&row.spyVolBp<=1000000&&row.worstBp>=-10000&&row.worstBp<=1000000&&row.spyWorstBp>=-10000&&row.spyWorstBp<=1000000){
+            Object.assign(out,row);
+            const fell=sx.map((v,i)=>v<0?i:-1).filter(i=>i>=0);
+            if(fell.length>=4){const share=Math.round(fell.reduce((n,i)=>n+sy[i],0)/fell.reduce((n,i)=>n+sx[i],0)*100)+0;if(Number.isSafeInteger(share)&&Math.abs(share)<=100000)Object.assign(out,{downCapturePct:share,spyDownMonths:fell.length});}
+          }
+        }
+        return out;
       };
       const rowOf=new Map(positions.map(r=>[r.sourceRow,r])),used=new Set(),built=[];
       for(const it of F.items){

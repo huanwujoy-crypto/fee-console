@@ -467,6 +467,11 @@ test('the fund hurdle card also reads each fund against the same days, sold fund
   const data=plain(box.R(section(rows)));
   // price-risk:v1 — the fall and the falling months are read when all three are there, and left out otherwise.
   assert.deepEqual([data.funds[0].draw,data.funds[0].down,data.funds[0].steps,Object.hasOwn(data.funds[1],'draw')],[-4.3,3,12,false]);assert.equal(Object.hasOwn(plain(box.R(section([rows[0],{...rows[3],steps:'x'}]))).funds[0],'draw'),false);assert.deepEqual([Object.keys(data.groups),data.funds.length],[['all','held','sold'],4]);
+  // fund-swing:v1 — the benchmark's fall over the same months, the swing and worst month beside the benchmark's, rounded to one place
+  // here, outside the display-only desk; the share of the benchmark's falls. A list of the wrong length leaves only that part out.
+  {const one=plain(box.R(section([rows[0],{...rows[3],spyDraw:'-1934',swing:'456 1584 -214 -926 20',capture:'-31 7'}]))).funds.at(-1);
+    assert.deepEqual([one.spyDraw,one.vol,one.spyVol,one.worst,one.spyWorst,one.swingMonths,one.capture,one.captureMonths],[-19.3,4.6,15.8,-2.1,-9.3,20,-31,7]);
+    const bad=plain(box.R(section([rows[0],{...rows[3],swing:'456 1584 -214 20',capture:'x 7'}]))).funds.at(-1);assert.ok(!['spyDraw','vol','worst','capture'].some(k=>Object.hasOwn(bad,k)));}
   // overview-returns:v1 — ready words for the table of all funds: target, own yearly rate, gap; under a year has no rate; one row a fund.
   const rr=plain(box.RR('对冲基金',{funds:[...data.funds,{...data.funds[0],from:'2025-01-01'}]},a));
   assert.deepEqual(rr.map(r=>[r.name,r.held,r.target,r.ref,r.own,r.since,r.gap,r.ok,r.young]),[['Fund <A>',true,'8.1%','四成股票＋六成现金','+12.5%','2023-06 起','+4.4',true,false],['Fund B',true,'8.1%','四成股票＋六成现金','','2026-07 起','',null,true],['Fund C',false,'8.1%','四成股票＋六成现金','−0.4%','2024-01 起','−8.5',false,false],['Fund D',false,'8.1%','四成股票＋六成现金','+4.0%','2024-01 起','−4.1',false,false]]);
