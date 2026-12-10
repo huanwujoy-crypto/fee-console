@@ -1200,6 +1200,10 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
         assert.ok(m.includes('aria-pressed="true">策略</button>') && m.includes("<th>策略</th><th>行业</th><th>地区</th>") && m.includes('evergreen-overview-table evergreen-overview-mix">'));
         assert.ok(m.includes('<td>Buyout &lt;b&gt; 52%<small>Core 13%</small></td><td>软件</td><td>-</td></tr><tr><th scope="row">空</th><td>-</td><td>-</td><td>-</td></tr>') && !m.includes("Growth"));
         assert.ok(m.includes("<li><b>怎么读</b><span>每格是占比最大的两项") && m.indexOf(">概况</button>") < m.indexOf(">策略</button>") && m.indexOf(">策略</button>") < m.indexOf(">风险</button>"));
+        // overview-focus:v1 — the hand-written line sits under its fund, in the strategy set only; without one nothing is added.
+        const f2 = c.evergreenOverviewView([{ ...mixed, mix: { ...mixed.mix, focus: "全球均衡 <b>" } }, { kind: "evergreen", name: "空" }], [], "常青基金", "mix");
+        assert.ok(f2.includes('<td>-</td></tr><tr class="evergreen-overview-focus"><td colspan="4">全球均衡 &lt;b&gt;</td></tr><tr><th scope="row">空</th>') && f2.includes('<tr data-focus="true"><th scope="row">甲') && !m.includes("evergreen-overview-focus") && m.includes("<li><b>灰底一行</b>"));
+        assert.ok(!c.evergreenOverviewView([{ ...mixed, mix: { ...mixed.mix, focus: "全球均衡" } }], [], "常青基金", "facts").includes("全球均衡") && c.evergreenProfileClean({ profile: { focus: " 定位 " + "长".repeat(60) } }).focus.length === 40);
         const h = c.evergreenOverviewView([{ kind: "hedge", name: "别类", mix: mixed.mix }], [], "对冲基金", "mix");
         assert.ok(!h.includes(">策略</button>") && h.includes('aria-pressed="true">条款') && html.includes("#p-ratio table.evergreen-overview-mix th:nth-child(n+2){width:26%}") && html.includes(".evergreen-notes li{display:grid;"));}
       // fund-swing:v1 — each figure with the benchmark's over the same months beneath it; the span of months under the name; no redemption words.
