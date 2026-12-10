@@ -409,7 +409,7 @@ export function catalogScopeEvidence(listing, report, historyPayload, targetTrad
       .sort((a, b) => a.holdingId - b.holdingId)} : {}) };
 }
 
-import { dividendCashKey, legacyDividendCashKey, fundRecordsDividendCashKey, resolveDividendCashEvidence, resolveSharesightReferenceIncomeEvidence, validateSharesightReferenceIncomeEvidence } from './fee-income-evidence.mjs';
+import { dividendCashKey, legacyDividendCashKey, fundRecordsDividendCashKey, payoutPointerCashKey, resolveDividendCashEvidence, resolveSharesightReferenceIncomeEvidence, validateSharesightReferenceIncomeEvidence } from './fee-income-evidence.mjs';
 import { notificationIncomeAudits } from './fee-income-date-policy.mjs';
 
 function verifyBenchmarkIdentity(cache) {
@@ -623,6 +623,16 @@ function normalizePortfolio(account, performancePayload, holdingsPayload, cashPa
   }
   let incomeEvidence;
   try {
+    if(reference&&account==='webull')for(const row of Object.values(cashTransactions).flatMap(p=>rows(p,'cash_account_transactions'))){
+      const pointer=payoutPointerCashKey(row);
+      if(!pointer)continue;
+      cashCents(row,'amount');
+      const payout=incomePayouts[pointer.payoutId];
+      if(payout){
+        for(const key of ['gross_amount','resident_withholding_tax','amount','tax_credit'])cashCents(payout,key);
+        for(const key of ['id','portfolio_id','holding_id'])originalPositiveInteger(payout,key);
+      }
+    }
     if(reference)for(const row of Object.values(cashTransactions).flatMap(p=>rows(p,'cash_account_transactions'))){
       const selected=fundRecordsDividendCashKey(row.description);
       if(!selected)continue;
@@ -1068,7 +1078,8 @@ export class SharesightCloudReader {
         const keys=cashRecords.map(row=>{
           const legacy=this.sourceMode==='sharesight-reference'&&row.cash_account_transaction_type?.name==='DEPOSIT'?legacyDividendCashKey(row.description):null;
           const fundRecords=this.sourceMode==='sharesight-reference'?fundRecordsDividendCashKey(row.description):null;
-          return dividendCashKey(row.description)||(legacy?.role==='gross'?legacy:null)||fundRecords;
+          const pointer=this.sourceMode==='sharesight-reference'?payoutPointerCashKey(row):null;
+          return dividendCashKey(row.description)||(legacy?.role==='gross'?legacy:null)||fundRecords||pointer;
         }).filter(Boolean);
         let audits;
         try { audits=notificationIncomeAudits(this.incomeDateEvidence,targetDate); } catch { fail('INCOME_EVIDENCE'); }

@@ -9,6 +9,21 @@ export const dividendCashKey = description => {
 };
 const cents = n => typeof n === 'number' && Number.isFinite(n) ? Math.round(n*100) : null;
 
+// payout-pointer:v1 (owner request 2026-12-10). The wording of manually synced
+// Webull dividend notes keeps changing, so this selector reads no wording: a
+// positive USD credit that names exactly one Sharesight payout is only a claim
+// on that payout. It gains an income role below solely when the confirmed
+// payout's own amounts match the credit to the cent. A note that uses one of
+// the controlled grammars above is judged by that grammar alone.
+export function payoutPointerCashKey(row){
+  const text=typeof row?.description==='string'?row.description:'';
+  if(row?.cash_account_transaction_type?.name!=='DEPOSIT'||typeof row.amount!=='number'||!(row.amount>0)
+    ||text.length>600||/[\r\n]/.test(text)||/\bkey=(?:webull\.dividend:|webullhk-|webull\.manual\|)/.test(text))return null;
+  const ids=new Set([...text.matchAll(/\bpayout[\s#:=]*([1-9]\d{0,14})(?!\d)/gi)].map(m=>Number(m[1])));
+  const payoutId=ids.size===1?[...ids][0]:NaN;
+  return Number.isSafeInteger(payoutId)?{payoutId}:null;
+}
+
 // Fund Records uses a company-event key and a separate personal payout pointer.
 // This selector supplies neither economic evidence nor broker-date authority.
 const FUND_RECORDS_NET = /^Webull ([A-Z0-9][A-Z0-9./^-]{0,31}) after-WHT payout USD(\d+(?:\.\d{1,2})?), NOT external funding\. Gross(\d+(?:\.\d{1,2})?), WHT(\d+(?:\.\d{1,2})?), separate fee(\d+(?:\.\d{1,2})?)\. Fund Records (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) HKT; payout([1-9]\d{0,14})\. key=(webull\.manual\|10205226\|([1-9]\d{0,14}))\|net$/;
@@ -86,6 +101,7 @@ function referenceCreditClaims(cashRows,evidence=new Map()){
     if(modern?.role==='net')selected.add(modern.payoutId);
     if(legacy?.role==='gross')selected.add(legacy.payoutId);
     if(fundRecords?.role==='net')selected.add(fundRecords.payoutId);
+    const pointer=payoutPointerCashKey(row);if(pointer)selected.add(pointer.payoutId);
     if(tag&&row.cash_account_transaction_type?.name==='DEPOSIT'&&row.amount>0&&positiveId(tag.sourcePayoutId))selected.add(tag.sourcePayoutId);
     for(const payoutId of selected){const group=claims.get(payoutId)||[];group.push({row,selected});claims.set(payoutId,group);}
   }
@@ -203,6 +219,20 @@ export function resolveSharesightReferenceIncomeEvidence({account,portfolioId,ta
       ||afterTax!==exactIncomeCents(net.source.net)||afterTax!==exactIncomeCents(net.row.amount)
       ||charge!==exactIncomeCents(net.source.fee)||-charge!==exactIncomeCents(fee.row.amount))referenceIncomeFailure();
     for(const {row,source}of group)result.set(row.id,{...tag(row,p),incomeRole:source.role==='net'?'dividend':'collection_fee'});
+  }
+  // payout-pointer:v1. Anything short of an exact match leaves the credit
+  // unresolved, as before; nothing here relaxes the groups above. A separate
+  // collection or tax charge stays a native fee and needs no selector.
+  const ticker=s=>new RegExp('(?<![A-Z0-9])'+s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Z0-9])');
+  for(const row of cashRows){
+    const pointer=payoutPointerCashKey(row);if(!pointer||result.has(row.id))continue;
+    const p=payouts[pointer.payoutId],credit=exactIncomeCents(row.amount);
+    if(!validReferencePayout(p,portfolioId)||p.id!==pointer.payoutId||Object.values(payouts).filter(x=>x?.id===p.id).length!==1
+      ||p.paid_on>targetDate||!referenceRowScope(row,p,targetDate,cashCurrencies)||cashRows.filter(r=>r.id===row.id).length!==1
+      ||credit===null||(credit!==exactIncomeCents(p.amount)&&credit!==exactIncomeCents(p.gross_amount))
+      ||!ticker(p.symbol).test(row.description))continue;
+    assertCredit(p.id,row.id);
+    result.set(row.id,tag(row,p));
   }
   return result;
 }
