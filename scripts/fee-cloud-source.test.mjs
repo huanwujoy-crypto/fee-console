@@ -2862,3 +2862,70 @@ test('a Webull cash row naming one same-day trade is that trade\'s cash only whe
   ];
   for (const [i, over] of refused.entries()) assert.equal(isTradePointerCash({...base, ...over}), false, 'case ' + i);
 });
+
+// payout-pointer:v1 — a manually synced Webull dividend credit in free wording.
+function pointerSourceFixture(){
+ const source=raw();
+ const common={cash_account_id:90250,date_time:D+'T05:00:00.000Z',trade_id:null,holding_id:null,payout_id:null,foreign_identifier:null};
+ source.webull.cashTransactions[90250].cash_account_transactions=[
+  {...common,id:8811,amount:70,cash_account_transaction_type:{name:'DEPOSIT'},
+   description:`INTERNAL_DIVIDEND_CASH Webull SGOV tax-net dividend USD70.00. Sharesight payout 930; issuer paid ${previousCalendarDate(D)}. Gross 100.00, WHT 30.00. key=webull:10205226:SGOV:9100:net`},
+  {...common,id:8812,amount:-0.25,cash_account_transaction_type:{name:'FEE'},
+   description:'Webull SGOV cash dividend collection fee USD0.25 at 0.25% of USD100.00 gross. Sharesight payout 930. key=webull:10205226:SGOV:9100:fee'}];
+ source.webull.incomePayouts={930:{id:930,portfolio_id:1350094,holding_id:3,symbol:'SGOV',paid_on:D,
+  currency:'USD',confirmed:true,state:'confirmed',non_taxable:false,tax_credit:0,company_event_id:9100,
+  gross_amount:100,resident_withholding_tax:30,amount:70}};
+ return source;
+}
+test('a free-worded dividend credit naming its confirmed payout leaves no unresolved flow and changes no value',()=>{
+ const source=pointerSourceFixture(),before=JSON.stringify(source),benchmark=selectBenchmark(benchmarkCache,D);
+ const baseline=normalizeRead(raw(),D,benchmark,{sourceMode:'sharesight-reference'});
+ const input=normalizeRead(source,D,benchmark,{sourceMode:'sharesight-reference'});
+ for(const key of ['accounts','splits','acctCash','prevAcctCash','benchmark','sourceReference'])assert.deepEqual(input[key],baseline[key],key);
+ const rows=input.flows.filter(f=>f.acct==='webull');assert.equal(rows.length,2);
+ assert.deepEqual(rows.filter(f=>f.incomeRole).map(f=>[f.evidence,f.incomeRole,f.incomeDateVerified,f.sourcePayoutId]),[['internal_income_pending_date','dividend',false,930]]);
+ const result=reconcileFlows([],[],input.flows,{reference:true});
+ assert.deepEqual(result.auto,[]);assert.deepEqual(result.unresolved,[]);assert.deepEqual(result.errors,[]);
+ assert.equal(JSON.stringify(source),before);
+ for(const mutate of [s=>s.webull.cashTransactions[90250].cash_account_transactions[0].amount=70.01,s=>delete s.webull.incomePayouts[930],
+  s=>s.webull.incomePayouts[930].confirmed=false,s=>s.webull.incomePayouts[930].symbol='GOOG',
+  s=>s.webull.cashTransactions[90250].cash_account_transactions[0].description='Webull dividend; NOT external funding']){
+  const changed=pointerSourceFixture();mutate(changed);
+  const flows=normalizeRead(changed,D,benchmark,{sourceMode:'sharesight-reference'}).flows;
+  assert.equal(reconcileFlows([],[],flows,{reference:true}).unresolved.length,1,mutate.toString());
+ }
+});
+test('payout pointer money and identity keep their original JSON precision',()=>{
+ for(const [kind,key,token] of [['cash','amount','70.000000000000000001'],['income','gross_amount','100.000000000000000001'],
+  ['income','resident_withholding_tax','30.000000000000000001'],['income','amount','70.000000000000000001'],['income','tax_credit','1e-999'],
+  ['income','id','930.000000000000000001'],['income','holding_id','3.000000000000000001']]){
+  const source=wireInput(pointerSourceFixture()),p=source.webull;
+  const row=kind==='cash'?p.cashTransactions[90250].cash_account_transactions[0]:p.incomePayouts[930];
+  const text=JSON.stringify(row).replace(new RegExp('"'+key+'":-?[0-9.e+-]+'),'"'+key+'":'+token);
+  if(kind==='cash')p.cashTransactions[90250].cash_account_transactions[0]=parseSourceJson('{"cash_account_transactions":['+text+']}').cash_account_transactions[0];
+  else p.incomePayouts[930]=parseSourceJson(text);
+  assert.throws(()=>normalizeCloudRead(source,D,selectBenchmark(benchmarkCache,D),{sourceMode:'sharesight-reference'}),/INCOME_EVIDENCE/,kind+':'+key);
+ }
+});
+test('the reader fetches the payout a free-worded credit names, once per stable read',async()=>{
+ const source=pointerSourceFixture(),calls=[];
+ const fetchImpl=async(url,init)=>{
+  const u=new URL(url);calls.push({path:u.pathname,method:init.method});
+  if(u.pathname==='/oauth2/token')return jsonResponse(url,{access_token:'s'.repeat(30),token_type:'bearer'});
+  assert.equal(init.method,'GET');
+  if(u.pathname==='/api/v2/portfolios.json')return jsonResponse(url,{portfolios:Object.values(CLOUD_ACCOUNTS).map(x=>({id:x.portfolioId,name:x.name,currency_code:'USD'}))});
+  if(u.pathname==='/api/v2/payouts/930.json')return jsonResponse(url,source.webull.incomePayouts[930]);
+  const account=u.pathname.includes('/936249/')||u.pathname.includes('/142251/')?'schwab':'webull',p=source[account];
+  if(u.pathname.endsWith('/performance'))return jsonResponse(url,p.performance);
+  if(u.pathname.endsWith('/holdings'))return jsonResponse(url,p.holdings);
+  if(u.pathname.endsWith('/cash_accounts.json'))return jsonResponse(url,p.cashAccounts);
+  if(u.pathname.endsWith('/cash_account_transactions.json'))return jsonResponse(url,p.cashTransactions[u.pathname.split('/')[4]]);
+  if(u.pathname.endsWith('/trades.json'))return jsonResponse(url,p.trades);
+  assert.fail('unapproved synthetic endpoint');
+ };
+ const reader=new SharesightCloudReader({clientId:'synthetic',clientSecret:'synthetic',fetchImpl,sourceMode:'sharesight-reference'});
+ const result=await reader.readStable(D,selectBenchmark(benchmarkCache,D));
+ assert.equal(calls.filter(c=>c.path==='/api/v2/payouts/930.json').length,2);
+ assert.equal(calls.some(c=>c.path.includes('/payouts/9100')),false,'the company event in the note is never read as a payout');
+ assert.deepEqual(reconcileFlows([],[],result.flows,{reference:true}).unresolved,[]);
+});

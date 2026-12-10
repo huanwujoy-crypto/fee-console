@@ -12,7 +12,7 @@ import {CLOUD_ACCOUNTS,normalizeRead as normalizeCloudRead,parseSourceJson,Share
 import {loadIncomeDateEvidence} from './fee-cloud-producer.mjs';
 import {buildFeeCalculationReceipt,validateFeeCalculationReceipt,semanticHash} from './fee-receipt-core.mjs';
 import {createFundInvestorCore} from './fund-investor-core.mjs';
-import { dividendCashKey, legacyDividendCashKey, fundRecordsDividendCashKey, resolveDividendCashEvidence, resolveSharesightReferenceIncomeEvidence, validateSharesightReferenceIncomeEvidence } from './fee-income-evidence.mjs';
+import { dividendCashKey, legacyDividendCashKey, fundRecordsDividendCashKey, payoutPointerCashKey, resolveDividendCashEvidence, resolveSharesightReferenceIncomeEvidence, validateSharesightReferenceIncomeEvidence } from './fee-income-evidence.mjs';
 import { classifyFlow, reconcileFlows, flowId } from './daily-core.mjs';
 
 // Synthetic direct fixtures use the cash transport's original-number path.
@@ -760,3 +760,63 @@ globalThis.Date=class extends NativeDate {
 });
 
 }
+
+// payout-pointer:v1 — wording-free Webull dividend credit (owner request 2026-12-10).
+function pointerIncomeFixture(){
+ const f={...fixture(),cashCurrencies:{902:'USD'}};
+ f.cashRows[0].description='INTERNAL_DIVIDEND_CASH Webull SYNTH tax-net dividend USD70.00. Sharesight payout 900; issuer paid 2026-09-28; Webull deposit notice 2026-09-29 HKT. Gross 100.00, WHT 30.00. key=webull:12345678:SYNTH:77:net';
+ f.cashRows[1].description='Webull SYNTH cash dividend collection fee USD0.40 at 0.4% of USD100.00 gross. Sharesight payout 900. key=webull:12345678:SYNTH:77:fee';
+ return f;
+}
+test('payout pointer selector reads one payout number and no wording, and leaves controlled grammars to themselves',()=>{
+ const f=pointerIncomeFixture();
+ assert.deepEqual(payoutPointerCashKey(f.cashRows[0]),{payoutId:900});
+ assert.equal(payoutPointerCashKey(f.cashRows[1]),null,'a fee is not a credit claim');
+ for(const description of ['Dividend for SYNTH, payout900','SYNTH payout #900 received','payout=900 SYNTH','Sharesight Payout 900 / payout 900 again'])
+  assert.deepEqual(payoutPointerCashKey({...f.cashRows[0],description}),{payoutId:900},description);
+ for(const description of ['SYNTH dividend; NOT external funding','Native Sharesight payout','payout 900 and payout 901','payout 0','payout USD70','payouts 900',
+  'SYNTH payout 900\nsecond line','x'.repeat(600)+' payout 900',fixture().cashRows[0].description,legacyReferenceIncomeFixture().cashRows[0].description,fundRecordsIncomeFixture().cashRows[0].description])
+  assert.equal(payoutPointerCashKey({...f.cashRows[0],description}),null,description.slice(0,60));
+ for(const change of [{amount:0},{amount:-70},{amount:'70'},{cash_account_transaction_type:{name:'WITHDRAWAL'}},{cash_account_transaction_type:{name:'FEE'}}])
+  assert.equal(payoutPointerCashKey({...f.cashRows[0],...change}),null,JSON.stringify(change));
+});
+test('a credit naming one confirmed payout is dividend income only when that payout matches it to the cent',()=>{
+ const f=pointerIncomeFixture(),before=JSON.stringify(f),tags=resolveSharesightReferenceIncomeEvidence(f);
+ assert.equal(JSON.stringify(f),before,'source records remain byte-equivalent');
+ assert.deepEqual([...tags.keys()],[1]);
+ const tag=tags.get(1);
+ assert.equal(tag.evidence,'internal_income_pending_date');assert.equal(tag.incomeDateVerified,false);assert.equal(tag.incomeRole,'dividend');
+ assert.equal(tag.sourcePayoutId,900);assert.equal(tag.sourceHoldingId,901);assert.equal(tag.cashPostingDate,D);assert.equal(Object.hasOwn(tag,'incomeDateAudit'),false);
+ const incoming=f.cashRows.map(r=>({date:D,acct:'webull',currency:'USD',type:r.cash_account_transaction_type.name,amount:r.amount,desc:r.description,...tags.get(r.id)}));
+ for(const row of incoming)assert.equal(classifyFlow(row,{reference:true}).kind,'internal');
+ const result=reconcileFlows([],[],incoming,{reference:true});assert.deepEqual(result.auto,[]);assert.deepEqual(result.unresolved,[]);
+ assert.equal(reconcileFlows([],[],incoming).unresolved.length,2,'the non-reference classifier is not relaxed');
+ const gross=pointerIncomeFixture();gross.cashRows[0].amount=100;gross.cashRows.splice(1,1,{...gross.cashRows[1],amount:-30});
+ assert.deepEqual([...resolveSharesightReferenceIncomeEvidence(gross).keys()],[1],'a gross credit beside a separate tax charge matches too');
+ const earlier=pointerIncomeFixture();earlier.payouts[900].paid_on='2026-09-01';assert.equal(resolveSharesightReferenceIncomeEvidence(earlier).size,1);
+ const same=pointerIncomeFixture();same.payouts[900].paid_on=D;assert.equal(resolveSharesightReferenceIncomeEvidence(same).size,1);
+ const native=pointerIncomeFixture();native.cashRows[0].payout_id=900;native.cashRows[0].holding_id=901;assert.equal(resolveSharesightReferenceIncomeEvidence(native).size,1,'agreeing native pointers may stand beside it');
+});
+test('a payout pointer without an exact confirmed match stays unresolved, and two credits cannot share one payout',()=>{
+ const left=[x=>x.cashRows[0].amount=70.01,x=>x.cashRows[0].amount=69.99,x=>x.cashRows[0].amount=70.001,x=>x.payouts[900].amount=69.6,
+  x=>delete x.payouts[900],x=>x.payouts[900].confirmed=false,x=>x.payouts[900].state='unconfirmed',x=>x.payouts[900].portfolio_id=936249,
+  x=>x.payouts[900].currency='HKD',x=>x.payouts[900].non_taxable=true,x=>x.payouts[900].tax_credit=1,x=>x.payouts[900].resident_withholding_tax=29,
+  x=>x.payouts[900].symbol='OTHER',x=>x.payouts[900].paid_on='2026-10-02',x=>x.payouts[901]={...x.payouts[900]},
+  x=>x.cashCurrencies[902]='HKD',x=>x.cashRows[0].trade_id=55,x=>x.cashRows[0].holding_id=999,x=>x.cashRows[0].payout_id=901,
+  x=>x.cashRows[0].date_time='2026-09-30T04:00:00Z',x=>x.targetDate='2026-10-02',x=>x.cashRows.push({...x.cashRows[0]}),
+  x=>x.cashRows[0].description=x.cashRows[0].description.replaceAll('SYNTH','SYNTHX'),
+  x=>x.cashRows[0].description=x.cashRows[0].description.replace('payout 900','payout 901'),
+  x=>x.cashRows[0].description=x.cashRows[0].description.replace('payout 900;','payout 900, payout 902;'),
+  x=>x.portfolioId=936249,x=>x.account='schwab'];
+ for(const change of left){const f=pointerIncomeFixture();change(f);
+  const tags=resolveSharesightReferenceIncomeEvidence(f);assert.equal(tags.size,0,change.toString());
+  const incoming=f.cashRows.map(r=>({date:D,acct:'webull',currency:'USD',type:r.cash_account_transaction_type.name,amount:r.amount,desc:r.description,...tags.get(r.id)}));
+  assert.ok(reconcileFlows([],[],incoming,{reference:true}).unresolved.length>=1,change.toString());}
+ const fail={message:'invalid reference income source evidence'};
+ const twice=pointerIncomeFixture();twice.cashRows.push({...twice.cashRows[0],id:3});
+ assert.throws(()=>resolveSharesightReferenceIncomeEvidence(twice),fail);
+ const mixed=fundRecordsIncomeFixture();mixed.cashRows.push({...pointerIncomeFixture().cashRows[0],id:5});
+ assert.throws(()=>resolveSharesightReferenceIncomeEvidence(mixed),fail,'a pointer cannot claim a payout a Fund Records pair already credits');
+ const legacy=legacyReferenceIncomeFixture();legacy.cashRows.push({...pointerIncomeFixture().cashRows[0],id:5,date_time:legacy.targetDate+'T04:00:00Z'});
+ assert.throws(()=>resolveSharesightReferenceIncomeEvidence(legacy),fail,'a pointer cannot claim a payout a legacy group already credits');
+});
