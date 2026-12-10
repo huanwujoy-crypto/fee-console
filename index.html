@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.132">
+<meta name="fee-console-build" content="4.10.133">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1214,7 +1214,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.132";
+const UI_VERSION_LABEL=" · v4.10.133";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4526,7 +4526,10 @@ function pevcClean(raw){
     const flows=(Array.isArray(f.flows)?f.flows:[]).slice(0,600).filter(x=>Array.isArray(x)&&day(x[0])&&cents(x[1])&&x[1]>0&&typeof x[2]==='string'&&Object.hasOwn(PEVC_KIND,x[2])).map(x=>[x[0],x[1],x[2]]).sort(byDay);
     const nav=(Array.isArray(f.nav)?f.nav:[]).slice(0,400).filter(x=>Array.isArray(x)&&day(x[0])&&cents(x[1])).map(x=>[x[0],x[1]]).sort(byDay);
     if(!flows.some(x=>x[2]==='c'))continue;
-    seen.add(key);funds.push({key,name,account:text(f.account,30),kind:f.kind==='fixed'?'fixed':'fund',flows,nav});
+    // pevc-said:v1 (owner request 2026-12-10) — what the fund's manager has said about money coming back, as one dated
+    // line taken from its report or meeting notes. It is shown beside the figures and never enters the forecast.
+    const said=text(f.said,120),saidOn=said&&day(f.saidOn)?f.saidOn:'';
+    seen.add(key);funds.push({key,name,account:text(f.account,30),kind:f.kind==='fixed'?'fixed':'fund',flows,nav,...(said?{said,saidOn}:{})});
   }
   return funds.length?{asOf:raw.asOf,funds}:null;
 }
@@ -4550,7 +4553,7 @@ function pevcModel(data,today,how){
   const funds=data.funds.map(f=>{
     const calls=f.flows.filter(x=>x[2]==='c'),backs=f.flows.filter(x=>x[2]!=='c'),first=calls[0][0],last=f.nav.length?f.nav[f.nav.length-1]:null,nav=last?last[1]:0;
     const paid=sum(calls),back=sum(backs),end=[last?last[0]:first,f.flows[f.flows.length-1][0]].sort()[1];
-    return {key:f.key,name:f.name,short:f.name.replace(/^\d{4}-\d{1,2}-/,'')||f.name,account:f.account,kind:f.kind,flows:f.flows,points:f.nav,
+    return {key:f.key,name:f.name,short:f.name.replace(/^\d{4}-\d{1,2}-/,'')||f.name,account:f.account,kind:f.kind,said:f.said||'',saidOn:f.saidOn||'',flows:f.flows,points:f.nav,
       nav,navOn:last?last[0]:'',end,first,vintage:first.slice(0,4),age:(T(today)-T(first))/YEAR,paid,back,dpi:paid?back/paid:0,tvpi:paid?(back+nav)/paid:0,
       irr:pevcXirr([...f.flows.map(([d,c,t])=>[d,t==='c'?-c:c]),[end,nav]]),count:backs.length,lastBack:backs.length?backs[backs.length-1][0]:'',
       year:sum(backs.filter(recent)),yearCount:backs.filter(recent).length};
@@ -4639,6 +4642,7 @@ function pevcView(m,ui){
       +[...m.funds].sort(order).map(f=>'<details class="pevc-fund" data-pevc-fund="'+e(f.key)+'"'+(open.has(f.key)?' open':'')+'><summary><span class="pevc-main"><strong>'+e(f.short)+'</strong><small>'+e(f.vintage)+(f.account?' · '+e(f.account):'')+' · 投 '+pevcWan(f.paid)+'</small></span><span class="pevc-side">'+bar(f)+'<b>'+x(f.tvpi)+'</b></span></summary>'
         +'<div class="pevc-fund-body"><p class="pevc-line">已收回 '+pevcWan(f.back)+'（DPI '+x(f.dpi)+'）· 现值 '+pevcWan(f.nav)+(f.navOn?'（'+e(f.navOn)+' 估值）':'')+' · 年化 '+pct(f.irr)+'</p>'
         +'<p class="pevc-line">'+(f.count?'收回 '+f.count+' 笔，最近一笔 '+e(f.lastBack):'还没有收回')+(f.kind==='fixed'?' · 不参与预测':f.nav?' · '+e(name)+'：未来 12 个月约 '+pevcWan(next[f.key]||0):'')+'</p>'
+        +(f.said?'<p class="pevc-line pevc-said"><b>管理人口径</b>'+(f.saidOn?'（'+e(f.saidOn)+'）':'')+'：'+e(f.said)+'</p>':'')
         +'<ul class="pevc-flows">'+[...f.flows].reverse().map(([d,c,t])=>'<li><span>'+e(d)+'</span><span>'+PEVC_KIND[t]+'</span><b'+(t==='c'?'':' class="risk-ok"')+'>'+(t==='c'?'−':'+')+pevcUsd(c)+'</b></li>').join('')+'</ul></div></details>').join('');
   }else if(tab==='forecast'){
     const T=d=>Date.parse(d+'T00:00:00Z'),to=i=>new Date(T(m.today)+365*i*864e5).toISOString().slice(0,7);
@@ -4649,6 +4653,7 @@ function pevcView(m,ui){
       +'<table class="pevc-table"><thead><tr><th>未来</th><th>预计收回</th><th>累计 DPI</th></tr></thead><tbody>'+rows+'</tbody></table>'
       +'<p class="pevc-line">'+when(s.payback)+'（累计收回达到已投入）。</p>'
       +(s.by.length?'<p class="pevc-line">未来 12 个月最可能来自：</p><ol class="pevc-top">'+s.by.map(b=>'<li><span>'+e(b.short)+'</span><b>'+pevcWan(b.next)+'</b></li>').join('')+'</ol>':'')
+      +(m.funds.some(f=>f.said)?'<p class="pevc-line">管理人提到的回款（模型未计入）：</p><ul class="pevc-log pevc-said-list">'+m.funds.filter(f=>f.said).map(f=>'<li><span>'+e(f.saidOn.slice(0,7))+'</span><span>'+e(f.short)+'：'+e(f.said)+'</span></li>').join('')+'</ul>':'')
       +'<details class="fold-note pevc-method"><summary>怎么算的（5 条）</summary><ol>'
       +'<li>出资＝Sharesight 里的买入；收回＝Dividends（含本金返还）加卖出回款；现值＝最近一次估值。所以 DPI 不需要把本金和收益分开。</li>'
       +'<li>DPI＝已收回÷已投入；TVPI＝（已收回＋现值）÷已投入；年化＝按每笔出资、收回的日期和现值算的内部收益率。</li>'
