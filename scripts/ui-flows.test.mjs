@@ -2044,8 +2044,8 @@ test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast an
   const p = box.p;
   const raw = { asOf: "2026-12-09", funds: [
     { key: "A", name: "2018-01-Alpha<b>", account: "ACC", flows: [["2018-01-10", 10000000, "c"], ["2022-06-30", 6000000, "d"], ["2024-06-30", 5000000, "r"], ["2025-01-01", -5, "d"], ["bad", 1, "c"], ["2025-02-01", 100, "x"]], nav: [["2025-12-31", 4000000], ["2018-01-10", 10000000], ["2023-12-01", 9000000]] },
-    { key: "B", name: "2023-05-Beta", flows: [["2023-05-01", 5000000, "c"], ["2024-05-01", 5000000, "c"]], nav: [["2024-05-01", 10000000], ["2026-06-30", 12000000]] },
-    { key: "C", name: "EB-5", kind: "fixed", flows: [["2024-01-25", 8950000, "c"]], nav: [["2024-01-25", 8000000]] },
+    { key: "B", name: "2023-05-Beta", said: " 明年上半年<i>分配 ", saidOn: "2026-12-04", flows: [["2023-05-01", 5000000, "c"], ["2024-05-01", 5000000, "c"]], nav: [["2024-05-01", 10000000], ["2026-06-30", 12000000]] },
+    { key: "C", name: "EB-5", kind: "fixed", said: "到期还本", saidOn: "bad", flows: [["2024-01-25", 8950000, "c"]], nav: [["2024-01-25", 8000000]] },
     { key: "D", name: "no calls", flows: [["2024-01-01", 100, "d"]], nav: [] },
     { key: "A", name: "duplicate", flows: [["2020-01-01", 1, "c"]] }] };
   const data = p.pevcClean(raw);
@@ -2081,6 +2081,11 @@ test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast an
   const byMultiple = p.pevcView(m, { tab: "funds", sort: "tvpi" }); assert.ok(byMultiple.indexOf('data-pevc-fund="A"') < byMultiple.indexOf('data-pevc-fund="B"') && byMultiple.includes('data-pevc-sort="tvpi" aria-pressed="true"'));
   const fore = p.pevcView(m, { tab: "forecast", how: "market" });
   assert.equal((fore.match(/<tr><td>第 /g) || []).length, 5); assert.ok(fore.includes("怎么算的（5 条）") && fore.includes('data-pevc-how="market" aria-pressed="true"') && fore.includes("EB-5 不参与预测"));
+  // pevc-said:v1 — the manager's own line about money coming back: cleaned, dated when the date is one, shown with the fund and listed under the forecast.
+  assert.ok(!Object.hasOwn(data.funds[0], "said") && data.funds[1].said === "明年上半年i分配" && data.funds[1].saidOn === "2026-12-04" && data.funds[2].saidOn === "");
+  assert.equal((funds.match(/class="pevc-line pevc-said"/g) || []).length, 2); assert.ok(funds.includes('<p class="pevc-line pevc-said"><b>管理人口径</b>（2026-12-04）：明年上半年i分配</p>') && funds.includes("<b>管理人口径</b>：到期还本</p>"));
+  assert.ok(fore.includes('管理人提到的回款（模型未计入）：</p><ul class="pevc-log pevc-said-list"><li><span>2026-12</span><span>Beta：明年上半年i分配</span></li><li><span></span><span>EB-5：到期还本</span></li></ul><details class="fold-note pevc-method">'));
+  assert.ok(!p.pevcView(p.pevcModel(p.pevcClean({ asOf: "2026-12-09", funds: [raw.funds[0]] }), "2026-12-09", "own"), { tab: "forecast" }).includes("管理人提到的回款"));
   const log = p.pevcView(m, { tab: "log", year: null });
   assert.ok(log.includes('data-pevc-year="2024" open>') && !log.includes('data-pevc-year="2022" open') && log.indexOf('"2024"') < log.indexOf('"2018"'));
   assert.ok(!p.pevcView(m, { tab: "log", year: "" }).includes(" open>"), "a year closed by hand stays closed");
