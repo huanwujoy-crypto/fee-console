@@ -238,10 +238,27 @@ class ClockTests(unittest.TestCase):
         self.setUp(); self.idle_natural()
         self.error('NOT_REQUESTED', mode='check-start', now=NOW + timedelta(minutes=5))
 
+    def test_late_natural_run_that_only_published_the_ratio_does_not_stand_the_clock_down(self):
+        # 2026-12-12: the ratio slot arrived after Hong Kong midnight, published the ratio and skipped the fee report.
+        for ratio in ('success', 'failure', 'cancelled'):
+            self.setUp(); self.idle_natural()
+            self.github.job[11][2]['conclusion'] = ratio
+            self.github.job[11].append({'id': 24, 'run_id': 11, 'name': 'ratio-preflight', 'status': 'completed',
+                                        'conclusion': 'success'})
+            self.assertEqual(self.go()['outcome'], 'dispatch-accepted')
+            self.assertEqual(self.github.post_count, 1)
+        self.setUp(); self.idle_natural(); self.github.job[11][2]['conclusion'] = 'success'
+        self.error('NOT_REQUESTED', mode='check-start', now=NOW + timedelta(minutes=5))
+        self.setUp(); self.idle_natural(); self.github.job[11][2]['conclusion'] = 'success'
+        self.github.job[11][1]['conclusion'] = 'success'
+        self.assertEqual(self.go()['outcome'], 'already-requested')
+        self.assertEqual(self.github.post_count, 0)
+
     def test_natural_run_that_did_anything_or_is_unfinished_still_counts(self):
         for change in (lambda j: j[1].update(conclusion='success'), lambda j: j[1].update(conclusion='failure'),
-                       lambda j: j[2].update(conclusion='success'), lambda j: j[0].update(conclusion='failure'),
-                       lambda j: j.pop(1)):
+                       lambda j: j[0].update(conclusion='failure'), lambda j: j.pop(1),
+                       lambda j: j.append({'id': 24, 'run_id': 11, 'name': 'Fee source probe', 'status': 'completed',
+                                           'conclusion': 'success'})):
             self.setUp(); self.idle_natural(); change(self.github.job[11])
             self.assertEqual(self.go()['outcome'], 'already-requested')
             self.assertEqual(self.github.post_count, 0)
