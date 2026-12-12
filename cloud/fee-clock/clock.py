@@ -193,8 +193,13 @@ def idle_schedule_run(github, run):
     periods = [row for row in rows if row['name'] == 'period']
     producers = [row for row in rows if row['name'].strip() == 'Produce'
                  or row['name'].startswith(JOB_PREFIX)]
+    # Owner 2026-12-12: the ratio slot arrived fifteen hours late, sixteen minutes past Hong Kong
+    # midnight. It published the ratio, skipped the fee report as not yet due, and counted as that
+    # day's request, so no fee report was asked for at 08:00. The two ratio jobs are not the fee
+    # report: whatever they did, a run whose every producer was skipped has requested no report.
     return (len(periods) == 1 and periods[0]['conclusion'] == 'success' and bool(producers)
-            and all(row['conclusion'] == 'skipped' for row in rows if row['name'] != 'period'))
+            and all(row['conclusion'] == 'skipped' for row in rows
+                    if row['name'] not in ('period', 'ratio-preflight', 'ratio')))
 
 
 def nonfinancial_run(github, run):
