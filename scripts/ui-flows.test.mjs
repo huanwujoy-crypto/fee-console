@@ -863,6 +863,13 @@ test("evergreen labels are cleaned, counted and shown without touching any amoun
   const tabsOf = v => [...v.matchAll(/data-evergreen-tab="(\w+)" aria-pressed="(\w+)">([^<]+)</g)].slice(0, 6).map(m => m.slice(1).join(" "));
   assert.deepEqual(tabsOf(view), ["status true 状态", "position false 持仓", "terms false 条款", "profile false 概况", "mix false 分布", "news false 动态"]);
   assert.equal((view.match(/data-evergreen-panel="status"/g) || []).length, 3); assert.equal(view.includes('<ul class="evergreen-lots">'), false);
+  // state-confirm:v1 — a marked fund asks before its status changes or is cleared; an unmarked fund, another fund, and a tap on nothing new ask nothing.
+  const asked = (key, to) => t.evergreenDeskView(model, "all", new Set(), "all", "status", "", { key, to });
+  assert.equal(view.includes("evergreen-state-ask"), false);
+  assert.ok(asked("P|Fund <A>", "hold").includes('<p class="evergreen-state-ask" role="alert"><span>把“观察”改为“持有”？</span><button type="button" data-evergreen-state-yes>确认修改</button><button type="button" data-evergreen-state-no>不改</button></p><label class="f">'));
+  assert.ok(asked("P|Fund <A>", "").includes("<span>取消“观察”标记？</span>")); assert.equal((asked("Q|Fund C", "watch").match(/evergreen-state-ask/g) || []).length, 1);
+  assert.equal(asked("P|Fund <A>", "watch").includes("evergreen-state-ask"), false); assert.equal(asked("P|Fund B", "hold").includes("evergreen-state-ask"), false);
+  assert.match(html, /if\(state&&marked\)\{_evergreenStateAsk=\{key,to\};_evergreenOpen\.add\(key\);again\(\);return;\}/);
   const position = t.evergreenDeskView(model, "all", new Set(), "all", "position");
   assert.equal((position.match(/data-evergreen-panel="position"/g) || []).length, 3); assert.equal(position.includes("data-evergreen-state"), false);
   assert.ok(position.includes('<ul class="evergreen-lots"><li>x</li></ul>')); assert.ok(position.includes('<span class="ratio-holding-yield">y</span>'));
@@ -1036,7 +1043,7 @@ test("a fund is pending only for lots that can be filed this week without an ear
   assert.equal(decided.counts.pending, 0); assert.ok(d.evergreenDeskView(decided, "all", new Set()).includes("这一周：没有待处理的基金"));
   assert.equal(d.evergreenDeskModel(calendarRows, { "P|B": { state: "hold", decided: "2026-09-30" } }, "2026-12-28", week, due).counts.pending, 1, "a choice made for an earlier deadline does not cover this one");
   // Choosing a status records the deadline it answers; clearing it brings the fund back.
-  assert.ok(html.includes("...(pressed?{decided:''}:dueFor?{decided:dueFor}:{})"));
+  assert.ok(html.includes("...(to?dueFor?{decided:dueFor}:{}:{decided:''})"));
   assert.doesNotMatch(html, /evergreenCalendarModel|evergreenCalendarView|<h2>赎回日历<\/h2>|_evergreenLaterOpen/);
   assert.ok(html.includes("for(const row of rows){const p=evergreenPending(row,terms[row.key],today);if(p)due[row.key]=p;}"));
 });
@@ -1286,7 +1293,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.equal(c.evergreenCompareSlots([{ cls: "a<" }, null, { cls: "" }], "x"), '<div class="evergreen-compare-hurdle" data-compare-class="a&lt;" hidden></div>'); assert.equal(c.evergreenCompareSlots(null), "");
     }
     assert.equal(c.evergreenCompareView([{ kind: "evergreen", name: "a" }]), ""); assert.equal(c.evergreenCompareView(null), "");
-    assert.match(html, /fund\.compare=profiles\[fund\.key\]\?\.compare;/); assert.match(html, /_evergreenTab,''\)\+hold\+evergreenReadingView/);
+    assert.match(html, /fund\.compare=profiles\[fund\.key\]\?\.compare;/); assert.match(html, /_evergreenTab,'',_evergreenStateAsk\)\+hold\+evergreenReadingView/);
   }
   assert.deepEqual(plain(c.evergreenProfileClean({})), {});
   // overview-claims:v1 — a target and a record are kept as a short figure and a line of source; anything else is dropped.
@@ -1354,7 +1361,7 @@ test("profiles and the reading list stay on the device, are shown in the sheet a
   assert.doesNotMatch(profileBlock, /changeDraft|EDIT\.|saveLedger|writeRemote|ghRead|fetch\(|ghApi|ratioCore|deriveManager|XMLHttpRequest|innerHTML/i);
   assert.ok(html.includes("profile:x=>(x.profile?.summary||'<p class=\"evergreen-meta\">-</p>')+(x.profile?.peers||'')+(x.profile?.meta||''),"));
   assert.match(html, /fund\.profile=evergreenProfileParts\(profiles\[fund\.key\],fund\.own,fund\.kind\);/);
-  assert.match(html, /evergreenDeskView\(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,''\)\+hold\+evergreenReadingView\(evergreenReading\(\)\)\+evergreenRemoteView\(evergreenStored\(EVERGREEN_REMOTE_KEY,\{\}\)\)\+\(typeof evergreenSyncView==='function'\?evergreenSyncView\(evergreenSyncStamps\(\),_evergreenSyncNote\):''\)\+evergreenPackView\(/);
+  assert.match(html, /evergreenDeskView\(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'',_evergreenStateAsk\)\+hold\+evergreenReadingView\(evergreenReading\(\)\)\+evergreenRemoteView\(evergreenStored\(EVERGREEN_REMOTE_KEY,\{\}\)\)\+\(typeof evergreenSyncView==='function'\?evergreenSyncView\(evergreenSyncStamps\(\),_evergreenSyncNote\):''\)\+evergreenPackView\(/);
   // Every link the block writes opens in a new tab without handing the page to it.
   assert.equal((profileBlock.match(/<a href=/g) || []).length, 1); assert.equal((profileBlock.match(/target="_blank" rel="noopener noreferrer"/g) || []).length, 1);
   assert.match(html, /fund\.assessmentHtml=evergreenAssessmentView\(profiles\[fund\.key\]\);/); assert.ok(html.includes("assessment:x=>x.assessmentHtml||''};"));
