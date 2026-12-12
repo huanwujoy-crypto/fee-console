@@ -526,6 +526,10 @@ export function createOfficialRatioSourceCore(){
           });
           const first=mine.map(x=>x.flows[0].date).sort()[0],marks=new Map();
           for(const x of mine)for(const [day]of x.prices)if(day>=first&&known(next(day))&&!(marks.get(day.slice(0,7))>=day))marks.set(day.slice(0,7),day);
+          // whole-months:v1 (owner request 2026-12-12) — a month ends on its last calendar day wherever the benchmark is known
+          // there, so a month's change is that month's and nothing else's; a fund is carried at its latest value by then.
+          // A month whose end is not known keeps its last priced day.
+          {for(let y=Number(first.slice(0,4)),m=Number(first.slice(5,7));;){const month=String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0');if(month>=c.asOf.slice(0,7))break;const end=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);if(end>=first&&end<c.asOf&&known(next(end)))marks.set(month,end);m++;if(m>12){m=1;y++;}}}
           marks.set(c.asOf.slice(0,7),c.asOf);
           const days=[...marks.values()].sort(),gapCents=[],netCents=[];
           for(const e of days){

@@ -784,6 +784,9 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
           items.push(w.item);
         }
         if(!items.length)fail('SHAPE');
+        // whole-months:v1 (owner request 2026-12-12) — the first day of every month since the first purchase, so the monthly
+        // picture can stand on calendar month ends; like the other monthly days, one the library does not answer is not used.
+        {const first=items.map(x=>x.flows[0].date).sort()[0];for(let y=Number(first.slice(0,4)),m=Number(first.slice(5,7));;){m++;if(m>12){m=1;y++;}const day=String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-01';if(day>d)break;months.add(day);}}
         // Days the library does not answer are asked only when few; the monthly days beyond it are simply not used.
         const ready=x=>x===d||inLibrary(x)||SHADOW_CODES.every(code=>Number.isSafeInteger(sharedGrowth.get(code)?.get(x)));
         shadowNote.compare='COST';

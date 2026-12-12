@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.137">
+<meta name="fee-console-build" content="4.10.138">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1214,7 +1214,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.137";
+const UI_VERSION_LABEL=" · v4.10.138";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -2775,6 +2775,10 @@ function createOfficialRatioSourceCore(){
           });
           const first=mine.map(x=>x.flows[0].date).sort()[0],marks=new Map();
           for(const x of mine)for(const [day]of x.prices)if(day>=first&&known(next(day))&&!(marks.get(day.slice(0,7))>=day))marks.set(day.slice(0,7),day);
+          // whole-months:v1 (owner request 2026-12-12) — a month ends on its last calendar day wherever the benchmark is known
+          // there, so a month's change is that month's and nothing else's; a fund is carried at its latest value by then.
+          // A month whose end is not known keeps its last priced day.
+          {for(let y=Number(first.slice(0,4)),m=Number(first.slice(5,7));;){const month=String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0');if(month>=c.asOf.slice(0,7))break;const end=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);if(end>=first&&end<c.asOf&&known(next(end)))marks.set(month,end);m++;if(m>12){m=1;y++;}}}
           marks.set(c.asOf.slice(0,7),c.asOf);
           const days=[...marks.values()].sort(),gapCents=[],netCents=[];
           for(const e of days){
@@ -5110,7 +5114,7 @@ function evergreenCompareView(funds,sources,cls,ui){
       +(typeof evergreenLessonsView==='function'?evergreenLessonsView(ui?.lessons,shown,ui?.lessonsOpen):'')
       +'<p class="evergreen-meta">模拟：同样的钱，同一天买卖标普 500。随发布更新，不构成投资建议。</p>'
       +(x.ratesHtml||'')
-      +(x.trendHtml?'<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend">'+x.trendHtml+'</div><ul class="evergreen-notes">'+[['累计','基金现在的价值加已收回的钱，减去同一笔钱同一天买标普现在值多少。含已清仓。'],['当月','比图上前一个点多了或少了多少。'],['在投','还持有的基金的净投入本金，是成本不是市值。括号里是累计 ÷ 在投。'],['最新一点','标普算到今天，基金停在最近一次净值。没有新净值时，变化来自标普。'],['怎么看','点图上任一月看数字。']].map(n=>'<li><b>'+n[0]+'</b><span>'+n[1]+'</span></li>').join('')+'</ul></details>':'')
+      +(x.trendHtml?'<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend">'+x.trendHtml+'</div><ul class="evergreen-notes">'+[['累计','基金现在的价值加已收回的钱，减去同一笔钱同一天买标普现在值多少。含已清仓。'],['当月','这个月里多了或少了多少，从上月底算到本月底；最新一点是本月初到今天。'],['在投','还持有的基金的净投入本金，是成本不是市值。括号里是累计 ÷ 在投。'],['最新一点','标普算到今天，基金停在最近一次净值。没有新净值时，变化来自标普。'],['怎么看','点图上任一月看数字。']].map(n=>'<li><b>'+n[0]+'</b><span>'+n[1]+'</span></li>').join('')+'</ul></details>':'')
       +(x.gapHtml||x.soldHtml?'<details class="fund-actual-list"><summary>金额差额 · 逐只 · 美元</summary>'+(x.gapHtml?'<h4 class="evergreen-compare-part">现持有</h4>'+x.gapHtml:'')+(x.soldHtml?'<h4 class="evergreen-compare-part">已清仓</h4>'+x.soldHtml:'')+'</details>':'')
       +evergreenCompareSlots(parts,shown)+(x.noteHtml||'')+'</div>';
   }
