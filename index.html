@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.133">
+<meta name="fee-console-build" content="4.10.134">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -218,7 +218,7 @@ section.pane{display:none} section.pane.on{display:block}
 .evergreen-within small{font-size:11px;color:var(--ink-2)}
 .evergreen-within b{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-1)}.evergreen-cash input,.evergreen-redeem input{font-size:16px}
 #p-ratio .evergreen-redeem{margin:6px 0;padding:0 12px;border:1px solid var(--border);border-radius:10px}#p-ratio .evergreen-redeem>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:6px 0;list-style:none;font-size:13px;color:var(--ink-1);cursor:pointer}#p-ratio .evergreen-redeem>summary::-webkit-details-marker{display:none}.evergreen-redeem[open]{padding-bottom:10px}#p-ratio .evergreen-redeem-edit{margin:6px 0 0;border-top:1px solid var(--grid)}#p-ratio .evergreen-redeem-edit>summary{padding:10px 0 6px;font-size:13px;color:var(--series-1);cursor:pointer}#p-ratio .evergreen-month{margin:0;border-top:1px solid var(--grid)}#p-ratio .evergreen-month>summary{display:grid;grid-template-columns:12px 58px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:44px;padding:4px 0;list-style:none;font-size:12px;color:var(--ink-1);cursor:pointer}#p-ratio .evergreen-month>summary::-webkit-details-marker{display:none}.evergreen-month>ul{margin:0 0 6px}.evergreen-month[open]>summary{font-weight:600}.evergreen-cash>summary small{margin-left:8px;font-size:11px;font-weight:400;color:var(--ink-2)}.evergreen-cash-list li{grid-template-columns:52px minmax(0,1fr) auto}.evergreen-steps{list-style:none;display:flex;gap:4px;margin:0 0 4px;padding:0}.evergreen-steps li{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:6px;border-top:3px solid var(--line)}.evergreen-steps li[data-done="true"]{border-top-color:#3f9a78}.evergreen-steps small{font-size:10px;color:var(--ink-2)}.evergreen-steps b{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}.evergreen-redeem-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.evergreen-redeem-fields label.f{min-width:0}.evergreen-redeem-fields input{width:100%;box-sizing:border-box}.evergreen-redeem-fields{align-items:end}.evergreen-day{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:8px;align-items:center;margin-top:8px}.evergreen-day label{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:8px;align-items:center;min-width:0;font-size:13px;color:var(--ink-2)}.evergreen-day input{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;min-height:40px;box-sizing:border-box;text-align:left}.evergreen-day input::-webkit-date-and-time-value{text-align:left}.evergreen-day .btn{min-height:40px;padding:0;font-size:13px}#p-ratio .evergreen-redeem-more{margin:10px 0 0;border-top:1px solid var(--grid)}#p-ratio .evergreen-redeem-more>summary{padding:10px 0 4px;font-size:13px;color:var(--series-1);cursor:pointer}.evergreen-redeem input[type="text"]{width:100%;box-sizing:border-box}.evergreen-ticks{display:flex;flex-direction:column;gap:8px;margin:10px 0 4px}.evergreen-tick{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-1)}.evergreen-tick input{width:20px;height:20px;flex:none}.evergreen-cash-amount small{margin-left:3px;font-size:10px;color:var(--ink-2)}.evergreen-cash-list li[data-basis="hold"] .evergreen-cash-date{color:var(--ink-2)}
-.evergreen-sheet{padding:2px 0 14px}.evergreen-sheet h3{font-size:12px;margin:14px 0 6px;color:var(--ink-2);font-weight:600}.evergreen-states{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.evergreen-sheet label.f{display:block;margin-top:8px}.evergreen-position>p{display:flex;justify-content:space-between;gap:10px;font-size:12px;margin:0 0 4px}.evergreen-position>p span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}.evergreen-position .ratio-holding-yield{font-size:12px}.evergreen-lots{list-style:none;margin:4px 0 0;padding:0 0 0 10px;border-left:2px solid var(--grid);font-size:12px}.evergreen-lots li{display:flex;flex-wrap:wrap;gap:2px 12px;padding:3px 0}.evergreen-lots li+li{border-top:1px dotted var(--grid);margin-top:3px;padding-top:5px}.evergreen-lots .ratio-holding-yield{flex:1 0 100%}.evergreen-lots .ratio-holding-yield-since{flex-basis:100%}
+.evergreen-sheet{padding:2px 0 14px}.evergreen-sheet h3{font-size:12px;margin:14px 0 6px;color:var(--ink-2);font-weight:600}.evergreen-states{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.evergreen-state-ask{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 8px;padding:8px 10px;border:1px solid var(--series-1);border-radius:10px;font-size:13px;color:var(--ink-1)}.evergreen-state-ask span{flex:1 1 100%}.evergreen-state-ask button{font:inherit;font-size:13px;min-height:36px;padding:6px 16px;border-radius:999px;border:1px solid var(--border);background:var(--chip);color:var(--ink-1);cursor:pointer}.evergreen-state-ask button[data-evergreen-state-yes]{background:var(--series-1);border-color:var(--series-1);color:#fff;font-weight:600}.evergreen-sheet label.f{display:block;margin-top:8px}.evergreen-position>p{display:flex;justify-content:space-between;gap:10px;font-size:12px;margin:0 0 4px}.evergreen-position>p span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}.evergreen-position .ratio-holding-yield{font-size:12px}.evergreen-lots{list-style:none;margin:4px 0 0;padding:0 0 0 10px;border-left:2px solid var(--grid);font-size:12px}.evergreen-lots li{display:flex;flex-wrap:wrap;gap:2px 12px;padding:3px 0}.evergreen-lots li+li{border-top:1px dotted var(--grid);margin-top:3px;padding-top:5px}.evergreen-lots .ratio-holding-yield{flex:1 0 100%}.evergreen-lots .ratio-holding-yield-since{flex-basis:100%}
 .ratio-fund-holding+.ratio-fund-holding{border-top:1px dashed var(--grid);margin-top:2px;padding-top:6px}.ratio-holding-lots li+li{border-top:1px dotted var(--grid);margin-top:3px;padding-top:5px}.ratio-holding-lots ul{margin:2px 0 4px;padding:0 0 0 10px;border-left:2px solid var(--grid)}.ratio-holding-lots li{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;padding:2px 0}.ratio-holding-lot-amount{white-space:nowrap;font-variant-numeric:tabular-nums}
 
 #p-ratio .ratio-six-allocation th:first-child,#p-ratio .ratio-six-allocation td:first-child{width:24%}
@@ -1214,7 +1214,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.133";
+const UI_VERSION_LABEL=" · v4.10.134";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4965,6 +4965,7 @@ const EVERGREEN_STATES=[['hold','持有'],['watch','观察'],['prepare','准备�
 // fund-tabs:v1 (owner request 2026-11-24) — one fund's sheet is cut into tabs, so nothing needs scrolling to reach.
 const EVERGREEN_TABS=[['status','状态'],['position','持仓'],['terms','条款'],['profile','概况'],['mix','分布'],['news','动态'],['assessment','评估']];
 const EVERGREEN_KEY='feeConsole.evergreen.labels.v1';
+let _evergreenStateAsk=null;
 let _ratioView='all',_evergreenFilter='all',_evergreenKind='all',_evergreenTab='status',_evergreenSection='funds',_evergreenCompareKind='',_evergreenOverviewTab='terms',_evergreenOverviewOpen=false,_evergreenLessonsOpen=false,_evergreenFlow='ahead',_evergreenAheadMonth=null,_evergreenAheadOnly='';const _evergreenOpen=new Set();
 function setRatioView(view){
   _ratioView=view==='evergreen'?'evergreen':'all';
@@ -5008,7 +5009,7 @@ function evergreenFlowView(part,aheadHtml,cashHtml,pevcHtml){
   return '<div class="evergreen-filter evergreen-flow" role="group" aria-label="回款的哪一段">'+[['ahead','可申请'],['filed','已申请'],['pevc','PE/VC 分配']].map(([id,name])=>'<button type="button" data-evergreen-flow="'+id+'" aria-pressed="'+String(id===now)+'">'+name+'</button>').join('')+'</div>'
     +(now==='pevc'?(pevcHtml||'<p class="evergreen-meta">还没有 PE/VC 的出资与分配资料，资料包下次写入后显示。</p>'):now==='ahead'?(aheadHtml||'<p class="evergreen-meta">没有可推算的截止日：基金的赎回条款还没有填。</p>'):(cashHtml||'<p class="evergreen-meta">还没有赎回登记。在“基金管理”里打开一只基金，把状态设为“赎回中”或“部分赎回”并登记申请后，这里显示到账预测。</p>'));
 }
-function evergreenDeskView(model,filter,open,kind,tab,cashHtml){
+function evergreenDeskView(model,filter,open,kind,tab,cashHtml,ask){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   // fund-desk:v1 — one switch between the two classes; every count below it is of the class on show.
   const kindOf=x=>x.kind==='hedge'?'hedge':'evergreen',kindName={evergreen:'常青',hedge:'对冲'},both=new Set(model.funds.map(kindOf)).size>1;
@@ -5023,6 +5024,9 @@ function evergreenDeskView(model,filter,open,kind,tab,cashHtml){
   const panels={
     status:x=>(x.pending?due(x.pending):'')
       +'<div class="evergreen-states" role="group" aria-label="状态">'+EVERGREEN_STATES.map(([id,name])=>'<button type="button" data-evergreen-state="'+id+'" aria-pressed="'+String(x.label.state===id)+'">'+name+'</button>').join('')+'</div>'
+      // state-confirm:v1 (owner request 2026-12-12) — a fund that already carries a status does not change it on one
+      // tap: the tap only asks, in one line under the buttons, and the status changes on 确认修改.
+      +(ask&&ask.key===x.key&&x.label.state&&ask.to!==x.label.state?'<p class="evergreen-state-ask" role="alert"><span>'+(ask.to?'把“'+e(x.stateName)+'”改为“'+e((EVERGREEN_STATES.find(([id])=>id===ask.to)||[])[1]||'')+'”？':'取消“'+e(x.stateName)+'”标记？')+'</span><button type="button" data-evergreen-state-yes>确认修改</button><button type="button" data-evergreen-state-no>不改</button></p>':'')
       +'<label class="f">理由（自己看的备注）<textarea class="evergreen-note" data-evergreen-note maxlength="300" rows="2" placeholder="例如：等下一份季报">'+e(x.label.note)+'</textarea></label>'
       +'<p class="evergreen-meta">'+(x.label.updatedAt?'标记更新于 '+e(x.label.updatedAt):'尚未标记')+' · 自动同步到你的其它管理人设备</p>'+(x.redeemHtml||''),
     position:x=>'<div class="evergreen-position"><p><span>'+e(x.platform)+' · '+e(x.strategy)+(x.share?' · 占'+kindName[kindOf(x)]+'合计 '+e(x.share):'')+'</span><span>'+e(x.amount)+'</span></p>'+(x.figuresHtml||'<p class="evergreen-meta">此快照未包含这只基金的收益率。</p>')+'</div>',
@@ -5234,7 +5238,7 @@ function renderEvergreenDesk(root){
   if(head.section==='cash'){desk.innerHTML=head.html+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
   if(head.section==='overview'){desk.innerHTML=head.html+(evergreenOverviewDesk(model.funds,sources,_evergreenCompareKind,_evergreenOverviewTab)||'<p class="evergreen-meta">还没有基金。</p>')+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
   if(head.section==='compare'){desk.innerHTML=head.html+(evergreenCompareView(model.funds,sources,_evergreenCompareKind,{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen,lessons:evergreenLessons(),lessonsOpen:_evergreenLessonsOpen})||'<p class="evergreen-meta">这份快照还没有对照读数，下次发布后显示。</p>');evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
-  desk.innerHTML=head.html+evergreenDeskView(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'')+hold+evergreenReadingView(evergreenReading())+evergreenRemoteView(evergreenStored(EVERGREEN_REMOTE_KEY,{}))+(typeof evergreenSyncView==='function'?evergreenSyncView(evergreenSyncStamps(),_evergreenSyncNote):'')+evergreenPackView(_evergreenPackOpen,_evergreenPackMessage);
+  desk.innerHTML=head.html+evergreenDeskView(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'',_evergreenStateAsk)+hold+evergreenReadingView(evergreenReading())+evergreenRemoteView(evergreenStored(EVERGREEN_REMOTE_KEY,{}))+(typeof evergreenSyncView==='function'?evergreenSyncView(evergreenSyncStamps(),_evergreenSyncNote):'')+evergreenPackView(_evergreenPackOpen,_evergreenPackMessage);
   evergreenHurdlePlace(report,desk,hurdles);
   _evergreenRows=rows;
 }
@@ -5260,10 +5264,16 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function')
     if(tabButton){_evergreenTab=tabButton.getAttribute('data-evergreen-tab');const key=fundOf(tabButton)?.getAttribute('data-evergreen-key');if(key)_evergreenOpen.add(key);again();return;}
     if(kindButton){_evergreenKind=kindButton.getAttribute('data-evergreen-kind');_evergreenFilter='all';again();return;}
     if(filter){_evergreenFilter=filter.getAttribute('data-evergreen-filter');again();return;}
-    if(state){const fund=fundOf(state),key=fund?.getAttribute('data-evergreen-key');if(!key)return;
-      const pressed=state.getAttribute('aria-pressed')==='true';
+    const stateYes=event.target?.closest?.('[data-evergreen-state-yes]'),stateNo=event.target?.closest?.('[data-evergreen-state-no]');
+    if(stateNo){_evergreenStateAsk=null;again();return;}
+    if(state||stateYes){const fund=fundOf(state||stateYes),key=fund?.getAttribute('data-evergreen-key');if(!key)return;
+      const marked=fund.querySelector('[data-evergreen-state][aria-pressed="true"]');
+      const to=stateYes?(_evergreenStateAsk&&_evergreenStateAsk.key===key?_evergreenStateAsk.to:null):state.getAttribute('aria-pressed')==='true'?'':state.getAttribute('data-evergreen-state');
+      if(to===null){_evergreenStateAsk=null;again();return;}
+      if(state&&marked){_evergreenStateAsk={key,to};_evergreenOpen.add(key);again();return;}
       const dueFor=fund.getAttribute('data-evergreen-due');
-      if(!evergreenLabelSet(key,{state:pressed?'':state.getAttribute('data-evergreen-state'),...(pressed?{decided:''}:dueFor?{decided:dueFor}:{})})){toast('本机无法保存标记');return;}
+      _evergreenStateAsk=null;
+      if(!evergreenLabelSet(key,{state:to,...(to?dueFor?{decided:dueFor}:{}:{decided:''})})){toast('本机无法保存标记');return;}
       _evergreenOpen.add(key);again();}
   });
   document.addEventListener('change',event=>{
