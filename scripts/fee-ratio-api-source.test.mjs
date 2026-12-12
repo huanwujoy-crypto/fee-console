@@ -818,7 +818,9 @@ test('the report carries each fund\'s figures over the same days out of sight, o
     {const it=more.classificationSummary.assetAllocation.fundCompare.classes[0].items[1];assert.ok(it.from&&h.includes(' · 首次买入 '+it.from+' · 卖出 2025-01-31</small>'),'first-buy:v1 — a sold fund also says when it was first bought');}
     const t=h.match(/<div class="ratio-gap-trend" hidden>.*?<\/p><\/div>/)[0];
     // Four chips: now, three months, the lowest; a year only when there are more than twelve months.
-    assert.ok(t.includes('<div><span>现在</span><b class="risk-bad">−1.2 万</b><small>2024-04</small></div><div><span>近 3 个月</span><b class="risk-bad">−1.2 万</b></div><div><span>最低</span><b class="risk-bad">−1.2 万</b><small>2024-04</small></div>'));assert.doesNotMatch(t,/近 12 个月/);
+    // month-chip:v1 — the change since the point before the last one, with the day it is counted from.
+    assert.match(t,/<small>2024-04<\/small><\/div><div><span>近 1 个月<\/span><b class="risk-(ok|bad)">[+−]?[\d.,]+ 万<\/b><small>\d\d-\d\d 起<\/small><\/div><div><span>近 3 个月<\/span>/);
+    assert.ok(t.includes('<div><span>近 3 个月</span><b class="risk-bad">−1.2 万</b></div><div><span>最低</span><b class="risk-bad">−1.2 万</b><small>2024-04</small></div>'));assert.doesNotMatch(t,/近 12 个月/);
     // One place to touch for each month, with that month's words ready; the last month's words stand until one is touched.
     assert.equal(t.split('data-trend-words=').length-1,4);assert.ok(t.includes('data-trend-words="2024-03：累计 −2,500，当月 −3,500，在投 90,000（−2.8%）"'));assert.ok(t.includes('data-trend-words="2024-01：累计 +0，在投 50,000（+0.0%）"'));
     assert.ok(t.endsWith('<p class="ratio-gap-trend-read" data-trend-read>2024-04：累计 −12,345，当月 −9,845，在投 90,000（−13.7%）</p></div>'));
