@@ -1194,6 +1194,8 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.ok(!one.includes("基金一览") && !html.includes("+evergreenOverviewView(funds,x.risks,shown,ui?.tab,ui?.open,x.returns)"));
       // sold-gap:v1, gap-trend:v1 — the sold funds stand apart under their own heading, and the monthly picture comes first, open.
       const more = c.evergreenCompareView([], [{ ...sources[0], soldHtml: "<table id=s1></table>", trendHtml: "<svg id=t1></svg>" }]);
+      // trend-notes:v1 — what the four figures of a month are, as short labelled lines under the chart.
+      assert.ok(more.includes('<div class="ratio-gap-trend"><svg id=t1></svg></div><ul class="evergreen-notes"><li><b>累计</b><span>基金现在的价值加已收回的钱，减去同一笔钱同一天买标普现在值多少。含已清仓。</span></li><li><b>当月</b><span>比图上前一个点多了或少了多少。</span></li><li><b>在投</b>') && more.includes('<li><b>最新一点</b><span>标普算到今天，基金停在最近一次净值。没有新净值时，变化来自标普。</span></li><li><b>怎么看</b><span>点图上任一月看数字。</span></li></ul></details>'));
       assert.ok(more.includes('<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend"><svg id=t1></svg></div>') && more.includes('<h4 class="evergreen-compare-part">现持有</h4><table id=g1></table><h4 class="evergreen-compare-part">已清仓</h4><table id=s1></table></details>'));
       assert.ok(more.indexOf("按月走势") < more.indexOf("逐只") && !more.includes("基金一览"));
       // fund-overview:v1 — one table, three sets of columns; the words come ready and a gap is a dash.
