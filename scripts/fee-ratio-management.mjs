@@ -510,11 +510,18 @@ export function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
       // Each fund's own two returns and first-buy date, when the snapshot carries them. One product held in several
       // lots keeps one line with its total; the lots open underneath, oldest first, each with its own figures.
       const perFund=Array.isArray(performance?.holdings);
+      // valued-on:v1 (owner request 2026-12-12) — beside the day a fund was first bought, the day of its latest value: the
+      // returns run to the report's day, the value does not. Read from the comparison's own items; absent, nothing is added.
+      const valuedIn=asset&&Object.hasOwn(asset,'fundCompare')?asset.fundCompare.classes.find(k=>k.name===f.name):null;
+      const valued=(html,lot)=>{
+        const hit=valuedIn&&lot?valuedIn.items.filter(x=>x.held&&x.account===lot.account&&x.securityCode===lot.securityCode&&x.name===lot.name):[];
+        return hit.length&&hit.every(x=>x.to===hit[0].to)&&html.includes('ratio-holding-yield-since')&&html.endsWith('</span></span>')?html.slice(0,-14)+' · 估值 '+esc(hit[0].to)+'</span></span>':html;
+      };
       const fundYield=h=>{
         if(!perFund)return '';
-        if(h.lots.length===1)return returnsCore.renderHolding(returnsCore.selectHolding(performance,h.lots[0]));
+        if(h.lots.length===1)return valued(returnsCore.renderHolding(returnsCore.selectHolding(performance,h.lots[0])),h.lots[0]);
         const lots=h.lots.map(lot=>({lot,item:returnsCore.selectHolding(performance,lot)})).sort((a,b)=>String(a.item?.periods.all?.investmentStartDate||'9999').localeCompare(String(b.item?.periods.all?.investmentStartDate||'9999'))||b.lot.valueCents-a.lot.valueCents);
-        return '<details class="ratio-holding-lots"><summary>'+lots.length+' 笔 · 各笔收益率</summary><ul>'+lots.map(x=>'<li><span class="ratio-holding-lot-amount">'+money(x.lot.valueCents)+'</span>'+returnsCore.renderHolding(x.item)+'</li>').join('')+'</ul></details>';
+        return '<details class="ratio-holding-lots"><summary>'+lots.length+' 笔 · 各笔收益率</summary><ul>'+lots.map(x=>'<li><span class="ratio-holding-lot-amount">'+money(x.lot.valueCents)+'</span>'+valued(returnsCore.renderHolding(x.item),x.lot)+'</li>').join('')+'</ul></details>';
       };
       const holdings=f.groups.map((g,i)=>{
         if(!g.holdings)return '';
@@ -558,7 +565,7 @@ export function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
         const hits=g.map((v,i)=>'<rect class="hit" x="'+q(X(i)-(W-L-R)/(n-1)/2)+'" y="0" width="'+q((W-L-R)/(n-1))+'" height="'+H+'" data-trend-x="'+q(X(i))+'" data-trend-words="'+esc(words(i))+'"/>').join('');
         const low=g.indexOf(Math.min(...g)),year=n>12?g[n-1]-g[n-13]:null,quarter=n>3?g[n-1]-g[n-4]:null,id='gap-trend-'+(f.name==='常青基金'?'e':'h');
         const chip=(label,v,sub)=>'<div><span>'+label+'</span><b class="'+(v>=0?'risk-ok':'risk-bad')+'">'+wan(v)+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
-        return '<div class="ratio-gap-trend" hidden><div class="ratio-gap-trend-chips">'+chip('现在',g[n-1],t.days[n-1].slice(0,7))+(quarter===null?'':chip('近 3 个月',quarter,''))+(year===null?'':chip('近 12 个月',year,''))+chip('最低',g[low],t.days[low].slice(0,7))+'</div>'
+        return '<div class="ratio-gap-trend" hidden><div class="ratio-gap-trend-chips">'+chip('现在',g[n-1],t.days[n-1].slice(0,7))+chip('近 1 个月',g[n-1]-g[n-2],t.days[n-2].slice(5)+' 起')+(quarter===null?'':chip('近 3 个月',quarter,''))+(year===null?'':chip('近 12 个月',year,''))+chip('最低',g[low],t.days[low].slice(0,7))+'</div>'
           +'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(f.name)+'对标普的累计金额差额，按月，自 '+esc(t.days[0].slice(0,7))+' 至 '+esc(t.days[n-1].slice(0,7))+'"><defs><clipPath id="'+id+'-a"><rect x="0" y="0" width="'+W+'" height="'+q(zero)+'"/></clipPath><clipPath id="'+id+'-b"><rect x="0" y="'+q(zero)+'" width="'+W+'" height="'+q(H-zero)+'"/></clipPath></defs>'
           +'<path class="up" clip-path="url(#'+id+'-a)" d="'+area+'"/><path class="down" clip-path="url(#'+id+'-b)" d="'+area+'"/><line class="zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+q(zero)+'" y2="'+q(zero)+'"/><polyline class="edge" points="'+line+'"/><line class="zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+mid+'" y2="'+mid+'"/>'+bars
           +'<text x="'+L+'" y="'+q(Math.max(9,zero-3))+'">0</text><text x="'+(W-R-4)+'" y="'+q(hi>-lo?T+8:B-2)+'" text-anchor="end">'+esc(wan(hi>-lo?hi:lo))+'</text><line class="mark" data-trend-mark x1="'+q(X(n-1))+'" x2="'+q(X(n-1))+'" y1="0" y2="'+H+'"/>'+hits+'</svg>'
