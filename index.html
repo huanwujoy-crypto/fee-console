@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.140">
+<meta name="fee-console-build" content="4.10.141">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1214,7 +1214,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.140";
+const UI_VERSION_LABEL=" · v4.10.141";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -5187,12 +5187,14 @@ function evergreenOverviewView(funds,risks,cls,tab,open,returns){
   // overview-two:v1 (owner request 2026-12-12) — the fund's own return as the allocation page prints it: since the first
   // purchase and over the last year, the provider's two figures, with the day of the fund's latest value beneath. A fund
   // held in several purchases has no single provider figure: its money-weighted yearly rate to that day stands in, marked.
-  const gain=(r,c,f)=>{const t=c?.target,h=c?.record,a=f?.own?.all,y=f?.own?.year,day=r?.held&&/^\d{4}-\d{2}-\d{2}$/.test(r.to||'')?'估值 '+e(r.to.slice(5)):'';
+  const gain=(r,c,f)=>{const t=c?.target,h=c?.record,a=f?.own?.all,y=f?.own?.year,day=r?.held&&/^\d{4}-\d{2}-\d{2}$/.test(r.to||'')?'估值 '+e(r.to.slice(5)):'',nav=typeof f?.compare?.year1Pct==='number'?f.compare:null;
     const bar=typeof r?.targetPct==='number',met=a?(a.note==='年化'&&bar?+a.value.slice(0,-1)>=r.targetPct:null):r?r.ok:null;
     const under=[r?r.since:'',a?a.note==='年化'?'':a.note:r&&!r.young&&f&&f.lots>1?'多笔合并':'',day].filter(Boolean).map(e).join('</small><small>'),words=a||r&&!r.young?under:r?['未满一年',day].filter(Boolean).join('</small><small>'):'';
     return '<td>'+(r?e(r.target)+'<small>门槛 · '+e(r.ref)+'</small>':'-')+(t?'<small class="evergreen-claim">宣传 '+e(t.value)+'</small>':'')+'</td>'
       +'<td'+(met===true?' class="risk-ok"':met===false?' class="risk-bad"':'')+'>'+(a?e(a.value):!r?'-':r.young?'-':e(r.own))+(words?'<small>'+words+'</small>':'')+'</td>'
-      +'<td>'+(y?e(y.value)+(y.note&&y.note!=='年化'?'<small>'+e(y.note)+'</small>':''):'-')+'</td>'
+      // year-to-value:v1 (owner request 2026-12-13) — the last year is counted back from the fund's latest value, not from
+      // today: a fund priced a month late otherwise shows eleven months of change as its year. The fund data carries it.
+      +'<td>'+(nav?e(nav.year1Pct)+'%<small>'+(nav.asOf?'净值至 '+e(nav.asOf.slice(5)):'净值近 12 月')+'</small>':y?e(y.value)+(y.note&&y.note!=='年化'?'<small>'+e(y.note)+'</small>':''):'-')+'</td>'
       +'<td>'+(h?e(h.value)+(h.note?'<small>'+e(cut(h.note))+'</small>':''):typeof c?.si==='number'?e(c.si)+'%<small>'+(c.since?e(brief(c.since))+' 起 · ':'')+'基金自报</small>':'-')+'</td>';};
   // overview-mix:v1 (owner request 2026-12-10) — what each evergreen fund holds, by strategy, sector and region: the two
   // largest of each, as the fund's own report names them. Hedge funds report too little of this to compare.
@@ -5223,7 +5225,7 @@ function evergreenOverviewView(funds,risks,cls,tab,open,returns){
     facts:[['来源','各基金的资料页，更新日期见该基金的「概况」。'],['规模','统一写成亿，货币不换算。'],['较某月','规模和大约一年前（或最早一次记录）相比的变化，每次记录见该基金的「概况」。'],['在缩小','比上一次记录小。可能是赎回多于申购，也可能只是估值下跌，要再看原因。'],['整个产品／美国版','同一产品更大范围的规模，公布得更全，用来看产品整体是否在增长。赎回额度按你持有的那一版单独算，这一行和上面的规模不能互相比较。'],['注意','规模变化含估值涨跌，不等于资金净流入流出。不是投资建议。']],
     mix:[['怎么读','每格是占比最大的两项，完整分布在该基金的「分布」。'],['灰底一行','这只基金的定位，按常规私募分类人工归纳，不是基金自己的说法。'],['来源','基金自己的报告，各家分类口径不同，日期见该基金的「概况」。'],['-','基金没有公布这一项。']],
     risk:[['期间','自首次买入起，按月末净值；小字为同期标普。'],['跟跌比例','标普下跌的月份里，基金跟着跌了多少。100% 是跌得一样多，50% 是只跌一半，负数是反而上涨。'],['-','最差单月、年化波动要满 12 个月；跟跌比例还要标普至少跌过 4 个月。'],['注意','基金管理人估值，波动偏小。不是投资建议。']],
-    returns:[['目标','门槛＝参照资产的长期假设年化＋流动性补偿，是你自己的假设，可在「业绩对照」的「回报门槛对照」里改。“宣传”是基金资料写的目标收益。'],['金额','基金名下面是当前市值，美元。'],['全部／近一年','与「资产配置」里同一组数：自首次买入起、最近一年，取自 Sharesight，算到今天。绿色为年化不低于门槛。'],['估值','基金最近一次净值的日期。之后到今天没有新净值，收益按天摊薄，估值越旧摊得越多。'],['多笔合并','分几次买入的基金没有单一读数，改用按金额加权的年化，算到估值日，所以和各笔的数字不同。'],['满一年的一笔','多笔买入的基金，近一年取最早一笔已满一年的那次买入：这一笔一年里没有进出，就是基金自己这一年的涨幅。各笔都未满一年则为「-」。'],['底层历史','基金或其底层策略公布的长期年化，可能含模拟期或其他份额类别，出处见该基金的「概况」。'],['注意','不构成投资建议。']]}[shown];
+    returns:[['目标','门槛＝参照资产的长期假设年化＋流动性补偿，是你自己的假设，可在「业绩对照」的「回报门槛对照」里改。“宣传”是基金资料写的目标收益。'],['金额','基金名下面是当前市值，美元。'],['全部','自首次买入起的年化，取自 Sharesight，算到今天，与「资产配置」里同一个数。绿色为不低于门槛。'],['近一年','标「净值至某日」的：基金净值从该日往回数满 12 个月的涨幅。净值常晚一两个月才出，从今天往回数会少算，例如只算到 11 个月。没有这个数的基金仍取 Sharesight 的近一年，算到今天。'],['估值','基金最近一次净值的日期。之后到今天没有新净值，收益按天摊薄，估值越旧摊得越多。'],['多笔合并','分几次买入的基金没有单一读数，改用按金额加权的年化，算到估值日，所以和各笔的数字不同。'],['满一年的一笔','多笔买入的基金，近一年取最早一笔已满一年的那次买入：这一笔一年里没有进出，就是基金自己这一年的涨幅。各笔都未满一年则为「-」。'],['底层历史','基金或其底层策略公布的长期年化，可能含模拟期或其他份额类别，出处见该基金的「概况」。'],['注意','不构成投资建议。']]}[shown];
   return '<details class="fund-actual-list evergreen-compare-notes evergreen-overview"'+(open?' open':'')+'><summary>基金一览 · '+list.length+' 只</summary><div class="evergreen-filter" role="group" aria-label="看哪一组">'+TABS.map(t=>'<button type="button" data-evergreen-overview="'+t[0]+'" aria-pressed="'+String(t[0]===shown)+'">'+t[1]+'</button>').join('')+'</div>'
     +'<table class="evergreen-compare-risk evergreen-overview-table evergreen-overview-'+shown+'"><thead><tr><th>基金</th>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table><ul class="evergreen-notes">'+note.map(n=>'<li><b>'+e(n[0])+'</b><span>'+e(n[1])+'</span></li>').join('')+'</ul></details>';
 }
