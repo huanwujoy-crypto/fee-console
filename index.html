@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.141">
+<meta name="fee-console-build" content="4.10.142">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1214,7 +1214,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.141";
+const UI_VERSION_LABEL=" · v4.10.142";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -5194,7 +5194,7 @@ function evergreenOverviewView(funds,risks,cls,tab,open,returns){
       +'<td'+(met===true?' class="risk-ok"':met===false?' class="risk-bad"':'')+'>'+(a?e(a.value):!r?'-':r.young?'-':e(r.own))+(words?'<small>'+words+'</small>':'')+'</td>'
       // year-to-value:v1 (owner request 2026-12-13) — the last year is counted back from the fund's latest value, not from
       // today: a fund priced a month late otherwise shows eleven months of change as its year. The fund data carries it.
-      +'<td>'+(nav?e(nav.year1Pct)+'%<small>'+(nav.asOf?'净值至 '+e(nav.asOf.slice(5)):'净值近 12 月')+'</small>':y?e(y.value)+(y.note&&y.note!=='年化'?'<small>'+e(y.note)+'</small>':''):'-')+'</td>'
+      +'<td>'+(nav?e((s=>s.includes('.')?s:s+'.0')(String(nav.year1Pct)))+'%<small>'+(nav.asOf?'净值至 '+e(nav.asOf.slice(5)):'净值近 12 月')+'</small>':y?e(y.value)+(y.note&&y.note!=='年化'?'<small>'+e(y.note)+'</small>':''):'-')+'</td>'
       +'<td>'+(h?e(h.value)+(h.note?'<small>'+e(cut(h.note))+'</small>':''):typeof c?.si==='number'?e(c.si)+'%<small>'+(c.since?e(brief(c.since))+' 起 · ':'')+'基金自报</small>':'-')+'</td>';};
   // overview-mix:v1 (owner request 2026-12-10) — what each evergreen fund holds, by strategy, sector and region: the two
   // largest of each, as the fund's own report names them. Hedge funds report too little of this to compare.
