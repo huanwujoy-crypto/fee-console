@@ -926,7 +926,7 @@ async function calendarBox(saved = {}) {
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); }, removeItem: k => { memory.delete(k); } }, todayStr: () => "2026-11-20", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenOverviewView,evergreenOverviewDesk,evergreenOverview,evergreenSizeWords,evergreenLessonsClean,evergreenLessonsView,evergreenLessons,evergreenCompareSlots,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenAhead,evergreenAheadView,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenOverviewView,evergreenOverviewDesk,evergreenOverview,evergreenSizeWords,evergreenSizeRead,evergreenSizeTrend,evergreenLotYear,evergreenLessonsClean,evergreenLessonsView,evergreenLessons,evergreenCompareSlots,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenAhead,evergreenAheadView,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
   return { c: box.c, memory };
 }
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -1090,7 +1090,7 @@ test("terms stay on the device, and the overview carries no evergreen line (owne
   // Nothing here reaches the ledger, a draft, a publication or the network.
   assert.doesNotMatch(calendarBlock, /changeDraft|EDIT\.|saveLedger|publish|gist|fetch\(|ghApi|ratioCore|deriveManager/i);
   // The desk feeds the calendar the printed lot amounts and first-purchase dates.
-  assert.match(html, /const lotList=lots\?Array\.from\(lots\.querySelectorAll\('li'\)\)\.map\(x=>\(\{amount:x\.querySelector\('\.ratio-holding-lot-amount'\)\?\.textContent\|\|'',date:since\(x\)\}\)\):\[\{amount,date:since\(single\)\}\];/);
+  assert.match(html, /const lotList=lots\?Array\.from\(lots\.querySelectorAll\('li'\)\)\.map\(x=>\(\{amount:x\.querySelector\('\.ratio-holding-lot-amount'\)\?\.textContent\|\|'',date:since\(x\),year:read\(x,1\)\}\)\):\[\{amount,date:since\(single\)\}\];/);
 });
 // dealing-offset:v1 — real terms 2026-11-20: two funds deal on a month-end other than the quarter's last one.
 test("a dealing day can sit a whole number of months before or after the period end", async () => {
@@ -1248,6 +1248,20 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.ok(packed("terms").includes('<tbody><tr class="evergreen-overview-group"><th colspan="5" scope="colgroup">甲类 · 1 只</th></tr><tr><th scope="row">大</th>') && packed("facts").includes('<th colspan="4" scope="colgroup">甲类 · 1 只</th>') && packed("terms").indexOf("乙类 · 1 只") < packed("terms").indexOf("未分类 · 1 只") && !packed("terms").includes("已清仓"));
       assert.ok(packed("risk").includes('<tr class="evergreen-overview-group"><th colspan="5" scope="colgroup">已清仓 · 1 只</th></tr><tr><th scope="row">走了</th><td>-9.5%</td>') && html.includes("tr.evergreen-overview-group th{text-align:left;"));
       assert.deepEqual(["Net assets US$964,527,237 (2023-12-31)", "c.€1.6 billion", "Total Fund Net Asset Value $1,469.8M", "USD 12.4bn", "美元67.1亿", "$6.9B", "HK$ 850 million", "67.1亿美元（2026-09）", "$45m", "USD 2,350亿", "about 300", "很大", ""].map(c.evergreenSizeWords), ["9.6 亿美元", "16.0 亿欧元", "14.7 亿美元", "124 亿美元", "67.1 亿美元", "69.0 亿美元", "8.5 亿港元", "67.1 亿美元", "4,500 万美元", "2,350 亿美元", "", "", ""]);
+      // size-read:v1 — a bracket in the middle of the words is passed over; a currency named only in a bracket still counts.
+      assert.deepEqual(["NAV (USD) $1.23B", "1.23B (USD)", "Net assets US$2,850,000千（2025-06-30）"].map(c.evergreenSizeWords), ["12.3 亿美元", "12.3 亿美元", "28.5 亿美元"]);
+      // size-trend:v1 — the latest size against the one about a year before; smaller than the record before it is marked.
+      assert.deepEqual({ ...c.evergreenSizeTrend([{ asOf: "2025-09-30", text: "$5.0B" }, { asOf: "2025-12-31", text: "$6.0B" }, { asOf: "2026-03-31", text: "$7.9B" }, { asOf: "2026-09-30", text: "$7.5B" }]) }, { from: "2025-09", to: "2026-09", pct: 50, down: true, words: "+50%" });
+      assert.deepEqual({ ...c.evergreenSizeTrend([{ asOf: "2024-01-31", text: "$1B" }, { asOf: "2026-09-30", text: "$0.9B" }, { asOf: "bad", text: "$9B" }, { asOf: "2026-06-30", text: "€5bn" }]) }, { from: "2024-01", to: "2026-09", pct: -10, down: true, words: "−10%" });
+      assert.equal(c.evergreenSizeTrend([{ asOf: "2026-09-30", text: "$7.5B" }]), null); assert.equal(c.evergreenSizeTrend(undefined), null);
+      const trended = c.evergreenOverviewView([{ kind: "evergreen", name: "x", facts: { size: "75.0 亿美元", trend: { from: "2025-09", words: "−4%", down: true } } }, { kind: "evergreen", name: "y", facts: { size: "1.0 亿美元", trend: { from: "2025-06", words: "+12%", down: false } } }], [], "常青基金", "facts");
+      assert.ok(trended.includes('<td>75.0 亿美元<small class="risk-bad">较 2025-09 −4% · 在缩小</small></td>') && trended.includes("<td>1.0 亿美元<small>较 2025-06 +12%</small></td>") && trended.includes("<li><b>在缩小</b>"));
+      assert.deepEqual(JSON.parse(JSON.stringify(c.evergreenProfileClean({ profile: { sizes: [{ asOf: "2026-03-31", text: "$2B" }, { asOf: "x", text: "$1B" }, { asOf: "2025-12-31", text: "$1B" }, { asOf: "2026-06-30" }] } }))), { sizes: [{ asOf: "2025-12-31", text: "$1B" }, { asOf: "2026-03-31", text: "$2B" }] });
+      assert.ok(c.evergreenProfileParts({ size: "$2B", sizes: [{ asOf: "2025-12-31", text: "$1B" }, { asOf: "2026-03-31", text: "$2B" }] }, null, "evergreen").summary.includes("2025-12 10.0 亿美元 → 2026-03 20.0 亿美元"));
+      // lot-year:v1 — several purchases: the last year of the earliest purchase held a full year, said to be so.
+      assert.deepEqual({ ...c.evergreenLotYear([{ date: "2026-06-01", year: { value: "3.00%" } }, { date: "2025-07-01", year: { value: "11.50%" } }, { date: "2024-04-02", year: { value: "12.10%" } }], "2026-12-13") }, { value: "12.10%", note: "满一年的一笔" });
+      assert.equal(c.evergreenLotYear([{ date: "2026-06-01", year: { value: "3.00%" } }, { date: "2025-01-01", year: null }], "2026-12-13"), null);
+      assert.ok(c.evergreenOverviewView([{ kind: "evergreen", name: "多", lots: 3, own: { all: null, year: { value: "12.10%", note: "满一年的一笔" } } }], [], "常青基金", "returns", true, [{ name: "多", held: true, own: "9.9%", since: "24-04 起", target: "8%", ref: "全球股票", to: "2026-10-31" }]).includes("<td>12.10%<small>满一年的一笔</small></td>"));
       // A long size is cut to its figure: the words before the currency or the number go, other scripts are left alone.
       const size = text => c.evergreenOverviewView([{ kind: "evergreen", name: "x", facts: { size: text } }], [], "常青基金", "facts").match(/<\/th><td>(.*?)<\/td>/)[1];
       assert.deepEqual(["Net assets US$964,527,237 (2023-12-31)", "c.€1.6 billion", "Total Fund Net Asset Value $1,469.8M", "USD 12.4bn", "美元67.1亿", "$6.9B", ""].map(size), ["US$964,527,237", "€1.6 billion", "$1,469.8M", "USD 12.4bn", "美元67.1亿", "$6.9B", "-"]);
@@ -1450,7 +1464,7 @@ test("each fund shows its share of the evergreen total, and the owner's own retu
   assert.ok(c.evergreenProfileView({}, null).includes("<dt>成立以来年化</dt><dd>-</dd>"), "several lots have no single figure");
   assert.ok(filled.includes("标“你的”的来自 Sharesight，按你自己的买入计算"));
   // The desk reads the two printed figures of a single-lot fund as text and passes them on; nothing is recalculated.
-  assert.ok(html.includes("own:lots?null:{all:figure(0),year:figure(1)}")); assert.ok(html.includes("fund.share=shares[fund.key]||'';"));
+  assert.ok(html.includes("own:lots?(lotYear?{all:null,year:lotYear}:null):{all:figure(0),year:figure(1)}")); assert.ok(html.includes("fund.share=shares[fund.key]||'';"));
 });
 
 // fund-desk:v1 (owner request 2026-11-21): hedge funds join the evergreen funds on one page, renamed 基金.
