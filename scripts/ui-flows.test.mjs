@@ -865,6 +865,8 @@ test("evergreen labels are cleaned, counted and shown without touching any amoun
     assert.equal(t.evergreenClassStrip({ querySelector: () => null }, "all"), "");
     assert.ok(t.evergreenDeskView(model, "all", new Set(), "all", "status", "", null, strip).includes("个平台</p>" + strip));
     assert.equal(view.includes("evergreen-class-strip"), false);
+    // The strip always shows the latest rows: the rule that hides them under the month-end reading does not reach it.
+    assert.ok(html.includes("#p-ratio .ratio-report .evergreen-class-strip .ratio-overview-table tbody{display:table-row-group}"));
   }
   assert.match(view, /3 只基金 · 2 个平台<\/p>/); assert.equal(/复核/.test(view), false); assert.equal(view.includes("data-evergreen-review"), false);
   // Only states in use get a filter chip; names and notes are escaped; figures come through as the report printed them.
