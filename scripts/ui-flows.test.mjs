@@ -947,7 +947,7 @@ async function calendarBox(saved = {}) {
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); }, removeItem: k => { memory.delete(k); } }, todayStr: () => "2026-11-20", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenOverviewView,evergreenOverviewDesk,evergreenOverview,evergreenSizeWords,evergreenSizeRead,evergreenSizeTrend,evergreenSizeWide,evergreenLotYear,evergreenLessonsClean,evergreenLessonsView,evergreenLessons,evergreenCompareSlots,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenAhead,evergreenAheadView,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + evergreenBlock + ";globalThis.c={evergreenBySize,evergreenProfileClean,evergreenReadingClean,evergreenProfiles,evergreenReading,evergreenProfileParts,evergreenProfileView,evergreenCompareView,evergreenOverviewView,evergreenOverviewDesk,evergreenOverview,evergreenSizeWords,evergreenSizeRead,evergreenSizeTrend,evergreenSizeWide,evergreenInvestedBars,evergreenClassStrip,evergreenLotYear,evergreenLessonsClean,evergreenLessonsView,evergreenLessons,evergreenCompareSlots,evergreenCompareSources,evergreenHurdleBoxes,evergreenHurdlePlace,evergreenReadingView,evergreenUrl,evergreenPackApply,evergreenTermsClean,evergreenTerms,evergreenAddMonths,evergreenAddDays,evergreenDaysBetween,evergreenDealingDay,evergreenLotPlan,evergreenAhead,evergreenAheadView,evergreenCents,evergreenUsd,evergreenQuarter,evergreenWeek,evergreenPending,evergreenShares,evergreenAssessmentView,evergreenTermsView,evergreenPackBuild,evergreenPackRead,evergreenPackView};", box);
   return { c: box.c, memory };
 }
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -1290,6 +1290,23 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.ok(yearTo.includes("<td>9.9%<small>净值至 10-31</small></td>") && !yearTo.includes("9.11%") && yearTo.includes("<li><b>近一年</b>"));
       assert.ok(c.evergreenOverviewView([{ kind: "evergreen", name: "x", lots: 1, compare: { asOf: "2026-10-31" }, own: { all: { value: "11.20%", note: "年化" }, year: { value: "9.11%", note: "年化" } } }], [], "常青基金", "returns", true, yearRow).includes("<td>9.11%</td>"));
       assert.ok(c.evergreenOverviewView([{ kind: "evergreen", name: "x", lots: 1, compare: { year1Pct: 9, asOf: "2026-09-30" } }], [], "常青基金", "returns", true, yearRow).includes("<td>9.0%<small>净值至 09-30</small></td>"));
+      // invested-bars:v1 — four bars in the order of time, in ten-thousands, the widest full; the two latest carry their change
+      // from the three-year mean, and what is left after the redemptions is now less the share the class's value falls by.
+      const bars = c.evergreenInvestedBars("2024-03", "1,000,000", "2,000,000", "1,500,000", "3,000,000.00", "2,000,000.00");
+      assert.ok(bars.startsWith('<div class="evergreen-invested"><p>在投本金 · 万美元 · 百分比为较近三年平均</p><div><span>2024-03 起平均</span><span class="evergreen-mix-track"><i style="width:50%"></i></span><b>100</b></div><div><span>近三年平均</span><span class="evergreen-mix-track"><i style="width:100%"></i></span><b>200</b></div>'));
+      assert.ok(bars.includes('<div data-bar="now"><span>现在</span><span class="evergreen-mix-track"><i style="width:75%"></i></span><b>150<small>−25%</small></b></div><div data-bar="est"><span>赎回到账后（估）</span><span class="evergreen-mix-track"><i style="width:50%"></i></span><b>100<small>−50%</small></b></div></div>'));
+      // No redemption line, a short record, or no record at all: fewer bars, no percentages, or nothing.
+      assert.ok(!c.evergreenInvestedBars("2024-03", "1,000,000", "2,000,000", "1,500,000", "3,000,000.00", "").includes("赎回到账后"));
+      assert.ok(!/近三年|<small>/.test(c.evergreenInvestedBars("2024-03", "1,000,000", "", "1,500,000", "3,000,000.00", "2,000,000.00")));
+      assert.equal(c.evergreenInvestedBars("2024-03", "", "", "", "", ""), "");
+      {
+        const tr = (name, cls, html, cells, bs) => ({ classList: { contains: k => cls.includes(k) }, cells: cells || [{ textContent: name }], outerHTML: html, querySelectorAll: () => bs || [] });
+        const rows = [tr("常青基金", [], "<tr>E</tr>", [{ textContent: "常青基金" }, { textContent: "3,000,000.00(-1.00)" }]), tr("", ["ratio-adjust-row", "ratio-arrival-row"], "<tr>E2</tr>", null, [{ textContent: "9.00%" }, { textContent: "2,000,000.00" }])];
+        const attrs = { "data-trend-mean": "1,000,000", "data-trend-mean3": "2,000,000", "data-trend-now": "1,500,000", "data-trend-since": "2024-03" };
+        const report = { querySelector: q => q.includes("ratio-month-switch") ? null : { tBodies: [{ rows }] }, querySelectorAll: () => [{ querySelector: q => q === "h2" ? { textContent: "常青基金分布" } : { getAttribute: k => attrs[k] } }] };
+        const strip = c.evergreenClassStrip(report, "evergreen");
+        assert.ok(strip.includes('<tbody><tr>E</tr><tr>E2</tr><tr class="ratio-adjust-row"><td colspan="3">' + bars + '</td></tr></tbody>') && strip.includes("赎回到账后为估算"));
+      }
       assert.equal(c.evergreenSizeWide(undefined), null); assert.equal(c.evergreenSizeWide({ label: "美国版", list: [{ asOf: "2026-06-30", text: "很大" }] }), null);
       const wided = c.evergreenOverviewView([{ kind: "evergreen", name: "x", facts: { size: "5.0 亿美元", wide: { label: "美国版", size: "18.5 亿美元", trend: { from: "2025-09", words: "−3%", down: true } } } }, { kind: "evergreen", name: "y", facts: { size: "", wide: { label: "整个产品", size: "200 亿美元", trend: null } } }], [], "常青基金", "facts");
       assert.ok(wided.includes('<td>5.0 亿美元<small class="risk-bad">美国版 18.5 亿美元 · 较 2025-09 −3% · 在缩小</small></td>') && wided.includes("<td>-<small>整个产品 200 亿美元</small></td>") && wided.includes("<li><b>整个产品／美国版</b>"));
