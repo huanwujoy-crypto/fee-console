@@ -818,7 +818,7 @@ test('the report carries each fund\'s figures over the same days out of sight, o
     {const it=more.classificationSummary.assetAllocation.fundCompare.classes[0].items[1];assert.ok(it.from&&h.includes(' · 首次买入 '+it.from+' · 卖出 2025-01-31</small>'),'first-buy:v1 — a sold fund also says when it was first bought');}
     const t=h.match(/<div class="ratio-gap-trend" hidden>.*?<\/p><\/div>/)[0];
     // class-mean:v1 — the mean of the month-ends' money still invested rides on the chart's axis for the fund page to read.
-    assert.match(t,/<div class="ratio-gap-trend-axis" data-trend-mean="\d[\d,]*" data-trend-since="\d{4}-\d{2}"><span>/);
+    assert.match(t,/<div class="ratio-gap-trend-axis" data-trend-mean="\d[\d,]*" data-trend-since="\d{4}-\d{2}" data-trend-now="\d[\d,]*"><span>/);
     // Four chips: now, three months, the lowest; a year only when there are more than twelve months.
     // month-chip:v1 — the change since the point before the last one, with the day it is counted from.
     assert.match(t,/<small>2024-04<\/small><\/div><div><span>近 1 个月<\/span><b class="risk-(ok|bad)">[+−]?[\d.,]+ 万<\/b><small>\d\d-\d\d 起<\/small><\/div><div><span>近 3 个月<\/span>/);
