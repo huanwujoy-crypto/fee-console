@@ -819,7 +819,7 @@ async function evergreenBox(saved) {
   const memory = new Map(saved ? [["feeConsole.evergreen.labels.v1", JSON.stringify(saved)]] : []);
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } }, todayStr: () => "2026-11-20" };
   vm.createContext(box);
-  vm.runInContext(evergreenBlock + ";globalThis.t={evergreenLabelClean,evergreenDeskModel,evergreenDeskView,evergreenLabels,evergreenLabelSet,EVERGREEN_STATES};", box);
+  vm.runInContext(evergreenBlock + ";globalThis.t={evergreenLabelClean,evergreenDeskModel,evergreenDeskView,evergreenClassStrip,evergreenLabels,evergreenLabelSet,EVERGREEN_STATES};", box);
   return { t: box.t, memory };
 }
 const evergreenRows = [
@@ -853,6 +853,19 @@ test("evergreen labels are cleaned, counted and shown without touching any amoun
   assert.equal(model.platforms, 2); assert.equal("overdue" in model, false);
   assert.deepEqual(model.funds.map(x => [x.stateName, "overdue" in x]), [["观察", false], ["未标记", false], ["持有", false]]);
   const view = t.evergreenDeskView(model, "all", new Set(["P|Fund B"]));
+  // class-strip:v1 — the class's own rows of the six-class table stand under the class switch, moved as they are.
+  {
+    const tr = (name, adjust, html) => ({ classList: { contains: c => adjust && c === "ratio-adjust-row" }, cells: [{ textContent: name }], outerHTML: html });
+    const rows = [tr("股票市场", false, "<tr>S</tr>"), tr("对冲基金", false, "<tr>H</tr>"), tr("", true, "<tr>H2</tr>"), tr("常青基金", false, "<tr>E</tr>"), tr("", true, "<tr>E2</tr>"), tr("现金防御类", false, "<tr>C</tr>")];
+    const report = { querySelector: q => q.includes("ratio-month-switch") ? { textContent: "最新 2026-01-02" } : { tBodies: [{ rows }] } };
+    const strip = t.evergreenClassStrip(report, "hedge");
+    assert.ok(strip.includes("<tbody><tr>H</tr><tr>H2</tr></tbody>") && strip.includes("截至 2026-01-02 · ") && !strip.includes("<tr>E</tr>"));
+    assert.ok(t.evergreenClassStrip(report, "evergreen").includes("<tbody><tr>E</tr><tr>E2</tr></tbody>"));
+    assert.ok(t.evergreenClassStrip(report, "all").includes("<tbody><tr>H</tr><tr>H2</tr><tr>E</tr><tr>E2</tr></tbody>"));
+    assert.equal(t.evergreenClassStrip({ querySelector: () => null }, "all"), "");
+    assert.ok(t.evergreenDeskView(model, "all", new Set(), "all", "status", "", null, strip).includes("个平台</p>" + strip));
+    assert.equal(view.includes("evergreen-class-strip"), false);
+  }
   assert.match(view, /3 只基金 · 2 个平台<\/p>/); assert.equal(/复核/.test(view), false); assert.equal(view.includes("data-evergreen-review"), false);
   // Only states in use get a filter chip; names and notes are escaped; figures come through as the report printed them.
   assert.deepEqual([...view.matchAll(/data-evergreen-filter="(\w+)" aria-pressed="(\w+)">([^<]+)</g)].map(m => m.slice(1)), [["all", "true", "全部 3"], ["none", "false", "未标记 1"], ["hold", "false", "持有 1"], ["watch", "false", "观察 1"]]);
@@ -1327,7 +1340,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.equal(c.evergreenCompareSlots([{ cls: "a<" }, null, { cls: "" }], "x"), '<div class="evergreen-compare-hurdle" data-compare-class="a&lt;" hidden></div>'); assert.equal(c.evergreenCompareSlots(null), "");
     }
     assert.equal(c.evergreenCompareView([{ kind: "evergreen", name: "a" }]), ""); assert.equal(c.evergreenCompareView(null), "");
-    assert.match(html, /fund\.compare=profiles\[fund\.key\]\?\.compare;/); assert.match(html, /_evergreenTab,'',_evergreenStateAsk\)\+hold\+evergreenReadingView/);
+    assert.match(html, /fund\.compare=profiles\[fund\.key\]\?\.compare;/); assert.match(html, /_evergreenTab,'',_evergreenStateAsk,evergreenClassStrip\(report,_evergreenKind\)\)\+hold\+evergreenReadingView/);
   }
   assert.deepEqual(plain(c.evergreenProfileClean({})), {});
   // overview-claims:v1 — a target and a record are kept as a short figure and a line of source; anything else is dropped.
@@ -1395,7 +1408,7 @@ test("profiles and the reading list stay on the device, are shown in the sheet a
   assert.doesNotMatch(profileBlock, /changeDraft|EDIT\.|saveLedger|writeRemote|ghRead|fetch\(|ghApi|ratioCore|deriveManager|XMLHttpRequest|innerHTML/i);
   assert.ok(html.includes("profile:x=>(x.profile?.summary||'<p class=\"evergreen-meta\">-</p>')+(x.profile?.peers||'')+(x.profile?.meta||''),"));
   assert.match(html, /fund\.profile=evergreenProfileParts\(profiles\[fund\.key\],fund\.own,fund\.kind\);/);
-  assert.match(html, /evergreenDeskView\(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'',_evergreenStateAsk\)\+hold\+evergreenReadingView\(evergreenReading\(\)\)\+evergreenRemoteView\(evergreenStored\(EVERGREEN_REMOTE_KEY,\{\}\)\)\+\(typeof evergreenSyncView==='function'\?evergreenSyncView\(evergreenSyncStamps\(\),_evergreenSyncNote\):''\)\+evergreenPackView\(/);
+  assert.match(html, /evergreenDeskView\(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'',_evergreenStateAsk,evergreenClassStrip\(report,_evergreenKind\)\)\+hold\+evergreenReadingView\(evergreenReading\(\)\)\+evergreenRemoteView\(evergreenStored\(EVERGREEN_REMOTE_KEY,\{\}\)\)\+\(typeof evergreenSyncView==='function'\?evergreenSyncView\(evergreenSyncStamps\(\),_evergreenSyncNote\):''\)\+evergreenPackView\(/);
   // Every link the block writes opens in a new tab without handing the page to it.
   assert.equal((profileBlock.match(/<a href=/g) || []).length, 1); assert.equal((profileBlock.match(/target="_blank" rel="noopener noreferrer"/g) || []).length, 1);
   assert.match(html, /fund\.assessmentHtml=evergreenAssessmentView\(profiles\[fund\.key\]\);/); assert.ok(html.includes("assessment:x=>x.assessmentHtml||''};"));
