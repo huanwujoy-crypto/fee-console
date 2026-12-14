@@ -857,14 +857,16 @@ test("evergreen labels are cleaned, counted and shown without touching any amoun
   {
     const tr = (name, adjust, html) => ({ classList: { contains: c => adjust && c === "ratio-adjust-row" }, cells: [{ textContent: name }], outerHTML: html });
     const rows = [tr("股票市场", false, "<tr>S</tr>"), tr("对冲基金", false, "<tr>H</tr>"), tr("", true, "<tr>H2</tr>"), tr("常青基金", false, "<tr>E</tr>"), tr("", true, "<tr>E2</tr>"), tr("现金防御类", false, "<tr>C</tr>")];
-    const sect = (title, mean) => ({ querySelector: q => q === "h2" ? { textContent: title } : mean ? { getAttribute: k => k === "data-trend-mean" ? mean : "2024-03" } : null });
-    const report = { querySelector: q => q.includes("ratio-month-switch") ? { textContent: "最新 2026-01-02" } : { tBodies: [{ rows }] }, querySelectorAll: () => [sect("常青基金分布", "1,234,567"), sect("对冲基金分布", "")] };
+    const sect = (title, mean, mean3) => ({ querySelector: q => q === "h2" ? { textContent: title } : mean ? { getAttribute: k => k === "data-trend-mean" ? mean : k === "data-trend-mean3" ? mean3 : "2024-03" } : null });
+    const report = { querySelector: q => q.includes("ratio-month-switch") ? { textContent: "最新 2026-01-02" } : { tBodies: [{ rows }] }, querySelectorAll: () => [sect("常青基金分布", "1,234,567", "2,345,678"), sect("对冲基金分布", "")] };
     const strip = t.evergreenClassStrip(report, "hedge");
     assert.ok(strip.includes("<tbody><tr>H</tr><tr>H2</tr></tbody>") && strip.includes("截至 2026-01-02 · ") && !strip.includes("<tr>E</tr>"));
     // class-mean:v1 — the class's average money invested, where the monthly record carries it; no line without it.
     const meanStrip = t.evergreenClassStrip(report, "evergreen");
-    assert.ok(meanStrip.includes('<tbody><tr>E</tr><tr>E2</tr><tr class="ratio-adjust-row"><td colspan="3"><span class="ratio-adjust"><span>历史平均在投本金（2024-03 起）</span><b>1,234,567</b></span></td></tr></tbody>') && meanStrip.includes(" · 历史平均＝"));
-    assert.ok(!strip.includes("历史平均"));
+    assert.ok(meanStrip.includes('<tbody><tr>E</tr><tr>E2</tr><tr class="ratio-adjust-row"><td colspan="3"><span class="ratio-adjust"><span>平均在投本金</span><b>2024-03 起 1,234,567</b><b>近三年 2,345,678</b></span></td></tr></tbody>') && meanStrip.includes(" · 平均在投本金＝"));
+    // Three years or less of record: one figure only.
+    assert.ok(t.evergreenClassStrip({ ...report, querySelectorAll: () => [sect("常青基金分布", "1,234,567", "")] }, "evergreen").includes("<b>2024-03 起 1,234,567</b></span>"));
+    assert.ok(!strip.includes("平均在投本金"));
     assert.ok(t.evergreenClassStrip(report, "all").includes("<tbody><tr>H</tr><tr>H2</tr><tr>E</tr><tr>E2</tr><tr class="));
     assert.equal(t.evergreenClassStrip({ querySelector: () => null }, "all"), "");
     assert.ok(t.evergreenDeskView(model, "all", new Set(), "all", "status", "", null, strip).includes("个平台</p>" + strip));
