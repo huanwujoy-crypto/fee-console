@@ -772,7 +772,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
             catch(error){if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;}
           }));
         }
-        const needed=new Set(),months=new Set();
+        const needed=new Set(),months=new Set(),firsts=[];
         for(const w of wanted){
           const series=values(fundPrices.get(w.iid)),lastFlow=w.flows.at(-1).date,priced=series.at(-1)?.[0];
           // A fund not priced since it was first bought has nothing yet to compare; a sold one ends on the day it was sold.
@@ -786,12 +786,16 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         if(!items.length)fail('SHAPE');
         // whole-months:v1 (owner request 2026-12-12) — the first day of every month since the first purchase, so the monthly
         // picture can stand on calendar month ends; like the other monthly days, one the library does not answer is not used.
-        {const first=items.map(x=>x.flows[0].date).sort()[0];for(let y=Number(first.slice(0,4)),m=Number(first.slice(5,7));;){m++;if(m>12){m=1;y++;}const day=String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-01';if(day>d)break;months.add(day);}}
+        {const first=items.map(x=>x.flows[0].date).sort()[0];for(let y=Number(first.slice(0,4)),m=Number(first.slice(5,7));;){m++;if(m>12){m=1;y++;}const day=String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-01';if(day>d)break;months.add(day);if(libraryThrough&&day>libraryThrough)firsts.push(day);}}
         // Days the library does not answer are asked only when few; the monthly days beyond it are simply not used.
         const ready=x=>x===d||inLibrary(x)||SHADOW_CODES.every(code=>Number.isSafeInteger(sharedGrowth.get(code)?.get(x)));
         shadowNote.compare='COST';
         if([...needed].filter(x=>!ready(x)).length>12)fail('SHAPE');
-        const days=[...new Set([...needed,...[...months].filter(ready)])].sort();
+        // month-ends-past-library:v1 (owner request 2026-12-15) — the library stops on a fixed day, so the month ends after it
+        // were never answered and the newest point of the monthly picture ran over more than its own month. The first days
+        // of the latest months past the library are asked as windows of their own: three at most, one window a benchmark.
+        const beyond=firsts.filter(x=>!ready(x)).slice(-3);
+        const days=[...new Set([...needed,...[...months].filter(ready),...beyond])].sort();
         shadowNote.compare='GROWTH';
         const growth=[];
         for(const code of SHADOW_CODES){

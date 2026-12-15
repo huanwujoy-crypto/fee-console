@@ -808,6 +808,14 @@ test('every hedge and evergreen fund, sold ones included, is set beside the same
     // whole-months:v1 — the months before the report's stand on their calendar ends, one point a month.
     assert.ok(t.days.slice(0,-1).filter(x=>new Date(Date.parse(x+'T00:00:00Z')+86400000).toISOString().slice(8,10)==='01').length>=10);assert.equal(new Set(t.days.map(x=>x.slice(0,7))).size,t.days.length);
     assert.ok(t.days.every((d,i)=>i===0||d>t.days[i-1]));assert.ok(t.netCents.at(-1)>0&&t.netCents.every(Number.isSafeInteger)&&t.gapCents.every(Number.isSafeInteger));}
+  // month-ends-past-library:v1 — a library that stops before the month's first day: that day is asked as a window of its
+  // own (or read from closes already held), at most one a benchmark, so the month before still stands on its calendar end.
+  {const E2='2026-10-15',days2=days.filter(x=>x<=E2),lib={through:E2,calendars:{ALL:days2},lines:Object.fromEntries(codes.map(code=>[code,{calendar:'ALL',price:days2.map(x=>Math.round(close(code,E2)/close(code,x)*1000000)),cash:null}]))};
+    const s=await run(build(r=>{for(const code of codes)for(const from of [shift(E2,1),'2026-11-01'])r.set(url(code,from,D),answer(code,from,D));}),{benchmarkLines:lib});
+    assert.deepEqual([s.result.code,s.shadow.compare],[null,'KEPT']);
+    const F2=JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation.fundCompare,asked=s.calls.filter(c=>c.url.includes('start_date=2026-11-01'));
+    assert.ok(asked.length<=codes.length);for(const k of F2.classes)assert.ok(k.trend.days.includes('2026-10-31'),'month end '+k.trend.days.slice(-3));
+    for(const k of F.classes)assert.ok(k.trend.days.includes('2026-10-31'));}
   // Without the sold fund's values it is still compared, only without the movement; a record out of shape leaves that one fund out.
   {const s=await run(sold(r=>r.delete(price(890001))),{benchmarkLines:library}),x=JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation.fundCompare.classes.flatMap(k=>k.items).find(i=>!i.held);assert.equal(s.shadow.compare,'KEPT');assert.equal(Object.hasOwn(x,'betaCenti'),false);assert.equal(Object.hasOwn(x,'drawBp')||Object.hasOwn(x,'priceMonths'),false);}
   for(const edit of [(r,b)=>{r.get(`${API}/api/v3/portfolios/${funds(b)[0].portfolio.id}/trades.json?consolidated=false&end_date=${D}`).trades.at(-2).state='unconfirmed';},(r,b,row)=>{row.instrument.name='Synthetic - 申购预付款';},(r,b,row)=>{row.value=1;},(r,b,row)=>{delete row.payout_gain;}]){
