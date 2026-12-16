@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.148">
+<meta name="fee-console-build" content="4.10.149">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1214,7 +1214,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.148";
+const UI_VERSION_LABEL=" · v4.10.149";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4586,7 +4586,9 @@ function pevcClean(raw){
     const said=text(f.said,120),saidOn=said&&day(f.saidOn)?f.saidOn:'';
     seen.add(key);funds.push({key,name,account:text(f.account,30),kind:f.kind==='fixed'?'fixed':'fund',flows,nav,...(said?{said,saidOn}:{})});
   }
-  return funds.length?{asOf:raw.asOf,funds}:null;
+  // pevc-compare:v1 — the S&P 500 with dividends at month ends, as whole numbers on one scale; only their ratios are used.
+  const bench=(Array.isArray(raw.bench)?raw.bench:[]).slice(0,240).filter(x=>Array.isArray(x)&&day(x[0])&&Number.isSafeInteger(x[1])&&x[1]>0&&x[1]<=1e12).map(x=>[x[0],x[1]]).sort(byDay).filter((x,i,a)=>!i||a[i-1][0]!==x[0]);
+  return funds.length?{asOf:raw.asOf,funds,...(bench.length>1?{bench}:{})}:null;
 }
 function pevcStored(){return typeof evergreenStored==='function'?pevcClean(evergreenStored(EVERGREEN_PEVC_KEY,null)):null;}
 // The yearly rate at which dated sums net to nothing; null where no rate does (all in, or all out).
@@ -4725,6 +4727,82 @@ function pevcView(m,ui){
         +l.map(([d,c,t,who])=>'<li><span>'+e(d.slice(5))+'</span><span>'+e(who)+'<small>'+PEVC_KIND[t]+'</small></span><b'+(t==='c'?'':' class="risk-ok"')+'>'+(t==='c'?'−':'+')+pevcUsd(c)+'</b></li>').join('')+'</ul></details>';}).join('');
   }else body=pevcHowSwitch(how)+pevcPaceView(m,how);
   return '<div class="pevc">'+head+tabs+body+'<p class="evergreen-meta">截至 '+e(m.asOf)+' · 来自 Sharesight 的 VC/PE 分组 · 金额为美元。方向性数字，不构成投资建议。</p></div>';
+}
+// pevc-compare:v1 (owner request 2026-12-16) — the PE/VC funds beside the same money in the S&P 500: every call buys the
+// index that day, every sum that comes back is taken out of it that day, and what is left there is set against the
+// funds' latest valuation. These funds are valued a quarter or more late, so there is no fall or swing here — they would
+// read too small — and no second benchmark. The index arrives in the pack with the funds' own figures.
+function pevcBenchAt(bench,d){
+  const last=bench[bench.length-1];if(d<=bench[0][0])return bench[0][1];if(d>=last[0])return last[1];
+  let i=1;while(bench[i][0]<d)i++;
+  const a=bench[i-1],b=bench[i],t=x=>Date.parse(x+'T00:00:00Z');
+  return a[1]+(b[1]-a[1])*(t(d)-t(a[0]))/(t(b[0])-t(a[0]));
+}
+function pevcCompareModel(data){
+  const bench=data?.bench;if(!data||!Array.isArray(data.funds)||!Array.isArray(bench)||bench.length<2)return null;
+  const end=bench[bench.length-1][0],L=d=>pevcBenchAt(bench,d),all=[];
+  const funds=data.funds.map(f=>{
+    const flows=f.flows.filter(x=>x[0]<=end),navs=f.nav.filter(x=>x[0]<=end);if(!flows.some(x=>x[2]==='c'))return null;
+    let paid=0,back=0,units=0;const cash=[];
+    for(const [d,c,k] of flows){if(k==='c'){paid+=c;units+=c/L(d);cash.push([d,-c]);}else{back+=c;units-=c/L(d);cash.push([d,c]);}}
+    const nav=navs.length?navs[navs.length-1][1]:0,shadow=Math.round(units*L(end));all.push(...cash);
+    return {key:f.key,name:f.name,short:f.name.replace(/^\d{4}-\d{2}-/,''),account:f.account,from:flows[0][0],valued:navs.length?navs[navs.length-1][0]:'',paid,back,nav,shadow,gap:nav-shadow,
+      own:pevcXirr([...cash,[end,nav]]),sp:shadow>0?pevcXirr([...cash,[end,shadow]]):null,flows,navs};
+  }).filter(Boolean);
+  if(!funds.length)return null;
+  const sum=k=>funds.reduce((n,f)=>n+f[k],0),paid=sum('paid'),back=sum('back'),nav=sum('nav'),shadow=sum('shadow'),first=funds.map(f=>f.from).sort()[0];
+  // Month by month: each fund at its latest valuation up to that month end — at what was paid in, less what came back,
+  // before its first valuation — beside what the same money had become in the index by then.
+  const days=bench.map(x=>x[0]).filter(d=>d>=first),gapCents=[],netCents=[];
+  for(const d of days){
+    let value=0,side=0,net=0;
+    for(const f of funds){
+      let u=0,cost=0;for(const [x,c,k] of f.flows){if(x>d)break;if(k==='c'){u+=c/L(x);cost+=c;}else{u-=c/L(x);cost-=c;}}
+      let v=null;for(const n of f.navs){if(n[0]>d)break;v=n[1];}
+      if(f.from<=d){value+=v===null?Math.max(0,cost):v;side+=u*L(d);net+=cost;}
+    }
+    gapCents.push(Math.round(value-side));netCents.push(Math.max(0,Math.round(net)));
+  }
+  return {end,first,funds,paid,back,nav,shadow,gap:nav-shadow,own:pevcXirr([...all,[end,nav]]),sp:shadow>0?pevcXirr([...all,[end,shadow]]):null,trend:days.length>2?{days,gapCents,netCents}:null};
+}
+// The same picture the other classes have: the running difference as a filled line about nought, each month's change as
+// a bar under it, and one line of words for the month that is touched.
+function pevcGapTrend(t){
+  const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const n=t.days.length,W=320,H=150,L=6,R=6,T=10,B=98,S0=108,S1=144,g=t.gapCents.map(v=>v/100),hi=Math.max(0,...g),lo=Math.min(0,...g),span=hi-lo||1;
+  const X=i=>L+(W-L-R)*i/(n-1),Y=v=>T+(B-T)*(hi-v)/span,q=v=>(Math.round(v*10)/10).toString(),zero=Y(0),sign=v=>(v>=0?'+':'−')+Math.round(Math.abs(v)).toLocaleString('en-US'),wan=v=>(v>0?'+':v<0?'−':'')+(Math.round(Math.abs(v)/1000)/10).toLocaleString('en-US')+' 万';
+  const line=g.map((v,i)=>q(X(i))+','+q(Y(v))).join(' '),area='M'+q(X(0))+','+q(zero)+' L'+g.map((v,i)=>q(X(i))+','+q(Y(v))).join(' L')+' L'+q(X(n-1))+','+q(zero)+'Z';
+  const step=g.map((v,i)=>i?v-g[i-1]:0),most=Math.max(1,...step.map(Math.abs)),mid=(S0+S1)/2,half=(S1-S0)/2,wide=Math.max(1,(W-L-R)/n*0.7);
+  const bars=step.map((v,i)=>i?'<rect class="'+(v>=0?'up':'down')+'" x="'+q(X(i)-wide/2)+'" y="'+q(v>=0?mid-half*v/most:mid)+'" width="'+q(wide)+'" height="'+q(Math.max(0.6,half*Math.abs(v)/most))+'"/>':'').join('');
+  const words=i=>t.days[i].slice(0,7)+'：累计 '+sign(g[i])+(i?'，当月 '+sign(step[i]):'')+(t.netCents[i]>0?'，在投 '+Math.round(t.netCents[i]/100).toLocaleString('en-US'):'');
+  const hits=g.map((v,i)=>'<rect class="hit" x="'+q(X(i)-(W-L-R)/(n-1)/2)+'" y="0" width="'+q((W-L-R)/(n-1))+'" height="'+H+'" data-trend-x="'+q(X(i))+'" data-trend-words="'+e(words(i))+'"/>').join('');
+  const low=g.indexOf(Math.min(...g)),year=n>12?g[n-1]-g[n-13]:null,quarter=n>3?g[n-1]-g[n-4]:null,id='gap-trend-p';
+  const chip=(label,v,sub)=>'<div><span>'+label+'</span><b class="'+(v>=0?'risk-ok':'risk-bad')+'">'+wan(v)+'</b>'+(sub?'<small>'+e(sub)+'</small>':'')+'</div>';
+  return '<div class="ratio-gap-trend-chips">'+chip('现在',g[n-1],t.days[n-1].slice(0,7))+(quarter===null?'':chip('近 3 个月',quarter,''))+(year===null?'':chip('近 12 个月',year,''))+chip('最低',g[low],t.days[low].slice(0,7))+'</div>'
+    +'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="PE/VC 对标普的累计金额差额，按月，自 '+e(t.days[0].slice(0,7))+' 至 '+e(t.days[n-1].slice(0,7))+'"><defs><clipPath id="'+id+'-a"><rect x="0" y="0" width="'+W+'" height="'+q(zero)+'"/></clipPath><clipPath id="'+id+'-b"><rect x="0" y="'+q(zero)+'" width="'+W+'" height="'+q(H-zero)+'"/></clipPath></defs>'
+    +'<path class="up" clip-path="url(#'+id+'-a)" d="'+area+'"/><path class="down" clip-path="url(#'+id+'-b)" d="'+area+'"/><line class="zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+q(zero)+'" y2="'+q(zero)+'"/><polyline class="edge" points="'+line+'"/><line class="zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+mid+'" y2="'+mid+'"/>'+bars
+    +'<text x="'+L+'" y="'+q(Math.max(9,zero-3))+'">0</text><text x="'+(W-R-4)+'" y="'+q(hi>-lo?T+8:B-2)+'" text-anchor="end">'+e(wan(hi>-lo?hi:lo))+'</text><line class="mark" data-trend-mark x1="'+q(X(n-1))+'" x2="'+q(X(n-1))+'" y1="0" y2="'+H+'"/>'+hits+'</svg>'
+    +'<div class="ratio-gap-trend-axis"><span>'+e(t.days[0].slice(0,7))+'</span><span>上：累计差额　下：当月变化</span><span>'+e(t.days[n-1].slice(0,7))+'</span></div><p class="ratio-gap-trend-read" data-trend-read>'+e(words(n-1))+'</p>';
+}
+// One more class for the comparison part of the funds page, in the shape that part already lays out.
+function pevcCompareSource(data){
+  const m=pevcCompareModel(data);if(!m)return null;
+  const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const usd=c=>(c<0?'−':'')+Math.round(Math.abs(c)/100).toLocaleString('en-US'),rate=v=>v===null?'-':(v>=0?'+':'−')+(Math.round(Math.abs(v)*1000)/10).toFixed(1)+'%';
+  const gap=c=>'<td class="'+(c>=0?'risk-ok':'risk-bad')+'">'+(c>=0?'+':'−')+usd(Math.abs(c))+'</td>',ahead=m.own!==null&&m.sp!==null?m.own-m.sp:null;
+  const chip=(label,words,cls,sub)=>'<div><span>'+label+'</span><b'+(cls?' class="'+cls+'"':'')+'>'+words+'</b>'+(sub?'<small>'+e(sub)+'</small>':'')+'</div>';
+  const notes=list=>'<ul class="evergreen-notes">'+list.map(n=>'<li><b>'+n[0]+'</b><span>'+n[1]+'</span></li>').join('')+'</ul>';
+  const ratesHtml='<div class="ratio-gap-trend-chips pevc-compare-rates">'+chip('本类年化',rate(m.own),'',m.funds.length+' 只 · '+m.first.slice(0,4)+' 年起')+chip('投标普年化',rate(m.sp),'','同样的钱同一天')
+    +chip('差距',ahead===null?'-':(ahead>=0?'+':'−')+(Math.round(Math.abs(ahead)*1000)/10).toFixed(1)+' 点',ahead===null?'':ahead>=0?'risk-ok':'risk-bad','每年')+chip('金额差额',(m.gap>=0?'+':'−')+pevcWan(Math.abs(m.gap)),m.gap>=0?'risk-ok':'risk-bad','美元')+'</div>'
+    +(m.trend?'<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend">'+pevcGapTrend(m.trend)+'</div>'
+      +notes([['累计','基金最近一次估值，减去同一笔钱同一天进出标普后现在剩下多少。'],['当月','这个月里多了或少了多少，从上月底算到本月底。'],['在投','已出资减已收回，是成本不是市值。'],['估值滞后','这类基金一季度才估值一次，常晚一两个季度。标普大跌的月份，差额会显得突然变好，大涨时相反。'],['怎么看','看几年的方向，不看单月。']])+'</details>':'');
+  const rows=[...m.funds].sort((a,b)=>a.gap-b.gap||(a.short<b.short?-1:1));
+  const gapHtml='<p class="ratio-shadow-sum">'+m.funds.length+' 只：投入合计 USD '+usd(m.paid)+'，已收回 USD '+usd(m.back)+'，现值 USD '+usd(m.nav)+'；同样的钱投标普现在剩 USD '+usd(m.shadow)+'。</p>'
+    +'<table class="ratio-shadow-table pevc-compare-table"><thead><tr><th>基金</th><th>现值</th><th>投标普</th><th>差额</th></tr></thead><tbody>'
+    +rows.map(f=>'<tr><td>'+e(f.short)+'<small>'+e(f.account)+(f.account?' · ':'')+'首次出资 '+e(f.from.slice(0,7))+'</small><small>投入 '+usd(f.paid)+' · 收回 '+usd(f.back)+(f.valued?' · 估值 '+e(f.valued.slice(0,7)):'')+'</small></td><td>'+usd(f.nav)+'</td><td>'+usd(f.shadow)+'</td>'+gap(f.gap)+'</tr>').join('')
+    +'</tbody><tfoot><tr><td>合计</td><td>'+usd(m.nav)+'</td><td>'+usd(m.shadow)+'</td>'+gap(m.gap)+'</tr></tfoot></table>';
+  const noteHtml='<details class="fold-note"><summary>怎么读（6 条）</summary>'+notes([['怎么算','每笔出资当天，把同样的钱买进标普；每笔分配当天，从标普里取出同样的钱。差额＝基金现值−标普那边剩下的钱。'],['标普','含股息，取月末数，月中的日子按比例估；算到 '+e(m.end)+'，随资料包每周更新，不是每天。'],['年化','两边都算到同一天。基金估值之后的日子按没涨没跌算，所以比「回款」页的年化（算到估值日）低一些。'],['投标普为负','收回的钱已经超过标普那边能给的，这时没有“投标普年化”。'],['没有的','回撤和波动（估值次数太少，算出来偏小）、同风险基准（估不出可靠的跟随程度）。'],['注意','估值由基金管理人给出且滞后；这是工具读数，不是投资建议。']])+'</details>';
+  return {cls:'PE/VC',ratesHtml,gapHtml,noteHtml,trendHtml:'',soldHtml:'',risks:[],returns:[]};
 }
 function pevcDesk(today){return pevcView(pevcModel(pevcStored(),today,_pevcHow),{tab:_pevcTab,how:_pevcHow,sort:_pevcSort,open:_pevcOpen,year:_pevcYear});}
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
@@ -5167,6 +5245,8 @@ function evergreenCompareView(funds,sources,cls,ui){
   // out by the views that already drew them; the pack adds only the notes on risk and redemption. A snapshot that carries
   // neither reading shows the pack's own figures instead.
   const parts=(Array.isArray(sources)?sources:[]).filter(x=>x&&x.cls&&(x.ratesHtml||x.gapHtml));
+  // pevc-compare:v1 — a third class from the pack's own PE/VC figures, when they and the index line are on this device.
+  const third=parts.length&&typeof pevcCompareSource==='function'&&typeof pevcStored==='function'?pevcCompareSource(pevcStored()):null;if(third)parts.push(third);
   if(!list.length&&!parts.length)return '';
   list.sort((a,b)=>(a.short?1:0)-(b.short?1:0)||(a.own-a.sp)-(b.own-b.sp));
   const pct=v=>v===undefined?'-':(v>0?'+':'')+v+'%',latest=list.map(x=>x.c.asOf).sort().pop();

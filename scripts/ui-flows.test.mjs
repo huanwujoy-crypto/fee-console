@@ -2179,3 +2179,35 @@ test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast an
   assert.equal(pbox.q.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [] })), "文本里没有可导入的内容。"); assert.equal(pbox.q.pevcStored().funds.length, 3, "a pack without the figures leaves them");
   assert.equal(pbox.q.evergreenPackRead(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [], pevc: { asOf: "2026-12-09", funds: [{ key: "X", name: "x", flows: [] }] } })).pevc, null);
 });
+test("pevc-compare:v1 — the PE/VC funds beside the same money in the S&P 500, month by month and fund by fund", async () => {
+  const vm = await import("node:vm");
+  const block = html.slice(html.indexOf("/* pevc-desk:v1:start */"), html.indexOf("/* pevc-desk:v1:end */"));
+  const box = {}; vm.createContext(box);
+  vm.runInContext(block + ";globalThis.p={pevcClean,pevcBenchAt,pevcCompareModel,pevcCompareSource};", box);
+  const p = box.p, bench = [["2020-12-31", 1000000], ["2021-12-31", 1500000], ["2021-06-30", 1200000], ["2022-12-31", 2000000], ["2022-12-31", 9], ["bad", 5], ["2023-01-31", 0]];
+  const raw = { asOf: "2022-12-31", bench, funds: [
+    { key: "A", name: "2020-12-Alpha<b>", account: "ACC", flows: [["2020-12-31", 10000000, "c"], ["2021-12-31", 3000000, "d"]], nav: [["2021-12-31", 9000000], ["2022-12-31", 15000000]] },
+    { key: "B", name: "2021-06-Beta", flows: [["2021-06-30", 6000000, "c"]], nav: [] }] };
+  const data = p.pevcClean(raw);
+  assert.deepEqual(plain(data.bench), [["2020-12-31", 1000000], ["2021-06-30", 1200000], ["2021-12-31", 1500000], ["2022-12-31", 2000000]], "sorted, one a day, whole and positive");
+  assert.ok(!Object.hasOwn(p.pevcClean({ ...raw, bench: undefined }), "bench") && !Object.hasOwn(p.pevcClean({ ...raw, bench: [["2020-12-31", 1]] }), "bench"), "a pack without the index is read as before");
+  assert.equal(p.pevcBenchAt(data.bench, "2019-01-01"), 1000000); assert.equal(p.pevcBenchAt(data.bench, "2030-01-01"), 2000000);
+  assert.ok(Math.abs(p.pevcBenchAt(data.bench, "2022-07-01") - 1750000) < 1500, "between two month ends, in proportion to the days");
+  const m = p.pevcCompareModel(data);
+  // A: 100,000 at 1.0 is 10 units; 30,000 out at 1.5 is 2 units; 8 units at 2.0 are 160,000 beside a value of 150,000.
+  const [a, b] = m.funds; assert.deepEqual([a.paid, a.back, a.nav, a.shadow, a.gap], [10000000, 3000000, 15000000, 16000000, -1000000]); assert.equal(a.short, "Alphab");
+  assert.deepEqual([b.nav, b.shadow, b.gap, b.valued], [0, 10000000, -10000000, ""]);
+  assert.deepEqual([m.paid, m.back, m.nav, m.shadow, m.gap], [16000000, 3000000, 15000000, 26000000, -11000000]);
+  assert.ok(m.own !== null && m.sp !== null && m.sp > m.own);
+  // Month ends: A alone at cost, then B joins at cost; at the end B, never valued, still stands at what was paid in.
+  assert.deepEqual(plain(m.trend), { days: ["2020-12-31", "2021-06-30", "2021-12-31", "2022-12-31"], gapCents: [0, -2000000, -4500000, -5000000], netCents: [10000000, 16000000, 13000000, 13000000] });
+  assert.equal(p.pevcCompareModel(p.pevcClean({ ...raw, bench: undefined })), null); assert.equal(p.pevcCompareSource(null), null);
+  const s = p.pevcCompareSource(data);
+  assert.equal(s.cls, "PE/VC"); assert.equal((s.ratesHtml.match(/data-trend-words=/g) || []).length, 4);
+  assert.ok(s.ratesHtml.includes("<span>本类年化</span>") && s.ratesHtml.includes("<span>投标普年化</span>") && s.ratesHtml.includes('<b class="risk-bad">−11 万</b>') && s.ratesHtml.includes("估值滞后"));
+  assert.ok(s.gapHtml.includes("2 只：投入合计 USD 160,000，已收回 USD 30,000，现值 USD 150,000；同样的钱投标普现在剩 USD 260,000。"));
+  assert.ok(s.gapHtml.indexOf("Beta") < s.gapHtml.indexOf("Alphab") && s.gapHtml.includes('<td class="risk-bad">−10,000</td>') && s.gapHtml.includes("<tfoot><tr><td>合计</td><td>150,000</td><td>260,000</td>"), "the furthest behind first");
+  assert.ok(!/<b>|Alpha</.test(s.gapHtml.replace(/<\/?(p|table|thead|tbody|tfoot|tr|th|td|small)[^>]*>/g, "")), "names are escaped");
+  assert.ok(s.noteHtml.includes("怎么读（6 条）") && s.noteHtml.includes("算到 2022-12-31") && s.noteHtml.includes("不是投资建议"));
+  assert.ok(html.includes("const third=parts.length&&typeof pevcCompareSource==='function'&&typeof pevcStored==='function'?pevcCompareSource(pevcStored()):null;if(third)parts.push(third);"), "the comparison part takes it as one more class");
+});
