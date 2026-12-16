@@ -1638,6 +1638,10 @@ test("redeem-paid:v1 — a filed request is filled in as paid once a later sale 
   assert.equal(two.changed, false); assert.deepEqual(plain(two.list), [{ id: "b", requested: "2026-12-01" }, { id: "a", requested: "2026-11-01", receivedOn: "2026-12-15" }]);
   // A plan, a request on hold, or no sale after the request: nothing is filled in.
   for (const list of [[{ id: "p" }], [{ id: "h", requested: "2026-11-01", hold: true }], [{ id: "late", requested: "2026-12-11" }]]) assert.equal(r.evergreenRedeemAuto(list, sales).changed, false);
+  // With no request day: a week before the dealing day, else 60 days before the payment day the platform gave.
+  assert.equal(plain(r.evergreenRedeemAuto([{ id: "d", dealing: "2026-11-30", cashBy: "2026-12-14" }], sales).list)[0].receivedOn, "2026-12-14");
+  assert.equal(plain(r.evergreenRedeemAuto([{ id: "c", cashBy: "2026-12-14" }], sales).list)[0].receivedOn, "2026-12-14");
+  assert.equal(r.evergreenRedeemAuto([{ id: "d", dealing: "2026-12-09" }], sales).changed, false);
   assert.equal(r.evergreenRedeemAuto([{ id: "a", requested: "2026-11-01" }], undefined).changed, false);
   // The page's own hidden list is read by account and fund code.
   const li = (attrs) => ({ getAttribute: k => attrs[k] ?? null });
