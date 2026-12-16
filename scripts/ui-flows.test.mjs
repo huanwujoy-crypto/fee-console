@@ -2179,6 +2179,44 @@ test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast an
   assert.equal(pbox.q.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [] })), "文本里没有可导入的内容。"); assert.equal(pbox.q.pevcStored().funds.length, 3, "a pack without the figures leaves them");
   assert.equal(pbox.q.evergreenPackRead(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [], pevc: { asOf: "2026-12-09", funds: [{ key: "X", name: "x", flows: [] }] } })).pevc, null);
 });
+test("plan-line:v1 — everything held beside the same money kept to the plan, from 100 and year by year", async () => {
+  const vm = await import("node:vm");
+  const block = html.slice(html.indexOf("/* pevc-desk:v1:start */"), html.indexOf("/* pevc-desk:v1:end */"));
+  const box = {}; vm.createContext(box);
+  vm.runInContext(block + ";globalThis.p={pevcClean,pevcPlanModel,pevcPlanView,PLAN_LINE};", box);
+  const p = box.p, months = [], bench = [];
+  for (let y = 2022, m = 12, i = 0; i < 26; i++, m === 12 ? (m = 1, y++) : m++) { const d = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); months.push(d); bench.push([d, Math.round(1000000 * Math.pow(1.01, i) * (i === 5 ? 0.9 : 1))]); }
+  const n = months.length, flat = v => Array(n).fill(v);
+  // The whole: 1,000,000 that gains 5,000 a month and pays 1,000 a month; 100,000 more is bought in month 3.
+  const value = months.map((_, i) => 100000000 + 500000 * i + (i >= 3 ? 10000000 : 0)), gain = months.map((_, i) => 500000 * i), payout = months.map((_, i) => 100000 * i);
+  // Hedge funds swing: +2% and −1% in turn on 200,000; evergreen has too little in it to count.
+  const hv = [20000000], hg = [0]; for (let i = 1; i < n; i++) { const g = Math.round(hv[i - 1] * (i % 2 ? 0.02 : -0.01)); hv.push(hv[i - 1] + g); hg.push(hg[i - 1] + g); }
+  const whole = { months, value, gain, payout, hedge: { value: hv, gain: hg, payout: flat(0) }, evergreen: { value: flat(500000), gain: flat(0), payout: flat(0) } };
+  const raw = { asOf: "2025-01-31", bench, whole, funds: [{ key: "A", name: "a", flows: [["2023-01-31", 100, "c"]], nav: [] }] };
+  const data = p.pevcClean(raw); assert.equal(data.whole.months.length, 26);
+  for (const bad of [{ ...whole, months: months.slice(0, 12) }, { ...whole, value: value.slice(1) }, { ...whole, gain: gain.map(v => v + 0.5) }, { ...whole, hedge: null }, { ...whole, months: [...months].reverse() }, { ...whole, value: [0, ...value.slice(1)] }])
+    assert.ok(!Object.hasOwn(p.pevcClean({ ...raw, whole: bad }), "whole"), "a malformed reading is left out and the rest is kept");
+  assert.equal(p.pevcPlanModel(p.pevcClean({ ...raw, bench: undefined })), null); assert.equal(p.pevcPlanView(null), "");
+  const m = p.pevcPlanModel(data);
+  assert.equal(m.actual[0], m.plan[0]); assert.equal(m.indexA[0], 100); assert.deepEqual(plain(m.actual), value);
+  // Month 1 of the actual: 6,000 earned on 1,000,000 with nothing added.
+  assert.ok(Math.abs(m.indexA[1] - 100.6) < 1e-9); assert.equal(m.put[3] - m.put[2], 10000000 - 100000); assert.equal(m.put[1], -100000);
+  // Month 1 of the plan: a tenth at 3% a year, two tenths at 8% a year with the hedge tenth 1.5 points above its own mean, seven tenths up 1%.
+  const d = 31 / 365, cash = Math.pow(1.03, d) - 1, fund = Math.pow(1.08, d) - 1, mean = (13 * 0.02 - 12 * 0.01) / 25;
+  assert.ok(Math.abs(m.indexP[1] / 100 - 1 - (0.1 * cash + 0.1 * (fund + 0.02 - mean) + 0.1 * fund + 0.7 * 0.01)) < 1e-9);
+  assert.deepEqual(plain(m.fundMonths), [25, 0]);
+  // The index fell 10% in month 5 against its trend: the plan's line shows it, the steady actual does not.
+  assert.ok(m.indexP[5] < m.indexP[4] && m.fallP < -0.05 && m.fallA === 0 && m.swingP > m.swingA);
+  assert.deepEqual(plain(m.byYear.map(y => [y.year, y.part])), [["2023", false], ["2024", false], ["2025", true]]);
+  assert.ok(Math.abs((1 + m.byYear[0].actual) * (1 + m.byYear[1].actual) * (1 + m.byYear[2].actual) - m.indexA[25] / 100) < 1e-9);
+  assert.equal(m.gap, m.actual[25] - m.plan[25]);
+  const view = p.pevcPlanView(data);
+  assert.ok(view.startsWith('<details class="ratio-shadow ratio-plan-line" open><summary>全部资产 对 计划组合（模拟）</summary>'));
+  assert.equal((view.match(/data-trend-words=/g) || []).length, 26); assert.equal((view.match(/<polyline /g) || []).length, 2);
+  assert.ok(view.includes("现金类 10%（年 3%）＋对冲基金 10%＋常青基金 10%（各年 8%）＋标普 500 70%，每年底调回。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（7 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
+  assert.doesNotMatch(view, /NaN|undefined|Infinity/);
+  assert.ok(html.includes("if(typeof planLineMount==='function')planLineMount(root);") && html.includes("const card=root?.querySelector?.('section.ratio-compare');if(!card||card.querySelector('.ratio-plan-line'))return;"));
+});
 test("pevc-compare:v1 — the PE/VC funds beside the same money in the S&P 500, month by month and fund by fund", async () => {
   const vm = await import("node:vm");
   const block = html.slice(html.indexOf("/* pevc-desk:v1:start */"), html.indexOf("/* pevc-desk:v1:end */"));
