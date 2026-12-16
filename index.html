@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.150">
+<meta name="fee-console-build" content="4.10.151">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1214,7 +1214,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.150";
+const UI_VERSION_LABEL=" · v4.10.151";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4801,7 +4801,7 @@ function pevcCompareSource(data){
     +'<table class="ratio-shadow-table pevc-compare-table"><thead><tr><th>基金</th><th>现值</th><th>投标普</th><th>差额</th></tr></thead><tbody>'
     +rows.map(f=>'<tr><td>'+e(f.short)+'<small>'+e(f.account)+(f.account?' · ':'')+'首次出资 '+e(f.from.slice(0,7))+'</small><small>投入 '+usd(f.paid)+' · 收回 '+usd(f.back)+(f.valued?' · 估值 '+e(f.valued.slice(0,7)):'')+'</small></td><td>'+usd(f.nav)+'</td><td>'+usd(f.shadow)+'</td>'+gap(f.gap)+'</tr>').join('')
     +'</tbody><tfoot><tr><td>合计</td><td>'+usd(m.nav)+'</td><td>'+usd(m.shadow)+'</td>'+gap(m.gap)+'</tr></tfoot></table>';
-  const noteHtml='<details class="fold-note"><summary>怎么读（7 条）</summary>'+notes([['怎么算','每笔出资当天，把同样的钱买进标普；每笔分配当天，从标普里取出同样的钱。差额＝基金现值−标普那边剩下的钱。'],['标普','含股息，取月末数，月中的日子按比例估；算到 '+e(m.end)+'，随资料包每周更新，不是每天。'],['年化','两边都算到同一天。基金估值之后的日子按没涨没跌算，所以比「回款」页的年化（算到估值日）低一些。'],['投标普为负','收回的钱已经超过标普那边能给的，这时没有“投标普年化”。'],['与「另列」不同','「资产配置」里的「另列」算整个账户（含非 PE/VC 的持仓和已清仓的产品），派息收到后不再增值、标普那边也不取出，所以落后得更多。这里只算 PE/VC 基金。'],['没有的','回撤和波动（估值次数太少，算出来偏小）、同风险基准（估不出可靠的跟随程度）。'],['注意','估值由基金管理人给出且滞后；这是工具读数，不是投资建议。']])+'</details>';
+  const noteHtml='<details class="fold-note"><summary>怎么读（8 条）</summary>'+notes([['怎么算','每笔出资当天，把同样的钱买进标普；每笔分配当天，从标普里取出同样的钱。差额＝基金现值−标普那边剩下的钱。'],['标普','含股息，取月末数，月中的日子按比例估；算到 '+e(m.end)+'，随资料包每周更新，不是每天。'],['年化','两边都算到同一天。基金估值之后的日子按没涨没跌算，所以比「回款」页的年化（算到估值日）低一些。'],['投标普为负','收回的钱已经超过标普那边能给的，这时没有“投标普年化”。'],['与总览不同','「资产配置 → 总览」里 PE/VC 的收益率是 Sharesight 给的数，算法不同，通常低一些。这里的两个年化用同一种算法，为的是相减有意义；不要拿总览的数去和“投标普年化”比。'],['与「另列」不同','「资产配置」里的「另列」算整个账户（含非 PE/VC 的持仓和已清仓的产品），派息收到后不再增值、标普那边也不取出，所以落后得更多。这里只算 PE/VC 基金。'],['没有的','回撤和波动（估值次数太少，算出来偏小）、同风险基准（估不出可靠的跟随程度）。'],['注意','估值由基金管理人给出且滞后；这是工具读数，不是投资建议。']])+'</details>';
   return {cls:'PE/VC',ratesHtml,gapHtml,noteHtml,trendHtml:'',soldHtml:'',risks:[],returns:[]};
 }
 function pevcDesk(today){return pevcView(pevcModel(pevcStored(),today,_pevcHow),{tab:_pevcTab,how:_pevcHow,sort:_pevcSort,open:_pevcOpen,year:_pevcYear});}
