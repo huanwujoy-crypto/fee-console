@@ -2208,6 +2208,6 @@ test("pevc-compare:v1 — the PE/VC funds beside the same money in the S&P 500, 
   assert.ok(s.gapHtml.includes("2 只：投入合计 USD 160,000，已收回 USD 30,000，现值 USD 150,000；同样的钱投标普现在剩 USD 260,000。"));
   assert.ok(s.gapHtml.indexOf("Beta") < s.gapHtml.indexOf("Alphab") && s.gapHtml.includes('<td class="risk-bad">−10,000</td>') && s.gapHtml.includes("<tfoot><tr><td>合计</td><td>150,000</td><td>260,000</td>"), "the furthest behind first");
   assert.ok(!/<b>|Alpha</.test(s.gapHtml.replace(/<\/?(p|table|thead|tbody|tfoot|tr|th|td|small)[^>]*>/g, "")), "names are escaped");
-  assert.ok(s.noteHtml.includes("怎么读（6 条）") && s.noteHtml.includes("算到 2022-12-31") && s.noteHtml.includes("不是投资建议"));
+  assert.ok(s.noteHtml.includes("怎么读（7 条）") && s.noteHtml.includes("与「另列」不同") && s.noteHtml.includes("算到 2022-12-31") && s.noteHtml.includes("不是投资建议"));
   assert.ok(html.includes("const third=parts.length&&typeof pevcCompareSource==='function'&&typeof pevcStored==='function'?pevcCompareSource(pevcStored()):null;if(third)parts.push(third);"), "the comparison part takes it as one more class");
 });
