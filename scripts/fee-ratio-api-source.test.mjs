@@ -642,7 +642,7 @@ test('the comparison is a card of its own after the stock card, and accounts sho
   const block=card.slice(card.indexOf('<details class="ratio-shadow ratio-apart-shadow">'));
   assert.ok(block.startsWith('<details class="ratio-shadow ratio-apart-shadow"><summary>另列 · NOAH-HK（模拟）</summary><p class="ratio-shadow-sum">以 PE/VC 为主，估值滞后；只比金额，不计入上面的合计和风险指标。</p>'));
   assert.ok(block.includes('<tbody><tr><td>NOAH-HK<small>净投入 5,000</small></td><td>9,000</td><td class="risk-bad">−3,000<small>12,000</small></td></tr></tbody></table>'));
-  assert.doesNotMatch(block.slice(0,block.indexOf('</table>')),/<tfoot>/);assert.match(block,/另列怎么读（5 条）/);assert.doesNotMatch(html,/ratio-whole-shadow|NaN|undefined|Infinity/);
+  assert.doesNotMatch(block.slice(0,block.indexOf('</table>')),/<tfoot>/);assert.match(block,/另列怎么读（6 条）/);assert.doesNotMatch(html,/ratio-whole-shadow|NaN|undefined|Infinity/);
   // Refused: without the first account, an account of the other list, twice, an empty list, a figure that is not whole.
   for(const edit of [a=>{delete a.accountShadow;},a=>{a.accountShadowsApart[0].account='IB-HK';},a=>{a.accountShadowsApart.push({...a.accountShadowsApart[0]});},a=>{a.accountShadowsApart=[];},a=>{a.accountShadowsApart[0].shadowCents=0.5;},a=>{a.accountShadowsApart[0].extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
 });
