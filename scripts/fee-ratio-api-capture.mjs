@@ -199,8 +199,8 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     const cashAccounts=[];
     for(const a of accounts)for(const c of listed(await get(`/api/v2/portfolios/${a.id}/cash_accounts.json`),'cash_accounts')){const cid=object(c)?id(c.id):null;if(!cid)fail('SHAPE');cashAccounts.push({portfolioId:a.id,cashAccountId:cid});}
     if(cashAccounts.length>RATIO_CAPTURE_BUDGET.cashAccounts||new Set(cashAccounts.map(c=>c.cashAccountId)).size!==cashAccounts.length)fail('CASH_ACCOUNTS');
-    const cashTransactions=[],cashHashes=[];
-    for(const c of cashAccounts){const got=await getExact(`/api/v2/cash_accounts/${c.cashAccountId}/cash_account_transactions.json?to=${d}`);cashHashes.push(got.sha256);for(const t of listed(got.json,'cash_account_transactions'))cashTransactions.push({cashAccountId:c.cashAccountId,dateTime:t?.date_time});}
+    const cashTransactions=[],cashHashes=[],cashMoves=[];
+    for(const c of cashAccounts){const got=await getExact(`/api/v2/cash_accounts/${c.cashAccountId}/cash_account_transactions.json?to=${d}`);cashHashes.push(got.sha256);for(const t of listed(got.json,'cash_account_transactions')){cashTransactions.push({cashAccountId:c.cashAccountId,dateTime:t?.date_time});cashMoves.push({portfolioId:c.portfolioId,day:typeof t?.date_time==='string'?t.date_time.slice(0,10):null,amount:t?.amount});}}
     const cashCapturedAt=new Date(clock()).toISOString();
     // The all-time window must start no later than anything it covers.
     const starts=[...holdingRows.map(r=>r.holding.inception_date),...cashTransactions.map(t=>typeof t.dateTime==='string'?t.dateTime.slice(0,10):null)].filter(date).sort();
@@ -830,6 +830,35 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         shadowNote.compare='BUILD';
         createOfficialRatioSourceCore().build(compared,{sourceSha256:'0'.repeat(64),sourceBytes:1});
         allocationRaw=compared;shadowNote.compare='KEPT';
+      }
+    }catch(error){
+      if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
+    }
+    // redeem-paid:v1 (owner request 2026-12-16) — the hedge and evergreen funds' confirmed sales of the last 400 days, each
+    // with the first later day on which the same amount (to the dollar) reached a cash account of the same account, where one
+    // did. The funds page marks a filed redemption as paid from these. Read from what is already here; it only ever adds.
+    try{
+      const rows=reports['asset.all']?.report?.holdings;
+      if(Array.isArray(rows)){
+        const plus=(x,n)=>new Date(Date.parse(x+'T00:00:00Z')+n*86400000).toISOString().slice(0,10),since=plus(d,-400),fund=new Map(),used=new Set();
+        for(const h of rows){
+          if(!['对冲基金','常青基金'].includes(h?.group_name))continue;
+          const hid=id(h.id),account=accounts.find(a=>a.id===(object(h.portfolio)?id(h.portfolio.id):null));
+          if(hid&&account&&typeof h.instrument?.code==='string'&&h.instrument.code.trim()&&h.instrument.code.length<=300)fund.set(hid,{category:h.group_name,account:account.name,portfolioId:account.id,securityCode:h.instrument.code});
+        }
+        const sells=shadowTrades.filter(t=>fund.has(t.holdingId)&&t.state==='confirmed'&&t.kind==='SELL'&&date(t.date)&&t.date>=since&&t.date<=d&&typeof t.value==='number'&&Number.isFinite(t.value)&&t.value<0)
+          .map(t=>({...fund.get(t.holdingId),trade:t.date,cents:Math.round(-t.value*100)})).filter(x=>Number.isSafeInteger(x.cents)&&x.cents>0&&x.cents<=1e14)
+          .sort((a,b)=>a.trade.localeCompare(b.trade)||b.cents-a.cents||a.securityCode.localeCompare(b.securityCode));
+        const items=sells.map(s=>{
+          const k=cashMoves.findIndex((m,j)=>!used.has(j)&&m.portfolioId===s.portfolioId&&date(m.day)&&m.day>=s.trade&&m.day<=d&&m.day<=plus(s.trade,150)&&typeof m.amount==='number'&&Number.isFinite(m.amount)&&Math.abs(Math.round(m.amount*100)-s.cents)<=100);
+          if(k>=0)used.add(k);
+          return {category:s.category,account:s.account,securityCode:s.securityCode,trade:s.trade,cents:s.cents,paid:k>=0?cashMoves[k].day:null};
+        });
+        if(items.length&&items.length<=200){
+          const paid={...allocationRaw,redeemPaid:{items}};
+          createOfficialRatioSourceCore().build(paid,{sourceSha256:'0'.repeat(64),sourceBytes:1});
+          allocationRaw=paid;
+        }
       }
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;

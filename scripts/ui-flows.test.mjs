@@ -1623,9 +1623,34 @@ async function redeemBox(saved = {}) {
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } }, todayStr: () => "2026-11-24", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + redeemBlock + "\n" + evergreenBlock + ";globalThis.r={evergreenRedeemClean,evergreenRedeems,evergreenWorkday,evergreenRedeemPlan,evergreenCashModel,evergreenCashBy,evergreenCashText,evergreenCashView,evergreenRedeemView,evergreenRedeemSave,evergreenRedeemEdit,evergreenRedeemWindow,evergreenApplyDue,evergreenDeskModel,evergreenDeskView,evergreenPackBuild,evergreenLabels,evergreenTerms};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + redeemBlock + "\n" + evergreenBlock + ";globalThis.r={evergreenRedeemClean,evergreenRedeems,evergreenWorkday,evergreenRedeemPlan,evergreenCashModel,evergreenCashBy,evergreenCashText,evergreenCashView,evergreenRedeemView,evergreenRedeemSave,evergreenRedeemEdit,evergreenRedeemWindow,evergreenApplyDue,evergreenDeskModel,evergreenDeskView,evergreenPackBuild,evergreenLabels,evergreenTerms,evergreenRedeemAuto,evergreenPaidSales};", box);
   return { r: box.r, memory };
 }
+// redeem-paid:v1 (owner request 2026-12-16): a filed request is marked paid from the sales and cash Sharesight shows.
+test("redeem-paid:v1 — a filed request is filled in as paid once a later sale of the fund reached cash", async () => {
+  const { r } = await redeemBox();
+  const sales = [{ trade: "2026-11-30", cents: 10030688, paid: "2026-12-14" }, { trade: "2026-09-30", cents: 500000, paid: "2026-10-20" }, { trade: "2026-12-10", cents: 7000, paid: "" }];
+  // The older sale came before the request and serves nothing; the next one is this request's, with the day and the amount.
+  const one = r.evergreenRedeemAuto([{ id: "a", requested: "2026-11-01", cashBy: "2026-12-14", estCents: 9967000 }], sales);
+  assert.equal(one.changed, true); assert.deepEqual(plain(one.list), [{ id: "a", requested: "2026-11-01", cashBy: "2026-12-14", estCents: 9967000, receivedOn: "2026-12-14", gotCents: 10030688, auto: true }]);
+  // Oldest request first; one already marked by the owner keeps its entry and uses up its sale; a sale with no cash changes nothing.
+  const two = r.evergreenRedeemAuto([{ id: "b", requested: "2026-12-01" }, { id: "a", requested: "2026-11-01", receivedOn: "2026-12-15" }], sales);
+  assert.equal(two.changed, false); assert.deepEqual(plain(two.list), [{ id: "b", requested: "2026-12-01" }, { id: "a", requested: "2026-11-01", receivedOn: "2026-12-15" }]);
+  // A plan, a request on hold, or no sale after the request: nothing is filled in.
+  for (const list of [[{ id: "p" }], [{ id: "h", requested: "2026-11-01", hold: true }], [{ id: "late", requested: "2026-12-11" }]]) assert.equal(r.evergreenRedeemAuto(list, sales).changed, false);
+  assert.equal(r.evergreenRedeemAuto([{ id: "a", requested: "2026-11-01" }], undefined).changed, false);
+  // The page's own hidden list is read by account and fund code.
+  const li = (attrs) => ({ getAttribute: k => attrs[k] ?? null });
+  const got = r.evergreenPaidSales({ querySelectorAll: () => [li({ "data-account": "UBS", "data-code": "X-1", "data-trade": "2026-11-30", "data-cents": "10030688", "data-paid": "2026-12-14" }), li({ "data-account": "UBS", "data-code": "X-1", "data-trade": "2026-12-10", "data-cents": "7000" })] });
+  assert.deepEqual(plain(got.get("UBS|X-1")), [{ trade: "2026-11-30", cents: 10030688, paid: "2026-12-14" }, { trade: "2026-12-10", cents: 7000, paid: "" }]);
+  // What was filled in is kept, says where it came from, and shows the amount that arrived.
+  assert.deepEqual(plain(r.evergreenRedeemClean({ id: "a", receivedOn: "2026-12-14", gotCents: 10030688, auto: true })), { id: "a", receivedOn: "2026-12-14", gotCents: 10030688, auto: true });
+  assert.deepEqual(plain(r.evergreenRedeemClean({ id: "a", gotCents: -1, auto: "yes" })), { id: "a" });
+  const view = r.evergreenRedeemView({ key: "UBS|Fund", name: "Fund", kind: "evergreen", amount: "USD 500,000.00", label: { state: "partial" }, lotList: [] }, [one.list[0]], {}, "2026-12-16", {});
+  assert.match(view, /按 Sharesight 自动回填/); assert.match(view, /100,307|100,306/);
+  // The forecast leaves it out.
+  assert.equal(r.evergreenCashModel([{ key: "UBS|Fund", name: "Fund", kind: "evergreen", amount: "USD 500,000.00", label: { state: "partial" } }], { "UBS|Fund": one.list }, {}, "2026-12-16").items.length, 0);
+});
 test("a redemption request keeps only well-formed values and stays outside the terms pack", async () => {
   const { r, memory } = await redeemBox();
   assert.ok(redeemBlock.length > 3000); assert.ok(html.indexOf("/* evergreen-calendar:v1:end */") < html.indexOf("/* evergreen-redeem:v1:start */") && html.indexOf("/* evergreen-redeem:v1:end */") < html.indexOf("/* evergreen-desk:v1:start */"));

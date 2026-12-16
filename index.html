@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.152">
+<meta name="fee-console-build" content="4.10.153">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1215,7 +1215,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.152";
+const UI_VERSION_LABEL=" · v4.10.153";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -2374,7 +2374,7 @@ function createOfficialRatioSourceCore(){
     // it can only ever produce the direct secondary ranking.
     const api=raw?.schemaVersion===RAW_API;let c,e,sources;
     if(api){
-      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(raw||{},'shadow')?['shadow']:[]),...(Object.hasOwn(raw||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(raw||{},'accountShadow')?['accountShadow']:[]),...(Object.hasOwn(raw||{},'accountShadows')?['accountShadows']:[]),...(Object.hasOwn(raw||{},'planAnchors')?['planAnchors']:[]),...(Object.hasOwn(raw||{},'riskMonthly')?['riskMonthly']:[]),...(Object.hasOwn(raw||{},'accountShadowsApart')?['accountShadowsApart']:[]),...(Object.hasOwn(raw||{},'attribution')?['attribution']:[]),...(Object.hasOwn(raw||{},'accountPayouts')?['accountPayouts']:[]),...(Object.hasOwn(raw||{},'fundCompare')?['fundCompare']:[])])
+      if(!exact(raw,['schemaVersion','source','accounts','sources','classification','coverage','limitations',...(Object.hasOwn(raw||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(raw||{},'shadow')?['shadow']:[]),...(Object.hasOwn(raw||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(raw||{},'accountShadow')?['accountShadow']:[]),...(Object.hasOwn(raw||{},'accountShadows')?['accountShadows']:[]),...(Object.hasOwn(raw||{},'planAnchors')?['planAnchors']:[]),...(Object.hasOwn(raw||{},'riskMonthly')?['riskMonthly']:[]),...(Object.hasOwn(raw||{},'accountShadowsApart')?['accountShadowsApart']:[]),...(Object.hasOwn(raw||{},'attribution')?['attribution']:[]),...(Object.hasOwn(raw||{},'accountPayouts')?['accountPayouts']:[]),...(Object.hasOwn(raw||{},'fundCompare')?['fundCompare']:[]),...(Object.hasOwn(raw||{},'redeemPaid')?['redeemPaid']:[])])
         ||!exact(raw.source,['provider','view','transport'])||raw.source.provider!=='Sharesight'||raw.source.view!=='All Together'||raw.source.transport!=='official-api'
         ||!hex(sourceSha256)||!Number.isSafeInteger(sourceBytes)||sourceBytes<1||sourceBytes>5*1024*1024||directSecondary!==true
         ||!Array.isArray(raw.accounts)||raw.accounts.length!==10||!raw.accounts.every(text)||new Set(raw.accounts).size!==10
@@ -2798,6 +2798,15 @@ function createOfficialRatioSourceCore(){
       }
       if(classes.length)classification.assetAllocation.fundCompare={classes};
     }
+    // redeem-paid:v1 (owner request 2026-12-16) — the hedge and evergreen funds' recent sales as the provider records them,
+    // each with the day the same amount reached cash in the same account, where it did. Carried as they are, for the funds page.
+    if(api&&Object.hasOwn(raw,'redeemPaid')){
+      const p=raw.redeemPaid;
+      if(!includeAssetAllocation||!exact(p,['items'])||!Array.isArray(p.items)||p.items.length<1||p.items.length>200)fail();
+      for(const x of p.items)if(!exact(x,['category','account','securityCode','trade','cents','paid'])||!['对冲基金','常青基金'].includes(x.category)||!raw.accounts.includes(x.account)||!text(x.securityCode)||x.securityCode.length>300
+        ||!date(x.trade)||x.trade>c.asOf||!Number.isSafeInteger(x.cents)||x.cents<=0||x.cents>1e14||x.paid!==null&&(!date(x.paid)||x.paid<x.trade||x.paid>c.asOf))fail();
+      classification.assetAllocation.redeemPaid={items:p.items.map(x=>({category:x.category,account:x.account,securityCode:x.securityCode,trade:x.trade,cents:x.cents,paid:x.paid}))};
+    }
     // plan-track:v1 (owner question 2026-11-29) — one account's own index line, time-weighted, beside the benchmark and the
     // planned mix over the same window. The provider's lines are kept as growth figures; only the mix is combined here.
     if(api&&Object.hasOwn(raw,'planTrack')){
@@ -2816,7 +2825,7 @@ function createOfficialRatioSourceCore(){
     if(api&&Object.hasOwn(raw,'monthEnd')){
       const m=raw.monthEnd,next=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
       if(!includeAssetAllocation||!exact(m,['reportSha256','classification',...(Object.hasOwn(m||{},'returns')?['returns']:[])])||!hex(m.reportSha256)||!date(m.classification?.asOf)||m.classification.asOf>=c.asOf||next(m.classification.asOf)!==c.asOf.slice(0,7)+'-01')fail();
-      const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,accountShadow:_accountShadow,accountShadows:_accountShadows,planAnchors:_planAnchors,riskMonthly:_riskMonthly,accountShadowsApart:_accountShadowsApart,attribution:_attribution,accountPayouts:_accountPayouts,fundCompare:_fundCompare,...rest}=raw;
+      const {monthEnd:_monthEnd,shadow:_shadow,planTrack:_planTrack,accountShadow:_accountShadow,accountShadows:_accountShadows,planAnchors:_planAnchors,riskMonthly:_riskMonthly,accountShadowsApart:_accountShadowsApart,attribution:_attribution,accountPayouts:_accountPayouts,fundCompare:_fundCompare,redeemPaid:_redeemPaid,...rest}=raw;
       const prior=build({...rest,sources:[{...raw.sources[0],sha256:m.reportSha256}],classification:m.classification},{sourceSha256,sourceBytes,includeFundDistributions:false,includeAssetAllocation:true,excludeBenchmarkOnly,includeFundHoldings:false,directSecondary}).classificationSummary.assetAllocation;
       classification.assetAllocation.monthEnd={asOf:m.classification.asOf,totalCents:prior.totalCents,valueCents:prior.groups.map(g=>g.valueCents)};
       // month-end-returns:v1 — each class's own two returns at that day, taken as the provider states them. Three classes and
@@ -3381,7 +3390,7 @@ function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
       if(!exact(c,['schema','asOf','currency','basis','totalValueUSD','classes','gold',...(Object.hasOwn(c,'fundDistributions')?['fundDistributions']:[]),...(Object.hasOwn(c,'assetAllocation')?['assetAllocation']:[])])||c.schema!=='fee-console.classification-overview.v1'||c.asOf!==d.classification||c.currency!=='USD'||!['complete-official-classification-row-sum','complete-official-classification-excluding-benchmark-only.v1'].includes(c.basis)||!Number.isFinite(c.totalValueUSD)||c.totalValueUSD<=0||!Array.isArray(c.classes)||c.classes.length!==4||c.classes.some((g,i)=>!exact(g,['name','totalValueUSD'])||g.name!==labels[i]||!Number.isFinite(g.totalValueUSD)||g.totalValueUSD<0)||Math.round(c.classes.reduce((s,g)=>s+g.totalValueUSD,0)*100)!==Math.round(c.totalValueUSD*100)||!exact(c.gold,['rule','valueUSD',...(Object.hasOwn(c.gold,'secondaryIncluded')?['secondaryIncluded']:[])])||c.gold.rule!=='physical-gold-etf.GLD.NYSE.v1'||!Number.isFinite(c.gold.valueUSD)||c.gold.valueUSD<0||c.gold.valueUSD>c.totalValueUSD||Object.hasOwn(c.gold,'secondaryIncluded')&&(typeof c.gold.secondaryIncluded!=='boolean'||c.gold.secondaryIncluded&&c.gold.valueUSD>c.classes[3].totalValueUSD))fail();
       if(Object.hasOwn(c,'assetAllocation')){
         const a=c.assetAllocation,labels=['PE/VC','对冲基金','常青基金','股票市场','现金类','主题投资'],targets=[0,15,35,40,8,2],accounts=new Set(m.exposure.summary.accounts);
-        if(!exact(a,['totalCents','groups',...(Object.hasOwn(a||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(a||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(a||{},'accountShadow')?['accountShadow']:[]),...(Object.hasOwn(a||{},'accountShadows')?['accountShadows']:[]),...(Object.hasOwn(a||{},'planRebalance')?['planRebalance']:[]),...(Object.hasOwn(a||{},'risk')?['risk']:[]),...(Object.hasOwn(a||{},'accountShadowsApart')?['accountShadowsApart']:[]),...(Object.hasOwn(a||{},'accountShadowSum')?['accountShadowSum']:[]),...(Object.hasOwn(a||{},'planMix')?['planMix']:[]),...(Object.hasOwn(a||{},'fundCompare')?['fundCompare']:[])])||!cents(a.totalCents)||a.totalCents!==Math.round(c.totalValueUSD*100)||!Array.isArray(a.groups)||a.groups.length!==6)fail();
+        if(!exact(a,['totalCents','groups',...(Object.hasOwn(a||{},'monthEnd')?['monthEnd']:[]),...(Object.hasOwn(a||{},'planTrack')?['planTrack']:[]),...(Object.hasOwn(a||{},'accountShadow')?['accountShadow']:[]),...(Object.hasOwn(a||{},'accountShadows')?['accountShadows']:[]),...(Object.hasOwn(a||{},'planRebalance')?['planRebalance']:[]),...(Object.hasOwn(a||{},'risk')?['risk']:[]),...(Object.hasOwn(a||{},'accountShadowsApart')?['accountShadowsApart']:[]),...(Object.hasOwn(a||{},'accountShadowSum')?['accountShadowSum']:[]),...(Object.hasOwn(a||{},'planMix')?['planMix']:[]),...(Object.hasOwn(a||{},'fundCompare')?['fundCompare']:[]),...(Object.hasOwn(a||{},'redeemPaid')?['redeemPaid']:[])])||!cents(a.totalCents)||a.totalCents!==Math.round(c.totalValueUSD*100)||!Array.isArray(a.groups)||a.groups.length!==6)fail();
         // account-shadow:v1 — one account's holdings, the net money put into them, and that money's two simulated amounts. Optional.
         if(Object.hasOwn(a,'accountShadow')){
           const s=a.accountShadow,whole=n=>Number.isSafeInteger(n)&&Math.abs(n)<=1e14;
@@ -3424,6 +3433,8 @@ function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
         }
         // fund-compare:v1 — each hedge and evergreen fund's yearly rate beside the benchmark's and the planned mix's over the same
         // days, sold funds included. Optional: an earlier snapshot has none.
+        // redeem-paid:v1 — the funds' recent sales and the day each reached cash, where it did. Optional.
+        if(Object.hasOwn(a,'redeemPaid')){const p=a.redeemPaid;if(!exact(p,['items'])||!Array.isArray(p.items)||p.items.length<1||p.items.length>200||!p.items.every(x=>exact(x,['category','account','securityCode','trade','cents','paid'])&&['对冲基金','常青基金'].includes(x.category)&&accounts.has(x.account)&&typeof x.securityCode==='string'&&x.securityCode.trim()!==''&&x.securityCode.length<=300&&date(x.trade)&&x.trade<=c.asOf&&Number.isSafeInteger(x.cents)&&x.cents>0&&x.cents<=1e14&&(x.paid===null||date(x.paid)&&x.paid>=x.trade&&x.paid<=c.asOf)))fail();}
         if(Object.hasOwn(a,'fundCompare')){
           const whole=n=>Number.isSafeInteger(n)&&Math.abs(n)<=1000000,three=r=>Array.isArray(r)&&r.length===3&&r.every(whole),NAMES=['对冲基金','常青基金'],SWING=['volBp','spyVolBp','worstBp','spyWorstBp','stepMonths'],f=a.fundCompare;
           if(!exact(f,['classes'])||!Array.isArray(f.classes)||f.classes.length<1||f.classes.length>NAMES.length)fail();
@@ -3893,8 +3904,10 @@ function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
           +'<text x="'+L+'" y="'+q(Math.max(9,zero-3))+'">0</text><text x="'+(W-R-4)+'" y="'+q(hi>-lo?T+8:B-2)+'" text-anchor="end">'+esc(wan(hi>-lo?hi:lo))+'</text><line class="mark" data-trend-mark x1="'+q(X(n-1))+'" x2="'+q(X(n-1))+'" y1="0" y2="'+H+'"/>'+hits+'</svg>'
           +'<div class="ratio-gap-trend-axis" data-trend-mean="'+Math.round(t.netCents.reduce((a,b)=>a+b,0)/n/100).toLocaleString('en-US')+'" data-trend-since="'+esc(t.days[0].slice(0,7))+'" data-trend-now="'+Math.round(t.netCents[n-1]/100).toLocaleString('en-US')+'"'+(n>36?' data-trend-mean3="'+Math.round(t.netCents.slice(-36).reduce((a,b)=>a+b,0)/36/100).toLocaleString('en-US')+'"':'')+'><span>'+esc(t.days[0].slice(0,7))+'</span><span>上：累计差额　下：当月变化</span><span>'+esc(t.days[n-1].slice(0,7))+'</span></div><p class="ratio-gap-trend-read" data-trend-read>'+esc(words(n-1))+'</p></div>';
       })(compared.trend):'';
+      // redeem-paid:v1 — out of sight: the funds page marks a filed redemption as paid from these.
+      const paidList=asset&&Object.hasOwn(asset,'redeemPaid')?asset.redeemPaid.items.filter(x=>x.category===f.name):[],paidData=paidList.length?'<ul class="ratio-redeem-paid" hidden>'+paidList.map(x=>'<li data-account="'+esc(x.account)+'" data-code="'+esc(x.securityCode)+'" data-trade="'+x.trade+'" data-cents="'+x.cents+'"'+(x.paid?' data-paid="'+x.paid+'"':'')+'></li>').join('')+'</ul>':'';
       const missing=f.groups.length&&!f.groups.some(g=>g.holdings)?'<p>此历史快照未包含账户及持仓明细，更新快照后可查看。</p>':'';
-      return '<section class="card ratio-fund-distribution"><h2>'+esc(f.name)+'分布</h2><p>截至 '+esc(classification.asOf)+' · 占本类市值</p>'+(bars||'<p>本类暂无持仓。</p>')+'<details class="ratio-distribution-details"><summary>分类、账户与参考目标</summary><p>按 Sharesight 原始持仓名称首字段分类。上方百分比分母仅为'+esc(f.name)+'市值，不叠加穿透。</p><p>组合参考目标：'+(target===undefined?'未设置':target+'%（占总资产）')+'；各策略的参考目标未设置。</p><p>本类合计 '+money(f.totalCents)+(f.totalCents?' · 占比合计100.00%':' · 市值为零，占比均为0.00%')+'。明细按账户及市值降序列出，同分类、同账户、年月后完整名称相同的持仓合并合计；不同账户和不同份额名称分别列出。</p>'+(f.groups.some(g=>g.holdings)?perFund?'<p>各基金的收益率取自 Sharesight 对该笔持仓的原值：“全部”自首次买入日起算，“近一年”为最近十二个月；同一基金分多笔买入时逐笔列出，不合并、不平均。</p>':performance?'<p>此快照未包含各基金的收益率，下次发布后显示。</p>':'':'')+holdings+missing+'</details>'+shadowBoth+compareData+soldGap+gapTrend+'</section>';
+      return '<section class="card ratio-fund-distribution"><h2>'+esc(f.name)+'分布</h2><p>截至 '+esc(classification.asOf)+' · 占本类市值</p>'+(bars||'<p>本类暂无持仓。</p>')+'<details class="ratio-distribution-details"><summary>分类、账户与参考目标</summary><p>按 Sharesight 原始持仓名称首字段分类。上方百分比分母仅为'+esc(f.name)+'市值，不叠加穿透。</p><p>组合参考目标：'+(target===undefined?'未设置':target+'%（占总资产）')+'；各策略的参考目标未设置。</p><p>本类合计 '+money(f.totalCents)+(f.totalCents?' · 占比合计100.00%':' · 市值为零，占比均为0.00%')+'。明细按账户及市值降序列出，同分类、同账户、年月后完整名称相同的持仓合并合计；不同账户和不同份额名称分别列出。</p>'+(f.groups.some(g=>g.holdings)?perFund?'<p>各基金的收益率取自 Sharesight 对该笔持仓的原值：“全部”自首次买入日起算，“近一年”为最近十二个月；同一基金分多笔买入时逐笔列出，不合并、不平均。</p>':performance?'<p>此快照未包含各基金的收益率，下次发布后显示。</p>':'':'')+holdings+missing+'</details>'+shadowBoth+compareData+soldGap+gapTrend+paidData+'</section>';
     }).join('');
     const method='<p>黄金占比的分母为同日All Together分类来源总资产；已计入对应类别，不额外累加。常青按原始年月后的完整基金名聚合，份额类别和内部连字符保留，先合并全部持仓再选前五。</p>'+(benchmarkExcluded?'<p>指定Citi账户的QQQ／SPY仅作基准取值，不计入投资资产、占比分母和穿透；原始资料及基准用途保留。</p>':'<p>此历史快照仅排除了指定Citi基准的公司穿透，资产总额保留原口径。</p>')+'<p>'+(asset?'下方四类前五沿用原排名分组：二级市场为前三类以外全部资产，含现金，与上方六类中的股票市场范围不同。':'二级市场为前三类以外全部资产，含现金；')+(directSecondary?'二级市场前五与其余三类一致，按实际持有的证券市值降序；同一证券跨账户合并并保留账户，不同证券不合并。</p><p>ETF和杠杆产品按其自身实际市值列示，不穿透到底层公司，也不乘杠杆倍数。</p><p>管理费':'公司经济敞口只重算分子，不改变真实资产金额、NAV 或费用。仅明确证券及市场映射合并：VST（NYSE）与VSTL（NASDAQ）归Vistra，GOOG／GOOGL（NASDAQ）归Alphabet；未知证券保持独立。</p><p>VSTL按2倍、TQQQ按3倍经济敞口；来源已完整包含相同杠杆时不重复相乘。直接持仓按实际市值降序，穿透按经济敞口降序；各行保留账户。未穿透的残余不猜测归属到个股，ETF本体与底层不双计；真实资产、现金和费用不乘杠杆。</p><p>管理费')+'仍为嘉信＋Webull；Jenny&#39;s IB 收益及回撤独立考核，比例管理不扩大计费范围。</p>';
     const official=b?.browserEvidence?.transport==='official-workbooks',apiSource=b?.browserEvidence?.transport==='official-api';
@@ -4920,6 +4933,9 @@ function evergreenRedeemClean(value){
   if(Number.isSafeInteger(v.estCents)&&v.estCents>0&&v.estCents<=1e12)out.estCents=v.estCents;
   if(typeof v.note==='string'&&v.note.trim())out.note=v.note.trim().slice(0,300);
   for(const k of ['received','hold'])if(v[k]===true)out[k]=true;
+  // redeem-paid:v1 — what Sharesight shows actually reached cash, filled in by the page itself; the owner can still change it.
+  if(Number.isSafeInteger(v.gotCents)&&v.gotCents>0&&v.gotCents<=1e12)out.gotCents=v.gotCents;
+  if(v.auto===true)out.auto=true;
   return out;
 }
 // redeem-window:v1 (owner request 2026-11-25) — a platform opens a booking window for each dealing day. A request not
@@ -4935,6 +4951,29 @@ function evergreenRedeemWindow(record,today,noticeBy){
 // Pure: of one fund's requests, the booking window that needs the owner now (open or just missed), the nearest first.
 function evergreenApplyDue(records,terms,fundCents,kind,today,more){
   return (Array.isArray(records)?records:[]).map(r=>evergreenRedeemPlan(r,terms,fundCents,kind,today,more).window).filter(w=>w&&w.state!=='before').sort((a,b)=>(a.by||'9').localeCompare(b.by||'9'))[0]||null;
+}
+// redeem-paid:v1 (owner request 2026-12-16) — a filed request is marked paid by the page itself once Sharesight shows it:
+// a sale of the same fund in the same account on or after the request day, whose amount reached cash there. Requests are
+// taken oldest first and each sale serves one request; one already marked paid by the owner keeps its own entry and still
+// uses up a sale. A sale with no cash yet changes nothing. Pure: the requests and the sales in, the requests out.
+function evergreenRedeemAuto(records,sales){
+  const list=(Array.isArray(records)?records:[]).map(r=>({...r})),pool=(Array.isArray(sales)?sales:[]).filter(x=>x&&evergreenDate(x.trade)&&Number.isSafeInteger(x.cents)&&x.cents>0).sort((a,b)=>a.trade.localeCompare(b.trade)||b.cents-a.cents),used=new Set();
+  let changed=false;
+  const order=list.map((r,i)=>[r,i]).filter(([r])=>r.requested&&!r.hold).sort((a,b)=>a[0].requested.localeCompare(b[0].requested)||a[1]-b[1]);
+  for(const [r] of order){
+    const k=pool.findIndex((x,j)=>!used.has(j)&&x.trade>=r.requested);if(k<0)continue;used.add(k);
+    const x=pool[k];if(r.received||r.receivedOn||!x.paid||!evergreenDate(x.paid))continue;
+    r.receivedOn=x.paid;r.gotCents=x.cents;r.auto=true;changed=true;
+  }
+  return {list,changed};
+}
+// Pure on the page's own report: the sales the snapshot carries, by account and fund code.
+function evergreenPaidSales(report){
+  const out=new Map();
+  try{for(const li of report.querySelectorAll('ul.ratio-redeem-paid li')){
+    const k=(li.getAttribute('data-account')||'')+'|'+(li.getAttribute('data-code')||''),cents=Number(li.getAttribute('data-cents')),paid=li.getAttribute('data-paid')||'';
+    const list=out.get(k)||[];list.push({trade:li.getAttribute('data-trade')||'',cents,paid});out.set(k,list);}}catch{}
+  return out;
 }
 function evergreenRedeems(){
   const v=evergreenStored(EVERGREEN_REDEEM_KEY,{});if(Array.isArray(v))return {};
@@ -5074,7 +5113,7 @@ function evergreenRedeemView(fund,records,terms,today,ui){
     return '<details class="evergreen-redeem" data-redeem-id="'+e(r.id)+'"'+(ui?.open?.has(r.id)||editing||due?' open':'')+'><summary class="evergreen-redeem-head"><span class="evergreen-fund-main"><strong>第 '+(i+1)+' 笔 · '+what+'</strong>'+(when?'<small>'+when+'</small>':'')+'</span><span class="evergreen-pill" data-state="'+(due?'pending':p.stage==='late'?'pending':p.stage==='received'?'hold':p.stage==='hold'||p.stage==='plan'?'watch':'redeeming')+'">'+(due?(w.state==='missed'?'已过截止':'可申请'):stageName[p.stage])+'</span></summary>'
       +(r.note?'<p class="evergreen-meta">'+e(r.note)+'</p>':'')+notice
       +'<ol class="evergreen-steps">'+steps+'</ol>'
-      +(p.tranches.length?'<ul class="evergreen-cash-list">'+p.tranches.map(t=>'<li data-basis="'+t.basis+'"><span class="evergreen-cash-date">'+(t.received?'已到账':t.date?e(t.date.slice(5)):'待定')+'</span><span class="evergreen-cash-what"><strong>'+t.label+'</strong><small>'+(t.received?e(t.received):EVERGREEN_BASIS_SHORT[t.basis]+(t.date&&t.late!==t.date?' · 最晚 '+e(t.late.slice(5)):'')+(t.planned?' · 计划':''))+'</small></span><span class="evergreen-cash-amount">'+money(t.cents,t.est)+'</span></li>').join('')+'</ul>':'')
+      +(p.tranches.length?'<ul class="evergreen-cash-list">'+p.tranches.map(t=>'<li data-basis="'+t.basis+'"><span class="evergreen-cash-date">'+(t.received?'已到账':t.date?e(t.date.slice(5)):'待定')+'</span><span class="evergreen-cash-what"><strong>'+t.label+'</strong><small>'+(t.received?e(t.received)+(r.auto&&t.label==='首笔'?' · 按 Sharesight 自动回填':''):EVERGREEN_BASIS_SHORT[t.basis]+(t.date&&t.late!==t.date?' · 最晚 '+e(t.late.slice(5)):'')+(t.planned?' · 计划':''))+'</small></span><span class="evergreen-cash-amount">'+(t.received&&t.label==='首笔'&&r.gotCents?money(r.gotCents,false):money(t.cents,t.est))+'</span></li>').join('')+'</ul>':'')
       +'<details class="evergreen-redeem-edit" data-evergreen-redeem-edit'+(editing?' open':'')+'><summary>修改</summary>'
       +'<div class="evergreen-redeem-fields">'+field('份额（按份额申请时）','shares','number',r.shares,' inputmode="decimal" min="0" step="any"')+field(est?'金额 USD（估算）':'金额 USD（留空＝全部）','amount','number',amount?String(amount/100):'',' inputmode="decimal" min="0" step="0.01"'+(r.shares?'':' placeholder="全部"'))+'</div>'
       +(amount?'<div class="evergreen-ticks">'+tick('金额是估算值','est',est)+'</div>':'')
@@ -5292,7 +5331,7 @@ function evergreenRows(report){
     for(const account of category.querySelectorAll('.ratio-distribution-account')){
       const platform=account.querySelector('h4 span')?.textContent||'';
       for(const li of account.querySelectorAll('li.ratio-fund-holding')){
-        const name=li.querySelector('.ratio-fund-holding-name')?.textContent||'',amount=li.children[1]?.textContent||'';
+        const name=li.querySelector('.ratio-fund-holding-name')?.textContent||'',amount=li.children[1]?.textContent||'',code=li.querySelector('.ratio-fund-holding-name')?.getAttribute('data-security-code')||'';
         const lots=li.querySelector('.ratio-holding-lots'),single=Array.from(li.children).find(x=>x.classList?.contains('ratio-holding-yield'));
         const figuresHtml=lots?'<ul class="evergreen-lots">'+lots.querySelector('ul').innerHTML+'</ul>':single?single.outerHTML:'';
         const since=el=>((el?.querySelector('.ratio-holding-yield-since')?.textContent||'').match(/\d{4}-\d{2}-\d{2}/)||[''])[0];
@@ -5300,7 +5339,7 @@ function evergreenRows(report){
         const lotList=lots?Array.from(lots.querySelectorAll('li')).map(x=>({amount:x.querySelector('.ratio-holding-lot-amount')?.textContent||'',date:since(x),year:read(x,1)})):[{amount,date:since(single)}];
         // lot-year:v1 — several purchases: no figure since the first purchase, and the last year of the earliest purchase held a year.
         const lotYear=lots&&typeof evergreenLotYear==='function'&&typeof todayStr==='function'?evergreenLotYear(lotList,todayStr()):null;
-        rows.push({key:platform+'|'+name,kind,name,platform,strategy,amount,lots:lotList.length,lotList,figuresHtml,own:lots?(lotYear?{all:null,year:lotYear}:null):{all:figure(0),year:figure(1)}});
+        rows.push({key:platform+'|'+name,kind,name,platform,strategy,amount,...(code?{code}:{}),lots:lotList.length,lotList,figuresHtml,own:lots?(lotYear?{all:null,year:lotYear}:null):{all:figure(0),year:figure(1)}});
       }
     }
   }
@@ -5462,6 +5501,8 @@ function renderEvergreenDesk(root){
   const rows=evergreenBySize(evergreenRows(report)),today=todayStr(),terms=evergreenTerms(),due={};
   for(const row of rows){const p=evergreenPending(row,terms[row.key],today);if(p)due[row.key]=p;}
   const model=evergreenDeskModel(rows,evergreenLabels(),today,evergreenWeek(today),due),profiles=evergreenProfiles(),shares=evergreenShares(rows);
+  // redeem-paid:v1 — fill in what Sharesight shows has arrived before anything is drawn from the requests.
+  {const sales=evergreenPaidSales(report),stored=evergreenRedeems();if(sales.size)for(const row of rows){const list=stored[row.key];if(!list?.length||!row.code)continue;const auto=evergreenRedeemAuto(list,sales.get(row.platform+'|'+row.code));if(auto.changed)evergreenRedeemSave(row.key,auto.list);}}
   const redeems=evergreenRedeems(),hurdles=evergreenHurdleBoxes(report),sources=evergreenCompareSources(report),hold='<div hidden>'+evergreenCompareSlots(sources,'')+'</div>';
   for(const fund of model.funds){fund.share=shares[fund.key]||'';fund.termsHtml=evergreenTermsView(fund,terms[fund.key],today);fund.profile=evergreenProfileParts(profiles[fund.key],fund.own,fund.kind);fund.assessmentHtml=evergreenAssessmentView(profiles[fund.key]);fund.compare=profiles[fund.key]?.compare;fund.claims={target:profiles[fund.key]?.target,record:profiles[fund.key]?.record,si:profiles[fund.key]?.returnSi,since:profiles[fund.key]?.inception};fund.mix={focus:profiles[fund.key]?.focus,strategy:profiles[fund.key]?.strategy,sector:profiles[fund.key]?.sector,region:profiles[fund.key]?.region};fund.overview=evergreenOverview(fund,terms[fund.key],today);fund.facts={wide:typeof evergreenSizeWide==='function'?evergreenSizeWide(profiles[fund.key]?.sizesWide):null,trend:typeof evergreenSizeTrend==='function'?evergreenSizeTrend(profiles[fund.key]?.sizes):null,size:evergreenSizeWords(profiles[fund.key]?.size)||profiles[fund.key]?.size||'',inception:profiles[fund.key]?.inception||'',positions:profiles[fund.key]?.positions||''};
     fund.redeemHtml=evergreenRedeemView(fund,redeems[fund.key],terms[fund.key],today,{open:_evergreenRedeemOpen,edit:_evergreenRedeemEdit,ask:_evergreenRedeemAsk,more:_evergreenRedeemMore,filed:_evergreenRedeemFiled});
