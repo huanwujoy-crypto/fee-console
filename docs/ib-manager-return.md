@@ -324,6 +324,16 @@ moves one of the fields above and is still refused; older published days are not
 re-read at all. The reader writes the fixed line `FEE_CLOUD_IB_ANCHOR_REPRICED=1`
 to stderr when the rule applied; it carries no amount, date or identifier.
 
+Late entries on the last published day (owner request 2026-12-16). A confirmed
+buy or sell, or a payout, can be entered with the date of the last published day
+after that day was published. The published day still stays as published; the
+late records are carried by the next day, as the later valuation is. They are
+accepted only when the USD cash rows of that day lead, row by row along their
+own balances, from the published balance to the present one, every such row is
+a trade leg or a payout, and each holding's quantity change equals those trades.
+Anything else changes nothing and the older checks above decide as before. The
+fixed line `FEE_CLOUD_IB_ANCHOR_LATE_ENTRY=1` is written when the rule applied.
+
 Run `node --test scripts/ib-manager-return.test.mjs scripts/ib-manager-source.test.mjs scripts/ib-manager-noncash.test.mjs`.
 All inputs and keys in these tests are synthetic. UI stays index-only; local
 UI overlay testing never changes production or its protection policy.

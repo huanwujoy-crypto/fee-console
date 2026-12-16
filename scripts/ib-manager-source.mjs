@@ -134,6 +134,8 @@ export const ibSourcePastPoint=error=>pastPointByError.get(error)||null;
 // identical. Only a holding's USD value, a non-USD account's USD value and the
 // total may differ. Anything else is still a changed past point.
 export const IB_ANCHOR_REPRICED_MARKER='FEE_CLOUD_IB_ANCHOR_REPRICED=1';
+export const IB_ANCHOR_LATE_ENTRY_MARKER='FEE_CLOUD_IB_ANCHOR_LATE_ENTRY=1';
+const LATE_ENTRY_UNPROVED=Symbol('late-entry-unproved');
 export function ibAnchorRepricedOnly(published,current){
   try{
     const top=['d','totalCents','cash','cashCurrency','positions','marks','nativeCash','foreignCurrencies'];
@@ -704,7 +706,49 @@ export class SharesightIbManagerReader{
       if(dated.length!==Object.keys(report.cash).length)fail('CASH_RECONCILIATION','DATED_API_COUNT',report.d===targetDate?'TARGET':report.d===anchor?'ANCHOR':'WINDOW');report.nativeCash={};
       for(const c of dated){if(c.portfolio_id!==this.#portfolio||c.portfolio_currency!=='USD'||c.date!==report.d||c.currency!==report.cashCurrency[c.id])fail('CASH_RECONCILIATION','DATED_API_IDENTITY',report.d===targetDate?'TARGET':report.d===anchor?'ANCHOR':'WINDOW');if(cashAmount(c,'balance_in_portfolio_currency')!==report.cash[c.id])fail('CASH_RECONCILIATION','DATED_API_AMOUNT',report.d===targetDate?'TARGET':report.d===anchor?'ANCHOR':'WINDOW');if(c.currency!=='USD')report.nativeCash[c.id]=cashAmount(c,'balance');else if(cashAmount(c,'balance')!==report.cash[c.id])fail('CASH_RECONCILIATION','DATED_API_USD_NATIVE',report.d===targetDate?'TARGET':report.d===anchor?'ANCHOR':'WINDOW');}
     }
+    // late-anchor-entries:v1 (owner request 2026-12-16). A trade or a payout may be
+    // entered on the last published day after that day was published. The
+    // published snapshot stays; such records are carried by the next day. They
+    // are accepted only when the USD cash balance chain leads, row by row, from
+    // the published balance to the present one, every row is a confirmed
+    // buy/sell leg or a payout, and the quantity change equals those trades.
+    const lateRows=new Map(),lateTrades=[],publishedDay=prior?.closingSnapshots?.find(p=>p.d===anchor);
+    if(publishedDay&&from>anchor&&object(publishedDay.cash)&&object(publishedDay.positions)){
+      const raw=reports[0],holdings=new Set([...Object.keys(publishedDay.positions),...Object.keys(raw.positions)]);
+      const moved=Object.keys(raw.cash).filter(k=>raw.cashCurrency[k]==='USD'&&publishedDay.cashCurrency?.[k]==='USD'&&publishedDay.cash[k]!==raw.cash[k]);
+      if(moved.length||[...holdings].some(k=>BigInt(publishedDay.positions[k]||'0')!==BigInt(raw.positions[k]||'0'))){
+        try{
+        for(const k of moved){
+          const left=rows(await this.#json(API+'/api/v2/cash_accounts/'+k+'/cash_account_transactions.json?from='+anchor+'&to='+anchor,token),'cash_account_transactions').filter(r=>r.date_time===anchor+'T00:00:00.000Z'&&r.cash_account_id===Number(k));
+          let at=publishedDay.cash[k];
+          while(at!==raw.cash[k]){
+            const next=left.filter(r=>cashAmount(r,'amount')!==0&&cashAmount(r,'balance')-cashAmount(r,'amount')===at);
+            if(next.length!==1||lateRows.has(id(next[0].id)))throw LATE_ENTRY_UNPROVED;
+            left.splice(left.indexOf(next[0]),1);lateRows.set(next[0].id,next[0]);at=cashAmount(next[0],'balance');
+          }
+        }
+        const linked=new Set([...lateRows.values()].filter(r=>r.trade_id!=null).map(r=>id(r.trade_id)));
+        for(const r of lateRows.values()){
+          const type=String(r.cash_account_transaction_type?.name||'').toUpperCase();
+          if(!(r.trade_id!=null&&r.payout_id==null&&['BUY TRADE','SELL TRADE'].includes(type)||r.trade_id==null&&r.payout_id!=null&&type==='PAYOUT'))throw LATE_ENTRY_UNPROVED;
+        }
+        if(linked.size)for(const t of rows(await this.#json(base+'/trades.json?consolidated=false&end_date='+anchor+'&start_date='+anchor,token),'trades'))if(linked.has(t.id)){
+          if(t.transaction_date!==anchor||t.state!=='confirmed'||!['BUY','SELL'].includes(t.description_code)||lateTrades.some(x=>x.id===t.id))throw LATE_ENTRY_UNPROVED;
+          lateTrades.push(t);
+        }
+        if(lateTrades.length!==linked.size)throw LATE_ENTRY_UNPROVED;
+        for(const k of holdings){
+          const change=lateTrades.filter(t=>String(t.holding_id)===k).reduce((sum,t)=>sum+(t.description_code==='BUY'?quantity(t):-quantity(t)),0n);
+          if(BigInt(raw.positions[k]||'0')-BigInt(publishedDay.positions[k]||'0')!==change)throw LATE_ENTRY_UNPROVED;
+        }
+        reports[0]=structuredClone(publishedDay);
+        }catch(e){if(e!==LATE_ENTRY_UNPROVED)throw e;lateRows.clear();lateTrades.length=0;}
+        if(lateRows.size)try{process.stderr.write(IB_ANCHOR_LATE_ENTRY_MARKER+'\n');}catch{/* the marker never changes the result */}
+      }
+    }
     const trades=rows(await this.#json(base+'/trades.json?consolidated=false&end_date='+targetDate+'&start_date='+from,token),'trades');
+    // The parsed row keeps its exact number texts by identity, so it is re-dated in place.
+    for(const t of lateTrades){t.transaction_date=from;trades.push(t);}
     for(const t of trades){if(t.portfolio_id!==this.#portfolio||!holdingIds.has(id(t.holding_id))||t.state!=='confirmed'||!isCalendarDate(t.transaction_date)||t.transaction_date<from||t.transaction_date>targetDate)fail('IDENTITY');
       if(t.instrument?.currency_code!==undefined&&t.instrument.currency_code!==holdingCurrencies.get(t.holding_id))fail('IDENTITY');
       if(foreignHoldings.has(t.holding_id))fail('UNSUPPORTED_CURRENCY');
@@ -712,29 +756,30 @@ export class SharesightIbManagerReader{
       if(t.transaction_date>baseline.asOf&&(!['BUY','SELL','SPLIT','TRANSFER_OUT'].includes(t.description_code)||(['BUY','SELL'].includes(t.description_code)&&!auditedEvent(t)&&(/transfer|in[ -]?kind|\bFOP\b|转仓/i.test(String(t.comments||''))||t.value===0))))fail('UNVERIFIED_TRANSFER');}
     const tradeIds=new Set(trades.map(t=>t.id)),tradeById=new Map(trades.map(t=>[t.id,t])),ledger=[],seen=new Set(),wireKeys=new Set(),flowCents={},rawCashRows=new Map(),payoutProofs=[],payoutRefs=new Map();
     for(const cashId of this.#cash){
-      const all=rows(await this.#json(API+'/api/v2/cash_accounts/'+cashId+'/cash_account_transactions.json?from='+from+'&to='+targetDate,token),'cash_account_transactions');
+      const all=[...[...lateRows.values()].filter(r=>r.cash_account_id===cashId),...rows(await this.#json(API+'/api/v2/cash_accounts/'+cashId+'/cash_account_transactions.json?from='+from+'&to='+targetDate,token),'cash_account_transactions')];
       for(const row of all){
+        const late=lateRows.get(row.id)===row;
         const movement=cashAmount(row,'amount'),linked=tradeById.get(row.trade_id),type=String(row.cash_account_transaction_type?.name||'').toUpperCase();
         // Sharesight's native trade cash uses exact UTC midnight as a business
         // date carrier. Accept it only with the independent confirmed trade's
         // same date/holding/type/direction and a USD cash account. Other cash
         // timestamps retain the original NY alignment rule; never shift a day.
         const tradeDateCarrier=typeof row.date_time==='string'&&/^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/.test(row.date_time)
-          &&linked&&row.date_time.slice(0,10)===linked.transaction_date&&row.holding_id===linked.holding_id&&row.payout_id==null
+          &&linked&&row.date_time.slice(0,10)===(late?anchor:linked.transaction_date)&&row.holding_id===linked.holding_id&&row.payout_id==null
           &&(linked.description_code==='BUY'&&type==='BUY TRADE'&&movement<0||linked.description_code==='SELL'&&type==='SELL TRADE'&&movement>0)
           &&reports.find(p=>p.d===linked.transaction_date)?.cashCurrency[cashId]==='USD';
         if(row.payout_id!=null)payoutRefs.set(id(row.payout_id),(payoutRefs.get(row.payout_id)||0)+1);
         let payoutDate=null;
         const rawDay=typeof row.date_time==='string'?row.date_time.slice(0,10):null;
         if(type==='PAYOUT'&&row.date_time===rawDay+'T00:00:00.000Z'&&isCalendarDate(rawDay)
-          &&rawDay>=from&&rawDay<=targetDate&&row.trade_id==null&&row.payout_id!=null
+          &&(rawDay>=from||late)&&rawDay<=targetDate&&row.trade_id==null&&row.payout_id!=null
           &&holdingIds.has(row.holding_id)&&movement>0&&row.cash_account_id===cashId
           &&reports.find(p=>p.d===rawDay)?.cashCurrency[cashId]==='USD'){
           if(seen.has(row.id)||payoutRefs.get(row.payout_id)!==1
             ||row.links?.portfolio&&row.links.portfolio!==API+'/api/v2/portfolios/'+this.#portfolio)fail('IDENTITY');
           this.#payouts.add(row.payout_id);
           const proof=nativePayoutDateProof(await this.#json(API+'/api/v2/payouts/'+row.payout_id+'.json',token),row,this.#portfolio);
-          payoutProofs.push(proof);payoutDate=proof.paidOn;
+          payoutProofs.push(proof);payoutDate=late?from:proof.paidOn;
         }
         const d=tradeDateCarrier?day(linked.transaction_date):payoutDate||nyBusinessDate(row.date_time);if(d<from||d>targetDate||row.cash_account_id!==cashId||seen.has(row.id))fail('IDENTITY');seen.add(row.id);rawCashRows.set(row.id,row);
         const report=reports.find(p=>p.d===d),currency=report.cashCurrency[cashId]||cashList.find(c=>c.id===cashId)?.currency;
