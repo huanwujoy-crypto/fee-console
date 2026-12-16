@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {nyDate} from './daily-core.mjs';
-import {SharesightIbManagerReader,IbManagerSourceError,IB_CASH_RECONCILIATION_SITES,IB_CASH_DATE_ROLES,ibSourceCashSite,ibSourceCashDateRole,IB_PAST_POINT_SITES,IB_PAST_POINT_FIELDS,ibSourcePastPoint,pastPointFields,ibAnchorRepricedOnly,IB_ANCHOR_REPRICED_MARKER,ibBaselineBusinessHash,ibSourceFailureCode,validateIbBootstrapCoverage,validateIbManagerReportInput,IB_CAPTURE_RECHECK_DIAGNOSTIC_CODES,ibSourceCaptureRecheckDiagnostic,IB_CAPTURE_UNSTABLE_DIAGNOSTIC_CODES,ibSourceCaptureUnstableDiagnostic} from './ib-manager-source.mjs';
+import {SharesightIbManagerReader,IbManagerSourceError,IB_CASH_RECONCILIATION_SITES,IB_CASH_DATE_ROLES,ibSourceCashSite,ibSourceCashDateRole,IB_PAST_POINT_SITES,IB_PAST_POINT_FIELDS,ibSourcePastPoint,pastPointFields,ibAnchorRepricedOnly,IB_ANCHOR_LATE_ENTRY_MARKER,IB_ANCHOR_REPRICED_MARKER,ibBaselineBusinessHash,ibSourceFailureCode,validateIbBootstrapCoverage,validateIbManagerReportInput,IB_CAPTURE_RECHECK_DIAGNOSTIC_CODES,ibSourceCaptureRecheckDiagnostic,IB_CAPTURE_UNSTABLE_DIAGNOSTIC_CODES,ibSourceCaptureUnstableDiagnostic} from './ib-manager-source.mjs';
 import {BoundedJsonError} from './fee-http-json.mjs';
 import {buildIbManagerReportBundle,validateIbManagerReportState,buildIbOwnerBaseline,validateIbOwnerBaselineState,buildIbManagerReturnReceipt,buildIbManagerDrawdownReceipt,createIbManagerReturnConsumer,createIbManagerDrawdownConsumer} from './ib-manager-return.mjs';
 import {prepareIbManagerReport,loadIbManagerReport,sameIbManagerData,validateIbManagerCoverage,assertIbManagerConfiguration,assertIbManagerPublication,IB_PUBLICATION_DIAGNOSTIC_PREFIX,validateIbPublicationDiagnostic} from './ib-manager-report.mjs';
@@ -1510,12 +1510,34 @@ test('v2 owner-flow capture rejects reconstructed proofs before this same captur
     assert.equal(f.w.calls.length,calls,'rejection and consumption perform no additional request');
   });
 });
+test('a payout entered on the last published day after publication is carried by the next day; the published day stays',async t=>{
+  const hide=b=>{if(b.report){b.report.value=136;b.report.cash_accounts[0].value=50;}if(b.cash_accounts)for(const a of b.cash_accounts)a.balance=a.balance_in_portfolio_currency=50;if(b.cash_account_transactions)b.cash_account_transactions=[];};
+  const o={date:'2026-11-04',baseDate:'2026-11-03',interest:false},seed=await(await incomeFixture({...o,target:'2026-11-04',change:hide})).run(),before=structuredClone(seed);
+  assert.equal(seed.closingSnapshots.at(-1).cash[3],5000);
+  const lines=[],write=process.stderr.write;process.stderr.write=x=>{lines.push(String(x));return true;};
+  let f,s;try{f=await incomeFixture({...o,target:'2026-11-05',checkpoint:seed});s=await f.run();}finally{process.stderr.write=write;}
+  assert.deepEqual(seed,before);assert.ok(lines.includes(IB_ANCHOR_LATE_ENTRY_MARKER+'\n'));
+  assert.deepEqual(s.periodReturnsInput.points.slice(-2),[{d:'2026-11-04',tot:136},{d:'2026-11-05',tot:143}]);
+  assert.deepEqual(s.closingSnapshots[0],seed.closingSnapshots.at(-1));assert.equal(s.closingSnapshots[1].cash[3],5700);
+  assert.deepEqual(s.cashFlowByDate,{});assert.equal(s.incomeDateNormalizations,undefined);assert.equal(s.cashDateNormalizations,undefined);
+  assert.deepEqual(validateIbManagerReportInput(s,f.expected),s);await buildIbManagerReportBundle(s,f.expected);
+  const next=await(await incomeFixture({...o,target:'2026-11-06',checkpoint:s})).run();
+  assert.deepEqual(next.periodReturnsInput.points.slice(-2),[{d:'2026-11-05',tot:143},{d:'2026-11-06',tot:143}]);
+  await t.test('cash the rows do not explain is still refused',async()=>{
+    const bad=await incomeFixture({...o,target:'2026-11-05',checkpoint:seed,change:(b,c)=>{const d=c.q.get('end_date')||c.q.get('date');if(b.report&&d==='2026-11-04'){b.report.value+=1;b.report.cash_accounts[0].value+=1;}}});
+    await assert.rejects(bad.run(),/CASH_RECONCILIATION|PAST_POINT_CHANGED/);
+  });
+  await t.test('a late row of another kind is still refused',async()=>{
+    const bad=await incomeFixture({...o,target:'2026-11-05',checkpoint:seed,change:b=>{for(const r of b.cash_account_transactions||[])if(r.id===12){r.cash_account_transaction_type={name:'DEPOSIT'};r.payout_id=null;r.holding_id=null;}}});
+    await assert.rejects(bad.run(),/CASH_RECONCILIATION|PAST_POINT_CHANGED|UNRESOLVED_FLOW|IDENTITY/);
+  });
+});
 test('two different payouts are ambiguous for this narrow historical correction even with correct total cash',async()=>{
   const f=await earlyIncomeFixture({change:(b,{p,q})=>{
     if(b.report?.end_date==='2026-11-03'){b.report.value+=4;b.report.cash_accounts[0].value+=4;}
     if(b.report?.end_date==='2026-11-04'){b.report.value+=4;b.report.cash_accounts[0].value+=4;}
     if(b.cash_accounts&&q.get('date')==='2026-11-04')for(const c of b.cash_accounts)c.balance=c.balance_in_portfolio_currency=64;
-    if(b.cash_account_transactions){b.cash_account_transactions[0].balance=64;b.cash_account_transactions.push({...b.cash_account_transactions[1],id:22,payout_id:23,amount:4,balance:61});}
+    if(b.cash_account_transactions?.length){b.cash_account_transactions[0].balance=64;b.cash_account_transactions.push({...b.cash_account_transactions[1],id:22,payout_id:23,amount:4,balance:61});}
     if(p==='/api/v2/payouts/23.json')Object.assign(b,{id:23,portfolio_id:1,holding_id:2,paid_on:'2026-11-04',currency:'USD',confirmed:true,state:'confirmed',non_taxable:false,tax_credit:0,gross_amount:5,resident_withholding_tax:1,amount:4});
   }});
   await assert.rejects(f.run(),/CASH_RECONCILIATION/);
@@ -1569,6 +1591,20 @@ async function cashDateFixture({events=[{d:'2026-11-02',kind:'BUY'}],target='202
   const args={targetDate:target,baseline:base,expectedBaselineHash:expected,...(checkpoint?{checkpoint}:{ownerBaseline:owner,bootstrapCoverage:coverage})};
   return {expected,owner,coverage,captured,args,w,run:()=>w.reader.readStable(args)};
 }
+test('a trade entered on the last published day after publication is carried by the next day with its cash and quantity',async()=>{
+  for(const kind of ['BUY','SELL']){
+    const seed=await(await cashDateFixture({events:[],early:false})).run(),before=structuredClone(seed),move=kind==='BUY'?-1000:1000;
+    const f=await cashDateFixture({events:[{d:'2026-11-02',kind}],early:false,target:'2026-11-03',checkpoint:seed}),s=await f.run();
+    assert.deepEqual(seed,before);assert.deepEqual(s.closingSnapshots[0],seed.closingSnapshots.at(-1));
+    assert.equal(s.closingSnapshots[1].d,'2026-11-03');assert.equal(s.closingSnapshots[1].cash[3],5000+move);
+    assert.notEqual(s.closingSnapshots[1].positions[2],s.closingSnapshots[0].positions[2]);
+    assert.deepEqual(s.periodReturnsInput.points.slice(-2),[{d:'2026-11-02',tot:136},{d:'2026-11-03',tot:136}]);
+    assert.deepEqual(s.cashFlowByDate,{});assert.equal(s.cashDateNormalizations,undefined);
+    assert.deepEqual(validateIbManagerReportInput(s,f.expected),s);await buildIbManagerReportBundle(s,f.expected);
+    const wrong=await cashDateFixture({events:[{d:'2026-11-02',kind}],early:false,target:'2026-11-03',checkpoint:seed,mutate:b=>{for(const t of b.trades||[])t.quantity=2;}});
+    await assert.rejects(wrong.run(),/CASH_RECONCILIATION|PAST_POINT_CHANGED|UNVERIFIED_TRANSFER/);
+  }
+});
 test('one early USD trade cash valuation is explicitly proved without shifting trades, flows, endpoints or raw snapshots',async()=>{
   for(const kind of ['BUY','SELL']){
     const f=await cashDateFixture({events:[{d:'2026-11-02',kind}]}),s=await f.run(),normal=await(await cashDateFixture({events:[{d:'2026-11-02',kind}],early:false})).run();
