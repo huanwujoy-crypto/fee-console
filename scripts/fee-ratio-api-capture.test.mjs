@@ -165,6 +165,34 @@ test('set-aside:v1 — an account named as set aside stays one of the ten member
   assert.equal(input(got).includes('SET-ASIDE'),false);assert.equal(input(counted).includes('SET-ASIDE'),true);
   assert.deepEqual(RATIO_SET_ASIDE_ACCOUNTS,[NAME]);
 });
+// redeem-paid:v1 (owner request 2026-12-16). Synthetic figures only.
+test('redeem-paid:v1 — recent fund sales are carried with the day the same amount reached cash in the same account',async()=>{
+  const b=base(),fund=b.report.holdings.find(h=>['对冲基金','常青基金'].includes(h.group_name));assert.ok(fund);
+  // The fund's account is given a cash account of its own (empty in the report) whose ledger holds the deposits.
+  const cash={id:7999};
+  const map=routes(r=>{
+    r.get(`${API}/api/v2/portfolios/${fund.portfolio.id}/cash_accounts.json`).cash_accounts.push({id:cash.id,name:'Synthetic cash'});
+    r.set(`${API}/api/v2/cash_accounts/${cash.id}/cash_account_transactions.json?to=${D}`,{cash_account_transactions:[{id:96,date_time:'2019-05-06T00:00:00.000Z',amount:6}]});
+    r.get(`${API}/api/v3/portfolios/${fund.portfolio.id}/trades.json?consolidated=false&end_date=${D}`).trades.push(
+      {id:91,holding_id:fund.id,transaction_date:'2026-10-30',description_code:'SELL',state:'confirmed',value:-1234.5},
+      {id:92,holding_id:fund.id,transaction_date:'2026-11-06',description_code:'SELL',state:'confirmed',value:-50},
+      {id:93,holding_id:fund.id,transaction_date:'2024-01-02',description_code:'SELL',state:'confirmed',value:-70});
+    r.get(`${API}/api/v2/cash_accounts/${cash.id}/cash_account_transactions.json?to=${D}`).cash_account_transactions.push(
+      {id:94,date_time:'2026-11-02T05:00:00.000Z',amount:999},{id:95,date_time:'2026-11-05T05:00:00.000Z',amount:1234.5});
+  });
+  const got=await run(map);
+  assert.deepEqual([got.result.status,got.result.code],['CAPTURED',null]);
+  const raw=JSON.parse(got.objects.get(got.result.original.name)).allocation.redeemPaid,a=JSON.parse(got.objects.get(got.result.input.name)).classification.assetAllocation;
+  const name=b.accounts.find(x=>x.id===fund.portfolio.id).name;
+  assert.deepEqual(raw.items,[{category:fund.group_name,account:name,securityCode:fund.instrument.code,trade:'2026-10-30',cents:123450,paid:'2026-11-05'},{category:fund.group_name,account:name,securityCode:fund.instrument.code,trade:'2026-11-06',cents:5000,paid:null}]);
+  assert.deepEqual(a.redeemPaid,raw);
+  // Without any recent sale nothing is added, and the reading is what it was.
+  const plain=await run();assert.equal(Object.hasOwn(JSON.parse(plain.objects.get(plain.result.original.name)).allocation,'redeemPaid'),false);
+  // The builder refuses an entry out of shape.
+  const whole=JSON.parse(got.objects.get(got.result.original.name)).allocation,build=edit=>{const x=structuredClone(whole);edit(x.redeemPaid.items[0]);return ()=>createOfficialRatioSourceCore().build(x,{sourceSha256:'0'.repeat(64),sourceBytes:1});};
+  assert.doesNotThrow(build(()=>{}));
+  for(const edit of [x=>{x.paid='2026-10-29';},x=>{x.trade='2026-11-11';},x=>{x.cents=0;},x=>{x.account='Nobody';},x=>{x.category='VC/PE';},x=>{x.extra=1;}])assert.throws(build(edit));
+});
 test('the capture step refuses any publication secret, a different plan mode, a stale date and the real scope mismatch before a request',async()=>{
   for(const key of ['FEE_RATIO_MANAGER_TOKEN','FEE_DATA_KEY','FEE_ECON_GIST_ID','GITHUB_TOKEN','GH_TOKEN','NODE_OPTIONS']){const r=await run(routes(),{env:{[key]:'x'}});assert.deepEqual([r.result.status,r.result.stage,r.result.code,r.calls.length],['REFUSED','ADMISSION','RATIO_CAPTURE_ENVIRONMENT',0],key);}
   for(const env of [{GOOGLE_APPLICATION_CREDENTIALS:'/tmp/x'},{RATIO_STORAGE_ACCESS_TOKEN:''},{FEE_CLOUD_SHARESIGHT_CLIENT_SECRET:undefined},{GITHUB_RUN_ID:'x'}]){const r=await run(routes(),{env});assert.equal(r.result.code,'RATIO_CAPTURE_ENVIRONMENT');assert.equal(r.calls.length,0);}
