@@ -60,6 +60,10 @@ export const RATIO_ACCOUNT_SHADOW_MORE=Object.freeze(['ANTARCTICA','UBS']);
 // measures. They are read from the library alone and never cost a window.
 export const RATIO_ACCOUNT_SHADOW_APART=Object.freeze(['NOAH-HK','NOAH-US']);
 export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:1100,cashAccounts:24,overallMs:360000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
+// set-aside:v1 (owner decision 2026-12-16) — an account that stays a member of the reviewed ten-account view and is read
+// with the others, but whose rows are not counted anywhere: a one-off immigration investment that is to come back at its
+// face amount and is not an investment holding. The scope check still sees all ten; the rows are dropped afterwards.
+export const RATIO_SET_ASIDE_ACCOUNTS=Object.freeze(['NOAH-EB-5']);
 export const RATIO_CAPTURE_VIEW='All Together';
 export const RATIO_CAPTURE_GROUPS=Object.freeze({asset:'资产类别',income:'小程序收益分类',top:'小程序前五收益',stock:'小程序股票市场收益'});
 const API='https://api.sharesight.com';
@@ -143,10 +147,26 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     result.stage='CLASSIFICATION';
     const classification=await getExact(performanceRoute('asset',d,false));
     if(!object(classification.json.report))fail('SHAPE');
-    const report=complete(classification.json.report),capturedAt=new Date(clock()).toISOString();
+    const whole=complete(classification.json.report),capturedAt=new Date(clock()).toISOString();
+    // set-aside:v1 — a report without the rows of a set-aside account, and its total less what those rows were worth.
+    const asideIds=new Set([...names].filter(([,name])=>RATIO_SET_ASIDE_ACCOUNTS.includes(name)).map(([pid])=>pid));
+    const kept=r=>{
+      if(!asideIds.size||!object(r))return r;
+      const out=row=>asideIds.has(object(row?.portfolio)?id(row.portfolio.id):null),gone=[...(Array.isArray(r.holdings)?r.holdings:[]),...(Array.isArray(r.cash_accounts)?r.cash_accounts:[])].filter(out);
+      if(!gone.length)return r;
+      let less=0;for(const row of gone){if(typeof row.value!=='number'||!Number.isFinite(row.value))fail('SHAPE');less+=Math.round(row.value*100);}
+      const next={...r,...(Array.isArray(r.holdings)?{holdings:r.holdings.filter(row=>!out(row))}:{}),...(Array.isArray(r.cash_accounts)?{cash_accounts:r.cash_accounts.filter(row=>!out(row))}:{})};
+      if(typeof r.value==='number'&&Number.isFinite(r.value))next.value=(Math.round(r.value*100)-less)/100;
+      // The merged list of a combined report: a security held only in set-aside accounts goes with its rows.
+      if(Array.isArray(r.combined_holdings))next.combined_holdings=r.combined_holdings.filter(c=>!(Array.isArray(c?.portfolios)&&c.portfolios.length&&c.portfolios.every(q=>asideIds.has(object(q)?id(q.id):null))));
+      // A class left with no row at all loses its sub-total too; every other sub-total stays as the provider gave it.
+      if(Array.isArray(r.sub_totals)&&Array.isArray(next.holdings)){const left=new Set(next.holdings.map(h=>h?.group_name)),had=new Set(r.holdings.map(h=>h?.group_name));next.sub_totals=r.sub_totals.filter(t=>!had.has(t?.group_name)||left.has(t?.group_name));}
+      return next;
+    };
+    const report=kept(whole);
     // Members are the portfolios the report's own rows carry; the reviewed ten-account scope must match exactly.
     const memberIds=new Set();
-    for(const row of [...(Array.isArray(report.holdings)?report.holdings:[]),...(Array.isArray(report.cash_accounts)?report.cash_accounts:[])]){const pid=object(row?.portfolio)?id(row.portfolio.id):null;if(pid)memberIds.add(pid);}
+    for(const row of [...(Array.isArray(whole.holdings)?whole.holdings:[]),...(Array.isArray(whole.cash_accounts)?whole.cash_accounts:[])]){const pid=object(row?.portfolio)?id(row.portfolio.id):null;if(pid)memberIds.add(pid);}
     if(memberIds.size!==10||[...memberIds].some(m=>!names.has(m)))fail('MEMBERS');
     const accounts=[...memberIds].sort().map(m=>({id:m,name:names.get(m)}));
     const scope=list=>sha(JSON.stringify(list.map(s=>s.replaceAll('&amp;','&')).sort()));
@@ -160,7 +180,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       const monthEnd=new Date(Date.UTC(Number(d.slice(0,4)),Number(d.slice(5,7))-1,0)).toISOString().slice(0,10);
       const got=await getExact(performanceRoute('asset',monthEnd,false).replace('&end_date='+d+'&','&end_date='+monthEnd+'&'));
       if(!object(got.json.report))fail('SHAPE');
-      const prior=api.toRaw(api.project({schema:api.CAPTURE,provider:'Sharesight',view:{id:viewId,name:RATIO_CAPTURE_VIEW},group:{id:groupId.asset,name:RATIO_CAPTURE_GROUPS.asset},asOf:monthEnd,capturedAt:new Date(clock()).toISOString(),accounts,report:complete(got.json.report)}),{reportSha256:got.sha256});
+      const prior=api.toRaw(api.project({schema:api.CAPTURE,provider:'Sharesight',view:{id:viewId,name:RATIO_CAPTURE_VIEW},group:{id:groupId.asset,name:RATIO_CAPTURE_GROUPS.asset},asOf:monthEnd,capturedAt:new Date(clock()).toISOString(),accounts,report:kept(complete(got.json.report))}),{reportSha256:got.sha256});
       const candidate={...allocationRaw,monthEnd:{reportSha256:got.sha256,classification:prior.classification}};
       createOfficialRatioSourceCore().build(candidate,{sourceSha256:'0'.repeat(64),sourceBytes:1});
       allocationRaw=candidate;
@@ -192,7 +212,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     for(const group of performanceCore.GROUPS)for(const period of performanceCore.PERIODS){
       const got=await getExact(performanceRoute(group,window[period],true));
       if(!object(got.json.report))fail('SHAPE');
-      reports[group+'.'+period]={report:complete(got.json.report),sha256:got.sha256};
+      reports[group+'.'+period]={report:kept(complete(got.json.report)),sha256:got.sha256};
     }
     // The `top` grouping once more with `report_combined=true`: its extra list gives the provider's own return
     // for one security held in several accounts. It only ever fills a gap, so a refusal of these two requests is
@@ -201,7 +221,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       for(const period of performanceCore.PERIODS){
         const got=await getExact(performanceRoute('top',window[period],true).replace('&report_combined=false&','&report_combined=true&'));
         if(!object(got.json.report))fail('SHAPE');
-        reports['topCombined.'+period]={report:complete(got.json.report),sha256:got.sha256};
+        reports['topCombined.'+period]={report:kept(complete(got.json.report)),sha256:got.sha256};
       }
     }catch(error){
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
@@ -213,7 +233,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     if(Object.hasOwn(allocationRaw,'monthEnd'))try{
       const monthEnd=allocationRaw.monthEnd.classification.asOf,list=[];
       for(const [period,start]of [['all',allStartDate<monthEnd?allStartDate:monthEnd],['oneYear',oneYearBefore(monthEnd)]])for(const group of ['asset','stock']){
-        const got=await getExact(performanceRoute(group,start,true).replace('&end_date='+d+'&','&end_date='+monthEnd+'&')),r=got.json.report;
+        const got=await getExact(performanceRoute(group,start,true).replace('&end_date='+d+'&','&end_date='+monthEnd+'&')),r=kept(got.json.report);
         if(!object(r)||!Array.isArray(r.sub_totals)||!Array.isArray(r.holdings)||typeof r.percentages_annualised!=='boolean')fail('SHAPE');
         list.push({group,period,start,annualised:r.percentages_annualised,sha256:got.sha256,
           subTotals:r.sub_totals.map(s=>({name:s?.group_name,pct:typeof s?.total_gain_percent==='number'&&Number.isFinite(s.total_gain_percent)?s.total_gain_percent:null})),

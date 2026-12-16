@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import {createOfficialRatioSourceCore} from './fee-ratio-official-source.mjs';
-import {RATIO_BENCHMARK_LINES,runRatioApiCapture,RATIO_CAPTURE_BUDGET,RATIO_SHADOW_PLAN,RATIO_BENCHMARK_NAMES,RATIO_ACCOUNT_SHADOW,RATIO_ACCOUNT_SHADOW_MORE,RATIO_ACCOUNT_SHADOW_APART,RATIO_ACCOUNT_BUDGET,RATIO_RISK_BUDGET,RATIO_CAPTURE_CODES,RATIO_CAPTURE_STAGES,RATIO_CAPTURE_GROUPS,RATIO_CAPTURE_VIEW} from './fee-ratio-api-capture.mjs';
+import {RATIO_BENCHMARK_LINES,runRatioApiCapture,RATIO_CAPTURE_BUDGET,RATIO_SHADOW_PLAN,RATIO_BENCHMARK_NAMES,RATIO_ACCOUNT_SHADOW,RATIO_ACCOUNT_SHADOW_MORE,RATIO_ACCOUNT_SHADOW_APART,RATIO_ACCOUNT_BUDGET,RATIO_RISK_BUDGET,RATIO_CAPTURE_CODES,RATIO_CAPTURE_STAGES,RATIO_CAPTURE_GROUPS,RATIO_CAPTURE_VIEW,RATIO_SET_ASIDE_ACCOUNTS} from './fee-ratio-api-capture.mjs';
 import {RATIO_SCHEDULE_CRON,RATIO_SCHEDULE_PREVIOUS,executeRatioCloud,validateRatioCapture,RATIO_BUCKET,RATIO_OWNER} from './fee-ratio-cloud-runtime.mjs';
 import {validateRatioCloudPlan} from './fee-ratio-cloud-publish.mjs';
 import {createRatioSourceCore} from './fee-ratio-source-core.mjs';
@@ -132,6 +132,39 @@ test('one capture reads fixed routes, builds an API original with performance an
   assert.throws(()=>validateRatioCapture(result,{planSha256:result.planSha256,mainSha:MAIN,runId:'1'}));assert.throws(()=>validateRatioCapture({...result,extra:1}));assert.throws(()=>validateRatioCapture({...result,original:{...result.original,name:'inputs/x/original.json'}}));
 });
 
+test('set-aside:v1 — an account named as set aside stays one of the ten members and none of its rows are counted',async()=>{
+  const b=base(),tracked=['IB-HK','ANTARCTICA','UBS','NOAH-HK','NOAH-US'];
+  // A member that so far holds only cash is given one holding of its own in every report, listing and trade list.
+  const aside=accounts.find(a=>!tracked.includes(a.name)&&!b.report.holdings.some(h=>h.portfolio.id===a.id)),NAME='NOAH-EB-5',EXTRA=987654;
+  assert.ok(aside,'the fixture has such an account');
+  const withHolding=name=>routes(r=>{
+    for(const [k,v] of r){
+      if(v?.report?.holdings){const like=v.report.holdings[0],h={...structuredClone(like),id:EXTRA,value:800000,quantity:800000,portfolio:{id:aside.id,consolidated:false,name:aside.name},instrument:{...structuredClone(like.instrument),id:EXTRA,code:'SET-ASIDE',name:'Synthetic set aside'}};
+        const c=structuredClone(v);c.report.holdings.push(h);c.report.value=Math.round(c.report.value*100+80000000)/100;
+        if(Array.isArray(c.report.combined_holdings))c.report.combined_holdings.push({instrument:{...h.instrument},portfolios:[{id:aside.id,name:aside.name}],value:800000,total_gain_percent:1,id:null});
+        r.set(k,c);}
+      if(k===`${API}/api/v3/portfolios/${aside.id}/holdings?consolidated=false`)r.set(k,{holdings:[...v.holdings,{id:EXTRA,inception_date:'2024-01-25'}]});
+      if(k===`${API}/api/v3/portfolios/${aside.id}/trades.json?consolidated=false&end_date=${D}`)r.set(k,{trades:[...v.trades,{id:EXTRA*10,holding_id:EXTRA,transaction_date:'2024-01-25',description_code:'BUY',state:'confirmed'}]});
+      if(name&&k===API+'/api/v2/portfolios.json'){const c=structuredClone(v);for(const p of c.portfolios)if(p.id===aside.id)p.name=name;r.set(k,c);}
+    }
+  });
+  const scope=sha(JSON.stringify(accounts.map(a=>a.id===aside.id?NAME:a.name).sort()));
+  const plain=await run(),counted=await run(withHolding(null)),got=await run(withHolding(NAME),{scope});
+  for(const x of [plain,counted,got])assert.deepEqual([x.result.status,x.result.stage,x.result.code],['CAPTURED','COMPLETE',null]);
+  assert.equal(got.result.requests,counted.result.requests,'all ten are still read');
+  const raw=x=>JSON.parse(x.objects.get(x.result.original.name)).allocation,before=raw(plain),with_=raw(counted),after=raw(got);
+  // Under another name the holding is counted like any other.
+  assert.ok(with_.classification.positions.some(p=>p.securityCode==='SET-ASIDE'&&p.valueUSD===800000));
+  assert.equal(after.accounts.length,10);assert.ok(after.accounts.includes(NAME));
+  const mine=x=>x.account===aside.name||x.account===NAME,bare=list=>list.filter(x=>!mine(x)).map(({sourceRow,...x})=>x);
+  assert.equal([...after.classification.positions,...after.classification.cashAccounts,...after.monthEnd.classification.positions,...after.monthEnd.classification.cashAccounts].some(mine),false);
+  assert.deepEqual(bare(after.classification.positions),bare(before.classification.positions),'every other row is what it was');
+  assert.deepEqual(bare(after.classification.cashAccounts),bare(before.classification.cashAccounts));
+  assert.equal(after.classification.reportTotalDeltaCents,before.classification.reportTotalDeltaCents,'the report total is lowered by the same rows');
+  const input=x=>x.objects.get(x.result.input.name).toString();
+  assert.equal(input(got).includes('SET-ASIDE'),false);assert.equal(input(counted).includes('SET-ASIDE'),true);
+  assert.deepEqual(RATIO_SET_ASIDE_ACCOUNTS,[NAME]);
+});
 test('the capture step refuses any publication secret, a different plan mode, a stale date and the real scope mismatch before a request',async()=>{
   for(const key of ['FEE_RATIO_MANAGER_TOKEN','FEE_DATA_KEY','FEE_ECON_GIST_ID','GITHUB_TOKEN','GH_TOKEN','NODE_OPTIONS']){const r=await run(routes(),{env:{[key]:'x'}});assert.deepEqual([r.result.status,r.result.stage,r.result.code,r.calls.length],['REFUSED','ADMISSION','RATIO_CAPTURE_ENVIRONMENT',0],key);}
   for(const env of [{GOOGLE_APPLICATION_CREDENTIALS:'/tmp/x'},{RATIO_STORAGE_ACCESS_TOKEN:''},{FEE_CLOUD_SHARESIGHT_CLIENT_SECRET:undefined},{GITHUB_RUN_ID:'x'}]){const r=await run(routes(),{env});assert.equal(r.result.code,'RATIO_CAPTURE_ENVIRONMENT');assert.equal(r.calls.length,0);}
