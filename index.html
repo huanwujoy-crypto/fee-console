@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.153">
+<meta name="fee-console-build" content="4.10.154">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1215,7 +1215,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.153";
+const UI_VERSION_LABEL=" · v4.10.154";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4953,15 +4953,18 @@ function evergreenApplyDue(records,terms,fundCents,kind,today,more){
   return (Array.isArray(records)?records:[]).map(r=>evergreenRedeemPlan(r,terms,fundCents,kind,today,more).window).filter(w=>w&&w.state!=='before').sort((a,b)=>(a.by||'9').localeCompare(b.by||'9'))[0]||null;
 }
 // redeem-paid:v1 (owner request 2026-12-16) — a filed request is marked paid by the page itself once Sharesight shows it:
-// a sale of the same fund in the same account on or after the request day, whose amount reached cash there. Requests are
+// a sale of the same fund in the same account on or after the request day, whose amount reached cash there. A request
+// entered with no request day counts from a week before its dealing day, or else 60 days before the payment day the
+// platform gave; with none of the three it is left alone. Requests are
 // taken oldest first and each sale serves one request; one already marked paid by the owner keeps its own entry and still
 // uses up a sale. A sale with no cash yet changes nothing. Pure: the requests and the sales in, the requests out.
 function evergreenRedeemAuto(records,sales){
   const list=(Array.isArray(records)?records:[]).map(r=>({...r})),pool=(Array.isArray(sales)?sales:[]).filter(x=>x&&evergreenDate(x.trade)&&Number.isSafeInteger(x.cents)&&x.cents>0).sort((a,b)=>a.trade.localeCompare(b.trade)||b.cents-a.cents),used=new Set();
   let changed=false;
-  const order=list.map((r,i)=>[r,i]).filter(([r])=>r.requested&&!r.hold).sort((a,b)=>a[0].requested.localeCompare(b[0].requested)||a[1]-b[1]);
-  for(const [r] of order){
-    const k=pool.findIndex((x,j)=>!used.has(j)&&x.trade>=r.requested);if(k<0)continue;used.add(k);
+  const from=r=>r.requested||(r.dealing?evergreenAddDays(r.dealing,-7):r.cashBy?evergreenAddDays(r.cashBy,-60):'');
+  const order=list.map((r,i)=>[r,i,from(r)]).filter(([r,,f])=>f&&!r.hold).sort((a,b)=>a[2].localeCompare(b[2])||a[1]-b[1]);
+  for(const [r,,f] of order){
+    const k=pool.findIndex((x,j)=>!used.has(j)&&x.trade>=f);if(k<0)continue;used.add(k);
     const x=pool[k];if(r.received||r.receivedOn||!x.paid||!evergreenDate(x.paid))continue;
     r.receivedOn=x.paid;r.gotCents=x.cents;r.auto=true;changed=true;
   }
