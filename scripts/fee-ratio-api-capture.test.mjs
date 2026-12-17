@@ -165,6 +165,34 @@ test('set-aside:v1 — an account named as set aside stays one of the ten member
   assert.equal(input(got).includes('SET-ASIDE'),false);assert.equal(input(counted).includes('SET-ASIDE'),true);
   assert.deepEqual(RATIO_SET_ASIDE_ACCOUNTS,[NAME]);
 });
+test('set-aside:v2 — the set-aside account may be taken out of the view itself and the ten-account scope still holds',async()=>{
+  const b=base(),tracked=['IB-HK','ANTARCTICA','UBS','NOAH-HK','NOAH-US'],NAME='NOAH-EB-5';
+  const aside=accounts.find(a=>!tracked.includes(a.name)&&!b.report.holdings.some(h=>h.portfolio.id===a.id)&&b.report.cash_accounts.some(c=>c.portfolio?.id===a.id));
+  assert.ok(aside,'the fixture has a cash-only member');
+  // Every report of the view loses that account's rows, and its total what they were worth.
+  const outOfView=name=>routes(r=>{
+    for(const [k,v] of r){
+      if(Array.isArray(v?.report?.cash_accounts)){const c=structuredClone(v),gone=c.report.cash_accounts.filter(x=>x.portfolio?.id===aside.id);
+        if(!gone.length)continue;
+        c.report.cash_accounts=c.report.cash_accounts.filter(x=>x.portfolio?.id!==aside.id);
+        if(typeof c.report.value==='number')c.report.value=(Math.round(c.report.value*100)-gone.reduce((n,x)=>n+Math.round(x.value*100),0))/100;
+        r.set(k,c);}
+      if(name&&k===API+'/api/v2/portfolios.json'){const c=structuredClone(v);for(const p of c.portfolios)if(p.id===aside.id)p.name=name;r.set(k,c);}
+    }
+  });
+  const scope=sha(JSON.stringify(accounts.map(a=>a.id===aside.id?NAME:a.name).sort()));
+  const plain=await run(),got=await run(outOfView(NAME),{scope}),other=await run(outOfView(null));
+  assert.deepEqual([got.result.status,got.result.stage,got.result.code],['CAPTURED','COMPLETE',null]);
+  // Under any other name a member missing from the view is still refused.
+  assert.deepEqual([other.result.status,other.result.stage,other.result.code],['REFUSED','CLASSIFICATION','RATIO_CAPTURE_MEMBERS']);
+  const raw=x=>JSON.parse(x.objects.get(x.result.original.name)).allocation,before=raw(plain),after=raw(got);
+  assert.equal(after.accounts.length,10);assert.ok(after.accounts.includes(NAME));
+  const mine=x=>x.account===aside.name||x.account===NAME,bare=list=>list.filter(x=>!mine(x)).map(({sourceRow,...x})=>x);
+  assert.equal([...after.classification.positions,...after.classification.cashAccounts].some(mine),false);
+  assert.deepEqual(bare(after.classification.positions),bare(before.classification.positions));
+  assert.deepEqual(bare(after.classification.cashAccounts),bare(before.classification.cashAccounts));
+  assert.equal(after.classification.reportTotalDeltaCents,before.classification.reportTotalDeltaCents);
+});
 // redeem-paid:v1 (owner request 2026-12-16). Synthetic figures only.
 test('redeem-paid:v1 — recent fund sales are carried with the day the same amount reached cash in the same account',async()=>{
   const b=base(),fund=b.report.holdings.find(h=>['对冲基金','常青基金'].includes(h.group_name));assert.ok(fund);
