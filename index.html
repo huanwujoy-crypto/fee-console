@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.154">
+<meta name="fee-console-build" content="4.10.155">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1215,7 +1215,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.154";
+const UI_VERSION_LABEL=" · v4.10.155";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4854,7 +4854,8 @@ function pevcPlanModel(data){
     const r=[rate(PLAN_LINE.cashPct,k),hedge.at(k),evergreen.at(k),pevcBenchAt(bench,w.months[k])/pevcBenchAt(bench,w.months[k-1])-1];
     const before=part.reduce((a,b)=>a+b,0),grown=part.map((v,i)=>v*(1+r[i])),rp=before>0?grown.reduce((a,b)=>a+b,0)/before-1:0,base=w.value[k-1]+flow/2,ra=base>0?(g+p)/base:0;
     part=grown.map((v,i)=>v+net*share[i]*(1+r[i]/2));
-    if(w.months[k].slice(5,7)==='12'&&w.months[k].slice(8)==='31'){const all=part.reduce((a,b)=>a+b,0);part=share.map(v=>v*all);}
+    // plan-hold:v1 (owner decision 2026-12-17) — no year-end reset: two of the shares cannot be sold or topped up at once,
+    // so each share keeps what it grew to; only new money is split by the plan's shares.
     ia*=1+ra;ip*=1+rp;actual.push(w.value[k]);plan.push(Math.round(part.reduce((a,b)=>a+b,0)));indexA.push(ia);indexP.push(ip);put.push(put[k-1]+net);
   }
   const years=(Date.parse(w.months[n-1]+'T00:00:00Z')-Date.parse(w.months[0]+'T00:00:00Z'))/86400000/365;
@@ -4881,7 +4882,7 @@ function pevcPlanView(data){
   const chip=(label,a,b,sub)=>'<div><span>'+label+'</span><b>'+a+'</b><small>计划 '+b+'</small>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
   const notes=list=>'<ul class="evergreen-notes">'+list.map(x=>'<li><b>'+x[0]+'</b><span>'+x[1]+'</span></li>').join('')+'</ul>';
   return '<details class="ratio-shadow ratio-plan-line" open><summary>全部资产 对 计划组合（模拟）</summary>'
-    +'<p class="ratio-shadow-sum">计划：现金类 10%（年 '+PLAN_LINE.cashPct+'%）＋对冲基金 10%＋常青基金 10%（各年 '+PLAN_LINE.fundPct+'%）＋标普 500 70%，每年底调回。自 '+e(m.months[0].slice(0,7))+' 起，同样的钱同月进出。</p>'
+    +'<p class="ratio-shadow-sum">计划：现金类 10%（年 '+PLAN_LINE.cashPct+'%）＋对冲基金 10%＋常青基金 10%（各年 '+PLAN_LINE.fundPct+'%）＋标普 500 70%，不调回（新钱按比例投入）。自 '+e(m.months[0].slice(0,7))+' 起，同样的钱同月进出。</p>'
     +'<div class="ratio-gap-trend-chips">'+chip('年化',pct(m.rateA),pct(m.rateP))+chip('最大回撤',pct(m.fallA),pct(m.fallP))+chip('年化波动',(m.swingA*100).toFixed(1)+'%',(m.swingP*100).toFixed(1)+'%')+'<div><span>金额差额</span><b class="'+(m.gap>=0?'risk-ok':'risk-bad')+'">'+wan(m.gap)+'</b><small>实际−计划</small></div></div>'
     +'<div class="ratio-gap-trend ratio-plan-chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="全部资产与计划组合的走势，起点 100，按月，自 '+e(m.months[0].slice(0,7))+' 至 '+e(m.months[n-1].slice(0,7))+'">'
     +ticks+'<polyline class="plan" points="'+line(m.indexP)+'"/><polyline class="edge" points="'+line(m.indexA)+'"/><line class="zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+mid+'" y2="'+mid+'"/>'+bars
