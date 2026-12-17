@@ -63,6 +63,7 @@ export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:1100,cashAccounts:24,o
 // set-aside:v1 (owner decision 2026-12-16) — an account that stays a member of the reviewed ten-account view and is read
 // with the others, but whose rows are not counted anywhere: a one-off immigration investment that is to come back at its
 // face amount and is not an investment holding. The scope check still sees all ten; the rows are dropped afterwards.
+// Since set-aside:v2 the view may leave that account out altogether; it is then added back to the members by name.
 export const RATIO_SET_ASIDE_ACCOUNTS=Object.freeze(['NOAH-EB-5']);
 export const RATIO_CAPTURE_VIEW='All Together';
 export const RATIO_CAPTURE_GROUPS=Object.freeze({asset:'资产类别',income:'小程序收益分类',top:'小程序前五收益',stock:'小程序股票市场收益'});
@@ -167,6 +168,9 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
     // Members are the portfolios the report's own rows carry; the reviewed ten-account scope must match exactly.
     const memberIds=new Set();
     for(const row of [...(Array.isArray(whole.holdings)?whole.holdings:[]),...(Array.isArray(whole.cash_accounts)?whole.cash_accounts:[])]){const pid=object(row?.portfolio)?id(row.portfolio.id):null;if(pid)memberIds.add(pid);}
+    // set-aside:v2 (owner decision 2026-12-17) — the set-aside account may also be taken out of the view itself. It
+    // still counts as one of the reviewed ten when it is one of the owner's portfolios; every other member must be in the rows.
+    for(const pid of asideIds)memberIds.add(pid);
     if(memberIds.size!==10||[...memberIds].some(m=>!names.has(m)))fail('MEMBERS');
     const accounts=[...memberIds].sort().map(m=>({id:m,name:names.get(m)}));
     const scope=list=>sha(JSON.stringify(list.map(s=>s.replaceAll('&amp;','&')).sort()));
