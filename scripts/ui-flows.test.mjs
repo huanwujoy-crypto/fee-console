@@ -2242,10 +2242,13 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   const view = p.pevcPlanView(data);
   assert.ok(view.startsWith('<details class="ratio-shadow ratio-plan-line" open><summary>全部资产 对 计划组合（模拟）</summary>'));
   assert.equal((view.match(/data-trend-words=/g) || []).length, 26); assert.equal((view.match(/<polyline /g) || []).length, 2);
-  assert.ok(view.includes("现金类 10%（年 3%）＋对冲基金 10%＋常青基金 10%（各年 8%）＋标普 500 70%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（7 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
+  assert.ok(view.includes("现金类 10%（年 3%）＋对冲基金 10%＋常青基金 10%（各年 8%）＋标普 500 70%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（8 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
   assert.doesNotMatch(view, /NaN|undefined|Infinity/);
   // plan-read:v2 — the reading under the chart: four short lines, amounts in 万.
-  assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 差 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少'));
+  assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 标普 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万 · 对标普 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少'));
+  // plan-sp:v1 — the same money all in the S&P 500: its index is the benchmark's own, its amount takes the same flows.
+  assert.ok(Math.abs(m.indexS[25] / 100 - bench[25][1] / bench[0][1]) < 1e-9 && m.spx.length === 26 && m.gapS === m.actual[25] - m.spx[25] && m.fallS < -0.05);
+  assert.ok(view.includes('<small>标普 ') && view.includes('<small>对标普 '));
   // plan-hold:v1 — no year-end reset to the plan's shares.
   assert.ok(!block.includes("part=share.map(v=>v*all)") && block.includes("plan-hold:v1"));
   assert.ok(html.includes("if(typeof planLineMount==='function')planLineMount(root);") && html.includes("const card=root?.querySelector?.('section.ratio-compare');if(!card||card.querySelector('.ratio-plan-line'))return;"));
