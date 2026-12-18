@@ -1008,7 +1008,7 @@ test("each purchase lot gets its own lock, fee and deadline", async () => {
     assert.ok(html.includes("_evergreenAheadOnly=aheadOnly.getAttribute('data-evergreen-ahead-only')||'';") && html.includes("only:aheadPick,picks:aheadPicks,marks:aheadMarks,out:aheadOut})"));
     assert.equal(c.evergreenAheadView({ months: [], missing: [], soon: 0, funds: 0 }, {}), ""); assert.equal(c.evergreenAheadView(null), "");
     // Wiring: in the redemption part, the month open stays open, and the funds already being redeemed are left out.
-    assert.ok(html.includes("desk.innerHTML=head.html+evergreenDeskView(") && html.includes("const aheadPool=model.funds.filter(f=>f.label?.state!=='redeeming'),") && html.includes("else if(has('evergreen-ahead-month')){"));
+    assert.ok(html.includes("desk.innerHTML=head.html+evergreenBriefView(evergreenBriefItems(") && html.includes(",today)+evergreenDeskView(model,") && html.includes("const aheadPool=model.funds.filter(f=>f.label?.state!=='redeeming'),") && html.includes("else if(has('evergreen-ahead-month')){"));
   }
   assert.equal(c.evergreenLotPlan("2024-08-31", { frequency: "quarterly" }, today).status, "no-terms");
   assert.equal(c.evergreenLotPlan("2024-08-31", null, today).status, "no-terms");
@@ -1623,9 +1623,27 @@ async function redeemBox(saved = {}) {
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } }, todayStr: () => "2026-11-24", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + redeemBlock + "\n" + evergreenBlock + ";globalThis.r={evergreenRedeemClean,evergreenRedeems,evergreenWorkday,evergreenRedeemPlan,evergreenCashModel,evergreenCashBy,evergreenCashText,evergreenCashView,evergreenRedeemView,evergreenRedeemSave,evergreenRedeemEdit,evergreenRedeemWindow,evergreenApplyDue,evergreenDeskModel,evergreenDeskView,evergreenPackBuild,evergreenLabels,evergreenTerms,evergreenRedeemAuto,evergreenPaidSales};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + redeemBlock + "\n" + evergreenBlock + ";globalThis.r={evergreenRedeemClean,evergreenRedeems,evergreenWorkday,evergreenRedeemPlan,evergreenCashModel,evergreenCashBy,evergreenCashText,evergreenCashView,evergreenRedeemView,evergreenRedeemSave,evergreenRedeemEdit,evergreenRedeemWindow,evergreenApplyDue,evergreenDeskModel,evergreenDeskView,evergreenPackBuild,evergreenLabels,evergreenTerms,evergreenRedeemAuto,evergreenPaidSales,evergreenBriefItems,evergreenBriefView};", box);
   return { r: box.r, memory };
 }
+// fund-brief:v1 (owner request 2026-12-18): 今日要点 at the top of 基金管理, each line read off a model the page builds.
+test("fund-brief:v1 — the fund page's 今日要点 lists this week's funds, this month's arrivals, overdue and unentered requests", async () => {
+  const { r } = await redeemBox();
+  const funds = [{ name: "A", pending: { notice: "2026-12-19" } }, { name: "B", apply: { by: "2026-12-17", state: "missed" } }, { name: "C" }];
+  const cash = { items: [{ name: "D", date: "2026-12-05", late: "2026-12-10", cents: 100000, overdue: true }, { name: "E", date: "2026-12-22", late: "2026-12-30", cents: 250000, est: true }, { name: "F", date: "2026-12-28", late: "2027-01-05", cents: null }, { name: "G", date: "2027-01-15", late: "2027-01-20", cents: 50000 }], missing: ["H"], held: [] };
+  const items = JSON.parse(JSON.stringify(r.evergreenBriefItems({ funds, cash, soon: 3, today: "2026-12-18" })));
+  assert.deepEqual(items.map(i => i.lab), ["待处理", "截止", "逾期", "本月到账", "未登记"]);
+  assert.equal(items[0].head, "2 只本周要处理"); assert.equal(items[0].tail, "1 只已过申请截止"); assert.equal(items[0].tone, "bad");
+  assert.equal(items[2].head, "1 笔已过最晚到账日"); assert.equal(items[2].alert, true);
+  assert.equal(items[3].head, "2 笔约 USD 2,500（含估算），另 1 笔金额未填"); assert.equal(items[3].tail, "下一笔 12-22 E");
+  assert.equal(items[4].go, "redeeming");
+  const quiet = JSON.parse(JSON.stringify(r.evergreenBriefItems({ funds: [{ name: "C" }], cash: { items: [{ name: "G", date: "2027-01-15", late: "2027-01-20", cents: 50000 }], missing: [], held: [] }, soon: 0, today: "2026-12-18" })));
+  assert.deepEqual(quiet.map(i => [i.lab, i.head, i.tail || ""]), [["待处理", "本周没有要申请赎回的基金", ""], ["本月到账", "本月没有待到账的赎回", "下一笔 01-15 G"]]);
+  const html = r.evergreenBriefView(items, "2026-12-18");
+  assert.match(html, /<h2>今日要点 · 12-18<\/h2>/);
+  assert.match(html, /data-evergreen-brief="filed"/);
+  assert.equal(r.evergreenBriefView([], "2026-12-18"), "");
+});
 // redeem-paid:v1 (owner request 2026-12-16): a filed request is marked paid from the sales and cash Sharesight shows.
 test("redeem-paid:v1 — a filed request is filled in as paid once a later sale of the fund reached cash", async () => {
   const { r } = await redeemBox();
