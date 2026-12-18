@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "generatedAt": "2026-12-17T00:00:51.261Z",
+  "generatedAt": "2026-12-18T00:01:08.567Z",
   "source": "Sharesight held index funds CSPX.LSE and EQAC.SWX from 2026-12-04, value per unit held, each point carried from the one before; retained verified earlier history",
   "benchmarks": {
     "spy": {
@@ -481,6 +481,10 @@
         {
           "d": "2026-12-16",
           "p": 690.7573
+        },
+        {
+          "d": "2026-12-17",
+          "p": 716.8264
         }
       ]
     },
@@ -962,6 +966,10 @@
         {
           "d": "2026-12-16",
           "p": 627.5515
+        },
+        {
+          "d": "2026-12-17",
+          "p": 661.6267
         }
       ]
     }
