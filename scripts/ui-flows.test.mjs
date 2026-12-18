@@ -2245,7 +2245,7 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   assert.ok(view.includes("现金类 10%（年 3%）＋对冲基金 10%＋常青基金 10%（各年 8%）＋标普 500 70%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（8 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
   assert.doesNotMatch(view, /NaN|undefined|Infinity/);
   // plan-read:v2 — the reading under the chart: four short lines, amounts in 万.
-  assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 标普 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万 · 对标普 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少'));
+  assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 标普 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万（当月 [+−]?[\d.,]+ 万） · 对标普 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少') && view.includes('下方柱：累计差额（实际−计划）') && !view.includes('下方柱：金额差额'));
   // plan-sp:v1 — the same money all in the S&P 500: its index is the benchmark's own, its amount takes the same flows.
   assert.ok(Math.abs(m.indexS[25] / 100 - bench[25][1] / bench[0][1]) < 1e-9 && m.spx.length === 26 && m.gapS === m.actual[25] - m.spx[25] && m.fallS < -0.05);
   assert.ok(view.includes('<small>标普 ') && view.includes('<small>对标普 '));

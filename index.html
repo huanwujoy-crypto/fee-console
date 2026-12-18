@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.157">
+<meta name="fee-console-build" content="4.10.158">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1216,7 +1216,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.157";
+const UI_VERSION_LABEL=" · v4.10.158";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -3889,13 +3889,14 @@ function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
       const soldGap=soldRows.length?'<div class="ratio-sold-gap" hidden><p class="ratio-shadow-sum">已清仓 '+soldRows.length+' 笔：投入合计 USD '+shadowUsd(soldRows.reduce((n,x)=>n+x.inCents,0))+'，收回合计 USD '+shadowUsd(soldRows.reduce((n,x)=>n+x.outCents,0))+'。差额算到各自卖出日，之后不再变动。</p><table class="ratio-shadow-table"><thead><tr><th>基金</th><th>投入</th><th>收回</th><th>差额</th></tr></thead><tbody>'+soldRows.map(x=>'<tr><td>'+esc(fundHoldingDisplayName(x.name,x.securityCode)||x.name)+'<small>'+esc(x.account)+' · 首次买入 '+esc(x.from)+' · 卖出 '+esc(x.to)+'</small></td><td>'+shadowUsd(x.inCents)+'</td><td>'+shadowUsd(x.outCents)+'</td>'+shadowGap(x.gapCents)+'</tr>').join('')+'</tbody><tfoot><tr><td>合计</td><td>'+shadowUsd(soldRows.reduce((n,x)=>n+x.inCents,0))+'</td><td>'+shadowUsd(soldRows.reduce((n,x)=>n+x.outCents,0))+'</td>'+shadowGap(soldRows.reduce((n,x)=>n+x.gapCents,0))+'</tr></tfoot></table></div>':'';
       // gap-trend:v1 — the class's difference from the benchmark's side month by month: the running difference as a filled
       // line about nought, each month's change as a bar under it, and one line of words for the month that is touched.
+      // gap-share-off:v1 (owner decision 2026-12-18) — no 'cumulative ÷ invested' share: it set sold funds over held money.
       const gapTrend=compared&&Object.hasOwn(compared,'trend')?(t=>{
         const n=t.days.length,W=320,H=150,L=6,R=6,T=10,B=98,S0=108,S1=144,g=t.gapCents.map(v=>v/100),hi=Math.max(0,...g),lo=Math.min(0,...g),span=hi-lo||1;
         const X=i=>L+(W-L-R)*i/(n-1),Y=v=>T+(B-T)*(hi-v)/span,q=v=>(Math.round(v*10)/10).toString(),zero=Y(0),sign=v=>(v>=0?'+':'−')+Math.round(Math.abs(v)).toLocaleString('en-US'),wan=v=>(v>0?'+':v<0?'−':'')+(Math.round(Math.abs(v)/1000)/10).toLocaleString('en-US')+' 万';
         const line=g.map((v,i)=>q(X(i))+','+q(Y(v))).join(' '),area='M'+q(X(0))+','+q(zero)+' L'+g.map((v,i)=>q(X(i))+','+q(Y(v))).join(' L')+' L'+q(X(n-1))+','+q(zero)+'Z';
         const step=g.map((v,i)=>i?v-g[i-1]:0),most=Math.max(1,...step.map(Math.abs)),mid=(S0+S1)/2,half=(S1-S0)/2,wide=Math.max(1,(W-L-R)/n*0.7);
         const bars=step.map((v,i)=>i?'<rect class="'+(v>=0?'up':'down')+'" x="'+q(X(i)-wide/2)+'" y="'+q(v>=0?mid-half*v/most:mid)+'" width="'+q(wide)+'" height="'+q(Math.max(0.6,half*Math.abs(v)/most))+'"/>':'').join('');
-        const words=i=>t.days[i].slice(0,7)+'：累计 '+sign(g[i])+(i?'，当月 '+sign(step[i]):'')+(t.netCents[i]>0?'，在投 '+Math.round(t.netCents[i]/100).toLocaleString('en-US')+'（'+(g[i]>=0?'+':'−')+(Math.round(Math.abs(g[i])*100000/t.netCents[i])/10).toFixed(1)+'%）':'');
+        const words=i=>t.days[i].slice(0,7)+'：累计 '+sign(g[i])+(i?'，当月 '+sign(step[i]):'')+(t.netCents[i]>0?'，在投 '+Math.round(t.netCents[i]/100).toLocaleString('en-US'):'');
         const hits=g.map((v,i)=>'<rect class="hit" x="'+q(X(i)-(W-L-R)/(n-1)/2)+'" y="0" width="'+q((W-L-R)/(n-1))+'" height="'+H+'" data-trend-x="'+q(X(i))+'" data-trend-words="'+esc(words(i))+'"/>').join('');
         const low=g.indexOf(Math.min(...g)),year=n>12?g[n-1]-g[n-13]:null,quarter=n>3?g[n-1]-g[n-4]:null,id='gap-trend-'+(f.name==='常青基金'?'e':'h');
         const chip=(label,v,sub)=>'<div><span>'+label+'</span><b class="'+(v>=0?'risk-ok':'risk-bad')+'">'+wan(v)+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
@@ -4881,12 +4882,13 @@ function pevcPlanView(data){
   const X=i=>L+(W-L-R)*i/(n-1),Y=v=>T+(B-T)*(hi-v)/span,q=v=>(Math.round(v*10)/10).toString(),pct=(v,d)=>(v>=0?'+':'−')+(Math.abs(v)*100).toFixed(d===undefined?1:d)+'%',usd=c=>(c<0?'−':'')+Math.round(Math.abs(c)/100).toLocaleString('en-US'),wan=c=>(c>0?'+':c<0?'−':'')+(Math.round(Math.abs(c)/1e5)/10).toLocaleString('en-US')+' 万';
   const line=x=>x.map((v,i)=>q(X(i))+','+q(Y(v))).join(' '),gap=m.actual.map((v,i)=>(v-m.plan[i])/100),most=Math.max(1,...gap.map(Math.abs)),mid=(S0+S1)/2,half=(S1-S0)/2,wide=Math.max(1,(W-L-R)/n*0.7);
   const bars=gap.map((v,i)=>'<rect class="'+(v>=0?'up':'down')+'" x="'+q(X(i)-wide/2)+'" y="'+q(v>=0?mid-half*v/most:mid)+'" width="'+q(wide)+'" height="'+q(Math.max(0.6,half*Math.abs(v)/most))+'"/>').join('');
+  // plan-bars:v1 (owner request 2026-12-18) — the bars are the running difference; the month's change is in the words.
   // plan-read:v2 (owner request 2026-12-17) — four short lines instead of one sentence; shown with pre-line.
   const wan0=c=>(c<0?'−':'')+Math.round(Math.abs(c)/1e6).toLocaleString('en-US')+' 万';
   const words=i=>m.months[i].slice(0,7)+'（起点 100）'
     +'\n涨到　实际 '+m.indexA[i].toFixed(1)+' · 计划 '+m.indexP[i].toFixed(1)+' · 标普 '+m.indexS[i].toFixed(1)
     +(i?'\n当月　实际 '+pct(m.indexA[i]/m.indexA[i-1]-1)+' · 计划 '+pct(m.indexP[i]/m.indexP[i-1]-1)+' · 标普 '+pct(m.indexS[i]/m.indexS[i-1]-1):'')
-    +'\n金额　实际 '+wan0(m.actual[i])+' · 计划 '+wan0(m.plan[i])+' · 标普 '+wan0(m.spx[i])+'\n差额　对计划 '+wan(m.actual[i]-m.plan[i])+' · 对标普 '+wan(m.actual[i]-m.spx[i]);
+    +'\n金额　实际 '+wan0(m.actual[i])+' · 计划 '+wan0(m.plan[i])+' · 标普 '+wan0(m.spx[i])+'\n差额　对计划 '+wan(m.actual[i]-m.plan[i])+(i?'（当月 '+wan(m.actual[i]-m.plan[i]-m.actual[i-1]+m.plan[i-1])+'）':'')+' · 对标普 '+wan(m.actual[i]-m.spx[i]);
   const hits=m.months.map((d,i)=>'<rect class="hit" x="'+q(X(i)-(W-L-R)/(n-1)/2)+'" y="0" width="'+q((W-L-R)/(n-1))+'" height="'+H+'" data-trend-x="'+q(X(i))+'" data-trend-words="'+e(words(i))+'"/>').join('');
   const ticks=m.months.map((d,i)=>d.slice(5)==='12-31'&&i&&i<n-1?'<line class="zero" x1="'+q(X(i))+'" x2="'+q(X(i))+'" y1="'+T+'" y2="'+B+'"/><text x="'+q(X(i)+2)+'" y="'+(B-2)+'">'+(Number(d.slice(0,4))+1)+'</text>':'').join('');
   const chip=(label,a,b,sub)=>'<div><span>'+label+'</span><b>'+a+'</b><small>计划 '+b+'</small>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
@@ -4897,10 +4899,10 @@ function pevcPlanView(data){
     +'<div class="ratio-gap-trend ratio-plan-chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="全部资产与计划组合的走势，起点 100，按月，自 '+e(m.months[0].slice(0,7))+' 至 '+e(m.months[n-1].slice(0,7))+'">'
     +ticks+'<polyline class="plan" points="'+line(m.indexP)+'"/><polyline class="edge" points="'+line(m.indexA)+'"/><line class="zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+mid+'" y2="'+mid+'"/>'+bars
     +'<text x="'+L+'" y="'+(T-2)+'">'+hi.toFixed(0)+'</text><text x="'+L+'" y="'+(B+8)+'">'+lo.toFixed(0)+'</text><line class="mark" data-trend-mark x1="'+q(X(n-1))+'" x2="'+q(X(n-1))+'" y1="0" y2="'+H+'"/>'+hits+'</svg>'
-    +'<div class="ratio-gap-trend-axis"><span>'+e(m.months[0].slice(0,7))+'</span><span><i class="key-actual"></i>实际　<i class="key-plan"></i>按计划　下方柱：金额差额</span><span>'+e(m.months[n-1].slice(0,7))+'</span></div><p class="ratio-gap-trend-read" data-trend-read>'+e(words(n-1))+'</p></div>'
+    +'<div class="ratio-gap-trend-axis"><span>'+e(m.months[0].slice(0,7))+'</span><span><i class="key-actual"></i>实际　<i class="key-plan"></i>按计划　下方柱：累计差额（实际−计划）</span><span>'+e(m.months[n-1].slice(0,7))+'</span></div><p class="ratio-gap-trend-read" data-trend-read>'+e(words(n-1))+'</p></div>'
     +'<table class="ratio-shadow-table ratio-plan-years"><thead><tr><th>年份</th><th>实际</th><th>按计划</th><th>相差</th></tr></thead><tbody>'
     +m.byYear.map(y=>'<tr><td>'+e(y.year)+(y.part?'<small>不满一年</small>':'')+'</td><td>'+pct(y.actual)+'</td><td>'+pct(y.plan)+'</td><td class="'+(y.actual>=y.plan?'risk-ok':'risk-bad')+'">'+(y.actual>=y.plan?'+':'−')+(Math.abs(y.actual-y.plan)*100).toFixed(1)+' 点</td></tr>').join('')+'</tbody></table>'
-    +'<details class="fold-note"><summary>怎么读（8 条）</summary>'+notes([['两条线','都从 100 起，已去掉存入取出的影响，只看涨跌。'],['实际','全部账户的持仓合计，含 PE/VC；不含现金余额和融资。PE/VC 估值滞后，会让实际这条线显得更平。'],['按计划','标普按真实涨跌；现金类每年 '+PLAN_LINE.cashPct+'%；对冲、常青平均每年 '+PLAN_LINE.fundPct+'%，每月的高低照你自己这两类基金当月的实际起伏（对冲 '+m.fundMonths[0]+' 个月、常青 '+m.fundMonths[1]+' 个月有数，其余月份按平均）。'],['同样的钱','每月买入卖出的净额、收到的派息，同月进出计划组合。'],['标普','同样的钱全部按标普 500（含股息）走，只作数字对照，不画线。'],['下方柱子','每月的金额差额＝实际持仓市值减计划组合的金额。绿柱＝实际多，红柱＝实际少；越长差得越多。'],['假设','3% 和 8% 是你定的假设，不是预测。'],['注意','每周随资料包更新，不是每天；这是工具读数，不是投资建议。']])+'</details></details>';
+    +'<details class="fold-note"><summary>怎么读（8 条）</summary>'+notes([['两条线','都从 100 起，已去掉存入取出的影响，只看涨跌。'],['实际','全部账户的持仓合计，含 PE/VC；不含现金余额和融资。PE/VC 估值滞后，会让实际这条线显得更平。'],['按计划','标普按真实涨跌；现金类每年 '+PLAN_LINE.cashPct+'%；对冲、常青平均每年 '+PLAN_LINE.fundPct+'%，每月的高低照你自己这两类基金当月的实际起伏（对冲 '+m.fundMonths[0]+' 个月、常青 '+m.fundMonths[1]+' 个月有数，其余月份按平均）。'],['同样的钱','每月买入卖出的净额、收到的派息，同月进出计划组合。'],['标普','同样的钱全部按标普 500（含股息）走，只作数字对照，不画线。'],['下方柱子','每个月底的累计差额＝实际持仓市值减计划组合的金额。绿柱＝实际多，红柱＝实际少；越长差得越多。点图看当月变化（括号里）。'],['假设','3% 和 8% 是你定的假设，不是预测。'],['注意','每周随资料包更新，不是每天；这是工具读数，不是投资建议。']])+'</details></details>';
 }
 function pevcDesk(today){return pevcView(pevcModel(pevcStored(),today,_pevcHow),{tab:_pevcTab,how:_pevcHow,sort:_pevcSort,open:_pevcOpen,year:_pevcYear});}
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
@@ -5388,7 +5390,7 @@ function evergreenCompareView(funds,sources,cls,ui){
       +(typeof evergreenLessonsView==='function'?evergreenLessonsView(ui?.lessons,shown,ui?.lessonsOpen):'')
       +'<p class="evergreen-meta">模拟：同样的钱，同一天买卖标普 500。随发布更新，不构成投资建议。</p>'
       +(x.ratesHtml||'')
-      +(x.trendHtml?'<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend">'+x.trendHtml+'</div><ul class="evergreen-notes">'+[['累计','基金现在的价值加已收回的钱，减去同一笔钱同一天买标普现在值多少。含已清仓。'],['当月','这个月里多了或少了多少，从上月底算到本月底；最新一点是本月初到今天。'],['在投','还持有的基金的净投入本金，是成本不是市值。括号里是累计 ÷ 在投。'],['最新一点','标普算到今天，基金停在最近一次净值。没有新净值时，变化来自标普。'],['怎么看','点图上任一月看数字。']].map(n=>'<li><b>'+n[0]+'</b><span>'+n[1]+'</span></li>').join('')+'</ul></details>':'')
+      +(x.trendHtml?'<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend">'+x.trendHtml+'</div><ul class="evergreen-notes">'+[['累计','基金现在的价值加已收回的钱，减去同一笔钱同一天买标普现在值多少。含已清仓。'],['当月','这个月里多了或少了多少，从上月底算到本月底；最新一点是本月初到今天。'],['在投','还持有的基金的净投入本金，是成本不是市值。'],['最新一点','标普算到今天，基金停在最近一次净值。没有新净值时，变化来自标普。'],['怎么看','点图上任一月看数字。']].map(n=>'<li><b>'+n[0]+'</b><span>'+n[1]+'</span></li>').join('')+'</ul></details>':'')
       +(x.gapHtml||x.soldHtml?'<details class="fund-actual-list"><summary>金额差额 · 逐只 · 美元</summary>'+(x.gapHtml?'<h4 class="evergreen-compare-part">现持有</h4>'+x.gapHtml:'')+(x.soldHtml?'<h4 class="evergreen-compare-part">已清仓</h4>'+x.soldHtml:'')+'</details>':'')
       +evergreenCompareSlots(parts,shown)+(x.noteHtml||'')+'</div>';
   }
