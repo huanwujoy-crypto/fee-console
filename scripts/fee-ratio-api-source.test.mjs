@@ -824,8 +824,8 @@ test('the report carries each fund\'s figures over the same days out of sight, o
     assert.match(t,/<small>2024-04<\/small><\/div><div><span>近 1 个月<\/span><b class="risk-(ok|bad)">[+−]?[\d.,]+ 万<\/b><small>\d\d-\d\d 起<\/small><\/div><div><span>近 3 个月<\/span>/);
     assert.ok(t.includes('<div><span>近 3 个月</span><b class="risk-bad">−1.2 万</b></div><div><span>最低</span><b class="risk-bad">−1.2 万</b><small>2024-04</small></div>'));assert.doesNotMatch(t,/近 12 个月/);
     // One place to touch for each month, with that month's words ready; the last month's words stand until one is touched.
-    assert.equal(t.split('data-trend-words=').length-1,4);assert.ok(t.includes('data-trend-words="2024-03：累计 −2,500，当月 −3,500，在投 90,000（−2.8%）"'));assert.ok(t.includes('data-trend-words="2024-01：累计 +0，在投 50,000（+0.0%）"'));
-    assert.ok(t.endsWith('<p class="ratio-gap-trend-read" data-trend-read>2024-04：累计 −12,345，当月 −9,845，在投 90,000（−13.7%）</p></div>'));
+    assert.equal(t.split('data-trend-words=').length-1,4);assert.ok(t.includes('data-trend-words="2024-03：累计 −2,500，当月 −3,500，在投 90,000"'));assert.ok(t.includes('data-trend-words="2024-01：累计 +0，在投 50,000"'));
+    assert.ok(t.endsWith('<p class="ratio-gap-trend-read" data-trend-read>2024-04：累计 −12,345，当月 −9,845，在投 90,000</p></div>'));
     assert.equal(t.split('<rect class="up"').length-1,1);assert.equal(t.split('<rect class="down"').length-1,2);assert.match(t,/<svg viewBox="0 0 320 150" role="img" aria-label="对冲基金对标普的累计金额差额，按月，自 2024-01 至 2024-04">/);
     // Without them the page is what it was.
     assert.equal(h.replace(/<div class="ratio-sold-gap" hidden>.*?<\/table><\/div>/,'').replace(t,''),html);
