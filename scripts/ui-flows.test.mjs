@@ -1008,7 +1008,7 @@ test("each purchase lot gets its own lock, fee and deadline", async () => {
     assert.ok(html.includes("_evergreenAheadOnly=aheadOnly.getAttribute('data-evergreen-ahead-only')||'';") && html.includes("only:aheadPick,picks:aheadPicks,marks:aheadMarks,out:aheadOut})"));
     assert.equal(c.evergreenAheadView({ months: [], missing: [], soon: 0, funds: 0 }, {}), ""); assert.equal(c.evergreenAheadView(null), "");
     // Wiring: in the redemption part, the month open stays open, and the funds already being redeemed are left out.
-    assert.ok(html.includes("desk.innerHTML=head.html+evergreenBriefView(evergreenBriefItems(") && html.includes(",today)+evergreenDeskView(model,") && html.includes("const aheadPool=model.funds.filter(f=>f.label?.state!=='redeeming'),") && html.includes("else if(has('evergreen-ahead-month')){"));
+    assert.ok(html.includes("const brief=evergreenBriefView(evergreenBriefItems(") && html.includes("desk.innerHTML=brief+head.html+evergreenDeskView(model,") && html.includes("desk.innerHTML=brief+head.html+hold;") && html.includes("const aheadPool=model.funds.filter(f=>f.label?.state!=='redeeming'),") && html.includes("else if(has('evergreen-ahead-month')){"));
   }
   assert.equal(c.evergreenLotPlan("2024-08-31", { frequency: "quarterly" }, today).status, "no-terms");
   assert.equal(c.evergreenLotPlan("2024-08-31", null, today).status, "no-terms");
@@ -1360,8 +1360,8 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       c.evergreenHurdlePlace(rep2, { querySelectorAll: () => [slot] }, c.evergreenHurdleBoxes(rep2)); assert.deepEqual(moved, ["slot"]);
       c.evergreenHurdlePlace(rep2, { querySelectorAll: () => [] }, [box]); assert.deepEqual(moved, ["slot", "home"]);
       c.evergreenHurdlePlace(null, null, [box]); assert.deepEqual(plain(c.evergreenHurdleBoxes(null)), []);
-      assert.match(html, /if\(head\.section==='cash'\)\{desk\.innerHTML=head\.html\+hold;evergreenHurdlePlace\(report,desk,hurdles\);/);
-      assert.match(html, /if\(head\.section==='compare'\)\{desk\.innerHTML=head\.html\+\(evergreenCompareView\(model\.funds,sources,_evergreenCompareKind,\{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen,lessons:evergreenLessons\(\),lessonsOpen:_evergreenLessonsOpen\}\)\|\|/);
+      assert.match(html, /if\(head\.section==='cash'\)\{desk\.innerHTML=brief\+head\.html\+hold;evergreenHurdlePlace\(report,desk,hurdles\);/);
+      assert.match(html, /if\(head\.section==='compare'\)\{desk\.innerHTML=brief\+head\.html\+\(evergreenCompareView\(model\.funds,sources,_evergreenCompareKind,\{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen,lessons:evergreenLessons\(\),lessonsOpen:_evergreenLessonsOpen\}\)\|\|/);
       assert.equal(c.evergreenCompareSlots([{ cls: "a<" }, null, { cls: "" }], "x"), '<div class="evergreen-compare-hurdle" data-compare-class="a&lt;" hidden></div>'); assert.equal(c.evergreenCompareSlots(null), "");
     }
     assert.equal(c.evergreenCompareView([{ kind: "evergreen", name: "a" }]), ""); assert.equal(c.evergreenCompareView(null), "");
@@ -1544,7 +1544,7 @@ test("hedge funds share the page with evergreen funds: one switch, counts and sh
   const kinds = view => [...view.matchAll(/data-evergreen-kind="(\w+)" aria-pressed="(\w+)">([^<]+)</g)].map(m => m.slice(1));
   const chips = view => [...view.matchAll(/data-evergreen-filter="(\w+)" aria-pressed="\w+">([^<]+)</g)].map(m => m[2]);
   const all = d.evergreenDeskView(model, "all", new Set(), "all");
-  assert.ok(all.includes("<h2>基金管理</h2>")); assert.ok(all.includes("4 只基金 · 2 个平台"));
+  assert.ok(!all.includes("<h2>基金管理</h2>")); assert.ok(all.includes("4 只基金 · 2 个平台"));
   assert.deepEqual(kinds(all), [["all", "true", "全部 4"], ["evergreen", "false", "常青 2"], ["hedge", "false", "对冲 2"]]);
   assert.deepEqual(chips(all), ["全部 4", "未标记 3", "观察 1"]);
   assert.ok(all.includes("<small>P · 常青 · 私募股权 · 占常青 60.0%</small>")); assert.ok(all.includes("<small>P · 对冲 · 宏观 · 占对冲 75.0%</small>"));
@@ -1925,7 +1925,7 @@ test("a fund marked 赎回中 or 部分赎回 gets the request form in its 状�
     assert.ok(funds.html.includes('data-evergreen-section="funds" aria-pressed="true">基金管理</button><button type="button" data-evergreen-section="overview" aria-pressed="false">基金一览</button><button type="button" data-evergreen-section="cash"'));assert.equal(view('overview','x').section,'overview');assert.ok(html.includes('.evergreen-section{display:grid;grid-template-columns:repeat(4,1fr);'));assert.ok(funds.html.includes('data-evergreen-section="cash" aria-pressed="false">回款</button>'));
     assert.ok(!funds.html.includes('evergreen-cash"'));assert.ok(cash.html.includes('<details class="evergreen-cash" open>'));assert.ok(cash.html.includes('aria-pressed="true">回款</button>'));
     assert.ok(empty.html.includes('还没有赎回登记'));
-    assert.ok(html.includes("const head=evergreenSectionView(_evergreenSection,flowHtml,aheadAll.soon);desk.setAttribute('data-evergreen-part',head.section);\n  if(head.section==='cash'){desk.innerHTML=head.html+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}"));
+    assert.ok(html.includes("const head=evergreenSectionView(_evergreenSection,flowHtml,aheadAll.soon);desk.setAttribute('data-evergreen-part',head.section);\n  if(head.section==='cash'){desk.innerHTML=brief+head.html+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}"));
     // redeem-section:v1 — the part is named 赎回 and holds both ends: what can be filed first, what has been filed second; its button counts the near deadlines.
     assert.ok(view('funds','x',3).html.includes('data-evergreen-section="cash" aria-pressed="false">回款 · 3</button>')&&!view('funds','x',0).html.includes(' · '));
     {const flow=new Function(html.match(/function evergreenFlowView[\s\S]*?\n}\n/)[0]+';return evergreenFlowView')();
