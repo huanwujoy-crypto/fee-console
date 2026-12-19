@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.160">
+<meta name="fee-console-build" content="4.10.161">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -66,7 +66,7 @@ h1{font-size:19px;margin:0}
 .risk-ctl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;font-size:13px}.risk-ctl label{color:var(--ink-2)}.risk-ctl output{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
 .risk-ctl select,.risk-num input{font-family:inherit;font-size:16px;color:var(--ink-1);background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:7px 8px}.risk-ctl select{min-width:0;max-width:62%}.risk-num{white-space:nowrap;color:var(--ink-2)}.risk-num input{width:76px;text-align:right;margin-right:4px}
 .risk-range{display:block;width:100%;height:36px;margin:0;accent-color:var(--series-1)}.risk-chips{display:flex;gap:6px;margin:2px 0 10px}.risk-chips button{flex:1 1 0;border:1px solid var(--border);background:var(--surface-1);color:var(--ink-2);border-radius:9px;padding:8px 2px;font-size:13px;font-family:inherit;cursor:pointer}.risk-chips button:active{background:var(--chip);color:var(--ink-1)}
-.brief{padding:6px 12px}.brief h2{font-size:12px;font-weight:600;color:var(--ink-2);margin:6px 2px 2px}.brief-row{display:flex;align-items:baseline;gap:10px;width:100%;border:0;border-top:1px solid var(--border);background:transparent;color:var(--ink-1);padding:10px 2px;font-size:14px;font-family:inherit;text-align:left;cursor:pointer}.brief-row:first-of-type{border-top:0}.brief-row .lab{flex:0 0 3.2em;font-size:12px;color:var(--ink-2)}.brief-row .txt{flex:1 1 auto;min-width:0;line-height:1.45}.brief-row .go{flex:0 0 auto;color:var(--ink-2)}.brief-row.brief-alert{background:color-mix(in srgb,var(--series-2) 14%,transparent);border-radius:8px;padding-left:8px;padding-right:8px;border-top-color:transparent}.brief-row.brief-alert+.brief-row{border-top-color:transparent}.brief-bad{color:var(--critical);font-weight:600}.brief-warn{color:var(--series-2);font-weight:600}.brief-ok{color:var(--good-text);font-weight:600}.evergreen-brief{padding:0 0 4px;margin:0 0 8px;border-bottom:1px solid var(--border)}
+.brief{padding:6px 12px}.brief h2{font-size:12px;font-weight:600;color:var(--ink-2);margin:6px 2px 2px}.brief-row{display:flex;align-items:baseline;gap:10px;width:100%;border:0;border-top:1px solid var(--border);background:transparent;color:var(--ink-1);padding:10px 2px;font-size:14px;font-family:inherit;text-align:left;cursor:pointer}.brief-row:first-of-type{border-top:0}.brief-row .lab{flex:0 0 4.4em;white-space:nowrap;font-size:12px;color:var(--ink-2)}.brief-row .txt{flex:1 1 auto;min-width:0;line-height:1.45}.brief-row .go{flex:0 0 auto;color:var(--ink-2)}.brief-row.brief-alert{background:color-mix(in srgb,var(--series-2) 14%,transparent);border-radius:8px;padding-left:8px;padding-right:8px;border-top-color:transparent}.brief-row.brief-alert+.brief-row{border-top-color:transparent}.brief-bad{color:var(--critical);font-weight:600}.brief-warn{color:var(--series-2);font-weight:600}.brief-ok{color:var(--good-text);font-weight:600}.evergreen-brief{padding:0 0 4px;margin:0 0 8px;border-bottom:1px solid var(--border)}
 /* top-slim:v1 */body:has(#p-ratio.on) #subTitle,body:has(#p-set.on) #subTitle,body:has(#p-ratio.on) #reportPublicationBox,body:has(#p-set.on) #reportPublicationBox{display:none!important}#reportPublicationBox{padding:10px 14px}#reportPublicationBox .small{display:inline}
 .risk-carry{margin:0 0 10px}.risk-link{border:1px solid var(--series-1);background:transparent;color:var(--series-1);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
 .risk-status{border-radius:10px;border:1px solid var(--border);padding:9px 12px;margin:8px 0 0;font-size:13px;line-height:1.55}.risk-status ul{margin:4px 0 0;padding-left:18px}.risk-status li,.risk-status li b{color:var(--ink-1)}div.risk-status.risk-bad{border-color:var(--critical);background:rgba(208,59,59,.07)}
@@ -1217,7 +1217,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.160";
+const UI_VERSION_LABEL=" · v4.10.161";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -5291,7 +5291,9 @@ function evergreenClassStrip(report,kind){
     else if(/^\d[\d,]*$/.test(mean)&&/^\d{4}-\d{2}$/.test(since)){out.push('<tr class="ratio-adjust-row"><td colspan="3"><span class="ratio-adjust"><span>在投本金</span>'+(/^\d[\d,]*$/.test(now)?'<b>现在 '+now+'</b>':'')+(/^\d[\d,]*$/.test(mean3)?'<b>近三年平均 '+mean3+'</b>':'')+'<b>'+since+' 起平均 '+mean+'</b></span></td></tr>');meanShown=true;}
   }
   const day=(String(report.querySelector('.ratio-month-switch [data-ratio-month="0"]')?.textContent||'').match(/\d{4}-\d{2}-\d{2}/)||[''])[0];
-  return out.length?'<div class="evergreen-class-strip"><table class="ratio-overview-table"><tbody>'+out.join('')+'</tbody></table><p class="evergreen-meta">'+(day?'截至 '+day+' · ':'')+'名称下为占比／目标 · 括号为与目标的差额，负数表示高于目标 · 与「资产配置」同一组数'+(meanShown?' · 在投本金＝买入减卖出后仍投在里面的钱，不含涨跌；平均取各月末，近三年＝最近 36 个月末；赎回到账后为估算：按市值减少的比例折算':'')+'</p></div>':'';
+  return out.length?'<div class="evergreen-class-strip"><table class="ratio-overview-table"><tbody>'+out.join('')+'</tbody></table>'
+    // strip-note:v1 (owner request 2026-12-19) — the long line under the strip folds into one small line, opened into short labelled lines.
+    +'<details class="fold-note evergreen-strip-note"><summary>'+(day?'截至 '+day+' · ':'')+'怎么读</summary><ul class="evergreen-notes"><li><b>名称下</b><span>占比／目标</span></li><li><b>括号</b><span>与目标的差额，负数＝高于目标</span></li><li><b>来源</b><span>与「资产配置」同一组数</span></li>'+(meanShown?'<li><b>在投本金</b><span>买入减卖出后仍投在里面的钱，不含涨跌</span></li><li><b>平均</b><span>取各月末；近三年＝最近 36 个月末</span></li><li><b>赎回后</b><span>到账后为估算，按市值减少的比例折算</span></li>':'')+'</ul></details></div>':'';
 }
 function evergreenDeskView(model,filter,open,kind,tab,cashHtml,ask,strip){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
