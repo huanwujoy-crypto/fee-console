@@ -2303,3 +2303,30 @@ test("pevc-compare:v1 — the PE/VC funds beside the same money in the S&P 500, 
   assert.ok(s.noteHtml.includes("怎么读（8 条）") && s.noteHtml.includes("与总览不同") && s.noteHtml.includes("与「另列」不同") && s.noteHtml.includes("算到 2022-12-31") && s.noteHtml.includes("不是投资建议"));
   assert.ok(html.includes("const third=parts.length&&typeof pevcCompareSource==='function'&&typeof pevcStored==='function'?pevcCompareSource(pevcStored()):null;if(third)parts.push(third);"), "the comparison part takes it as one more class");
 });
+
+// fee-rows:v1 (owner request 2026-12-19) — each payment reads as one line with its state; the boxes show only while editing.
+test("payment records read as one line each, with what is counted and what waits", () => {
+  const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return html.slice(i, j); };
+  const els = {}, document = { getElementById: id => els[id] || (els[id] = { innerHTML: "", hidden: false, textContent: "" }) };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const money = sign => (v, d = 2) => (v == null || !isFinite(v)) ? "—" : (v < 0 ? "-" + sign : sign) + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const DB = { settings: { fx: { HKD: 0.125 } }, fees: [
+    { id: "a", date: "2026-10-01", amount: 200, ccy: "USD", note: "first <b>" },
+    { id: "b", date: "2026-12-19", amount: 12.5, ccy: "USD", note: "" },
+    { id: "c", date: "2026-12-20", amount: 80, ccy: "HKD", note: "later" }] };
+  const renderFees = new Function("document", "esc", "fmt", "usd", "CCY", "editDB",
+    cut("function feeProgressModel(", "/* fee-progress:end */") + cut("let _feeDueFill=null;", "function renderFlows(){") + ";return renderFees;")(document, esc, money(""), money("$"), ["USD", "HKD"], () => DB);
+  renderFees({ state: "verified", asOf: "2026-12-18" }, null, { accrued: 300, paid: 200, due: 100 }, { hold: false });
+  const out = els.tblFee.innerHTML;
+  assert.ok(out.includes('<span class="fee-date">2026-10-01</span><b class="fee-amt">$200.00</b><span class="fee-tag">已计入</span>'));
+  assert.ok(out.includes('<div class="fee-note">first &lt;b&gt;</div>'), "the note is shown whole and escaped");
+  assert.ok(out.includes('<span class="fee-date">2026-12-19</span><b class="fee-amt">$12.50</b><span class="fee-tag wait">待计入</span>'));
+  assert.ok(out.includes('<b class="fee-amt">HKD 80.00</b><span class="fee-tag wait">待计入</span>'));
+  assert.ok(out.includes("<div><span>已计入 · 截至 2026-12-18</span><b>1 笔 · $200.00</b></div><div><span>待计入 · 下次每日更新</span><b>2 笔 · $22.50</b></div>"));
+  assert.equal((out.match(/data-k="(?:date|amount|ccy|note)"/g) || []).length, 12, "every input is still there for editing");
+  DB.fees[2].ccy = "SGD"; renderFees({ state: "verified", asOf: "2026-12-18" }, null, { accrued: 300, paid: 200, due: 100 }, { hold: true });
+  assert.ok(els.tblFee.innerHTML.includes("<b>2 笔</b>") && els.tblFee.innerHTML.includes('<div><span>应付费用</span><b class="hold">暂不可用</b></div>'), "no sum without a rate; a hold is still said");
+  renderFees({ state: "pending", message: "计算回执待更新" }, null, null, { hold: false });
+  assert.ok(els.tblFee.innerHTML.includes("<div><span>已登记 3 笔</span><b>计算回执待更新</b></div>") && !els.tblFee.innerHTML.includes("fee-tag"), "no state is claimed without a receipt");
+  assert.ok(html.includes('#setFeeCard:not(.editing) .feeCard .fr{display:none}') && html.includes('document.getElementById("setFeeCard")?.classList.toggle("editing",active);'));
+});
