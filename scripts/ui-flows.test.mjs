@@ -863,7 +863,7 @@ test("evergreen labels are cleaned, counted and shown without touching any amoun
     assert.ok(strip.includes("<tbody><tr>H</tr><tr>H2</tr></tbody>") && strip.includes("截至 2026-01-02 · ") && !strip.includes("<tr>E</tr>"));
     // class-mean:v1 — the class's average money invested, where the monthly record carries it; no line without it.
     const meanStrip = t.evergreenClassStrip(report, "evergreen");
-    assert.ok(meanStrip.includes('<tbody><tr>E</tr><tr>E2</tr><tr class="ratio-adjust-row"><td colspan="3"><span class="ratio-adjust"><span>在投本金</span><b>现在 3,456,789</b><b>近三年平均 2,345,678</b><b>2024-03 起平均 1,234,567</b></span></td></tr></tbody>') && meanStrip.includes(" · 在投本金＝"));
+    assert.ok(meanStrip.includes('<tbody><tr>E</tr><tr>E2</tr><tr class="ratio-adjust-row"><td colspan="3"><span class="ratio-adjust"><span>在投本金</span><b>现在 3,456,789</b><b>近三年平均 2,345,678</b><b>2024-03 起平均 1,234,567</b></span></td></tr></tbody>') && meanStrip.includes("<li><b>在投本金</b>"));
     // Three years or less of record: one figure only.
     assert.ok(t.evergreenClassStrip({ ...report, querySelectorAll: () => [sect("常青基金分布", "1,234,567", "")] }, "evergreen").includes("<span>在投本金</span><b>2024-03 起平均 1,234,567</b></span>"));
     assert.ok(!strip.includes("在投本金"));
@@ -1305,7 +1305,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
         const attrs = { "data-trend-mean": "1,000,000", "data-trend-mean3": "2,000,000", "data-trend-now": "1,500,000", "data-trend-since": "2024-03" };
         const report = { querySelector: q => q.includes("ratio-month-switch") ? null : { tBodies: [{ rows }] }, querySelectorAll: () => [{ querySelector: q => q === "h2" ? { textContent: "常青基金分布" } : { getAttribute: k => attrs[k] } }] };
         const strip = c.evergreenClassStrip(report, "evergreen");
-        assert.ok(strip.includes('<tbody><tr>E</tr><tr>E2</tr><tr class="ratio-adjust-row"><td colspan="3">' + bars + '</td></tr></tbody>') && strip.includes("赎回到账后为估算"));
+        assert.ok(strip.includes('<tbody><tr>E</tr><tr>E2</tr><tr class="ratio-adjust-row"><td colspan="3">' + bars + '</td></tr></tbody>') && strip.includes("到账后为估算"));
       }
       assert.equal(c.evergreenSizeWide(undefined), null); assert.equal(c.evergreenSizeWide({ label: "美国版", list: [{ asOf: "2026-06-30", text: "很大" }] }), null);
       const wided = c.evergreenOverviewView([{ kind: "evergreen", name: "x", facts: { size: "5.0 亿美元", wide: { label: "美国版", size: "18.5 亿美元", trend: { from: "2025-09", words: "−3%", down: true } } } }, { kind: "evergreen", name: "y", facts: { size: "", wide: { label: "整个产品", size: "200 亿美元", trend: null } } }], [], "常青基金", "facts");
