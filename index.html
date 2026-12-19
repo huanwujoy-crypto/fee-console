@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.161">
+<meta name="fee-console-build" content="4.10.162">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1217,7 +1217,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.161";
+const UI_VERSION_LABEL=" · v4.10.162";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -7474,11 +7474,20 @@ function health(feeView,st){
   return {hold:hold.length>0,holdReasons:hold};}
 /* ============ 渲染 ============ */
 let _renderGeneration=0;
+// receipt-later-payments:v1 (owner request 2026-12-19) — a receipt speaks for the ledger up to its own cut-off day. A
+// payment entered with a later date changes none of its figures, so it is not handed to the check; the next receipt
+// counts it. Anything else in the ledger, and any payment on or before the cut-off, is checked exactly as before.
+function ledgerThroughReceipt(db,receipt){
+  const asOf=receipt?.asOf,day=/^\d{4}-\d{2}-\d{2}$/;
+  if(!db||db.v!==4||Object.hasOwn(db,"legacyV3Copy")||!Array.isArray(db.fees)||typeof asOf!=="string"||!day.test(asOf))return db;
+  const fees=db.fees.filter(fee=>!(typeof fee?.date==="string"&&day.test(fee.date)&&fee.date>asOf));
+  return fees.length===db.fees.length?db:{...db,fees};
+}
 async function render(){
   syncRatioNavigation();
   const generation=++_renderGeneration,sourceEpoch=_sourceEpoch,source=_receiptSource;
   /* fee-receipt-render-call */
-  const feeView=feeReceiptRenderProjection(await feeReceiptUiModel({receipt:source.state==="verified"&&sourceMatches(source)?DAILY.feeCalculationReceipt:null,data:DAILY,economicInput:DB,legacySource:source.legacySource}));
+  const feeView=feeReceiptRenderProjection(await feeReceiptUiModel({receipt:source.state==="verified"&&sourceMatches(source)?DAILY.feeCalculationReceipt:null,data:DAILY,economicInput:ledgerThroughReceipt(DB,DAILY.feeCalculationReceipt),legacySource:source.legacySource}));
   const documentsAuthorized=managerDocumentsAuthorized()&&source.state==="verified"&&sourceMatches(source);
   const [fundProfile,fundDocuments,ibView,ibDrawdown,reportView]=await Promise.all([readFundProfile(),documentsAuthorized?readFundDocuments():Promise.resolve({library:emptyFundDocuments(),reason:null,raw:""}),ibManagerReturnCore.project(source.state==="verified"&&sourceMatches(source)?DAILY.ibManagerReturnReceipt:null,feeView,DAILY.ibManagerSourceStatus),ibManagerDrawdownCore.project(source.state==="verified"&&sourceMatches(source)?DAILY.ibManagerDrawdownReceipt:null,source.state==="verified"&&sourceMatches(source)?DAILY.ibManagerReturnReceipt:null,feeView,DAILY.ibManagerSourceStatus),feeReportCore.project(source.state==="verified"&&sourceMatches(source)?DAILY.feeReportPublication:null,feeView,source.state==="verified"&&sourceMatches(source)?DAILY.feeCalculationReceipt:null)]);
   let fundArchive;if(documentsAuthorized&&!fundDocuments.reason)fundArchive={library:publicFundDocuments(fundDocuments.library),reason:null,raw:currentRemoteFund()?.raw||""};else fundArchive=await readInvestorFundArchive();
