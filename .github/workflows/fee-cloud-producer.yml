@@ -599,7 +599,7 @@ jobs:
     if: ${{ !inputs.ib_diagnostic_once && !inputs.ib_diagnostic_main && !inputs.confirmed_main && !inputs.ib_envelope_once && !inputs.ib_envelope_main && !cancelled() && needs.ratio-preflight.result == 'success' && needs.ratio-preflight.outputs.due == 'true' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && ((github.event_name == 'workflow_dispatch' && inputs.report_kind != 'automatic-daily' && inputs.ratio_main == github.sha && !inputs.source_probe_once && !inputs.source_probe_main && !inputs.source_probe_target) || (github.event_name == 'schedule' && github.event.schedule == '0 1 * * *' && vars.FEE_RATIO_AUTO_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && github.actor_id == '283054367' && inputs.report_kind == 'automatic-daily' && !inputs.ratio_plan && !inputs.ratio_main && !inputs.run_reviewed_once && !inputs.source_plan_check_only && !inputs.source_acceptance_once && !inputs.source_probe_once && !inputs.source_probe_main && !inputs.source_probe_target && vars.FEE_RATIO_AUTO_ENABLED == 'true')) }}
     continue-on-error: ${{ github.event_name == 'schedule' || inputs.report_kind == 'automatic-daily' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     environment: fee-cloud-producer
     permissions:
       contents: read
