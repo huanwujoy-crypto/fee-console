@@ -1029,3 +1029,33 @@ test("passive-account balances use only receipt-verified dated flows and indepen
     }
   });
 });
+
+// receipt-later-payments:v1 — a payment dated after the receipt's cut-off is not handed to the receipt check; anything
+// on or before it, and every other part of the ledger, is still checked as before.
+test("a payment dated after the receipt cut-off leaves the receipt verified; an earlier one still sets it aside", async () => {
+  const html = fs.readFileSync(htmlPath, "utf8"), { data, economicInput, receipt } = fixture();
+  const from = html.indexOf("function ledgerThroughReceipt("), to = html.indexOf("async function render(){");
+  assert.ok(from > 0 && to > from);
+  assert.match(html.slice(html.indexOf("/* fee-receipt-render-call */"), html.indexOf("/* fee-receipt-render-call */") + 400),
+    /economicInput:ledgerThroughReceipt\(DB,DAILY\.feeCalculationReceipt\),/);
+  const sandbox = { crypto: crypto.webcrypto, TextEncoder, TextDecoder, structuredClone };
+  sandbox.globalThis = sandbox; vm.createContext(sandbox);
+  vm.runInContext(uiRegion(html, "fee-receipt-consumer") + "\n" + html.slice(from, to) + "\nglobalThis.ledgerThroughReceipt=ledgerThroughReceipt;", sandbox);
+  const check = async db => (await sandbox.feeReceiptUiModel({ receipt, data, economicInput: sandbox.ledgerThroughReceipt(db, receipt) })).ok;
+  const withFee = fee => ({ ...structuredClone(economicInput), fees: [...structuredClone(economicInput.fees), fee] });
+  assert.equal(sandbox.ledgerThroughReceipt(economicInput, receipt), economicInput, "an unchanged ledger is passed through as it is");
+  assert.equal(await check(economicInput), true);
+  const later = withFee({ id: "paid-later", date: "2026-08-04", amount: 100, ccy: "USD", note: "after the cut-off" });
+  assert.equal((await sandbox.feeReceiptUiModel({ receipt, data, economicInput: later })).ok, false, "unfiltered, the later payment sets the receipt aside");
+  assert.equal(await check(later), true);
+  assert.equal(sandbox.ledgerThroughReceipt(later, receipt).fees.length, economicInput.fees.length);
+  assert.equal(later.fees.length, economicInput.fees.length + 1, "the ledger itself is not changed");
+  for (const date of ["2026-08-03", "2026-08-02"])
+    assert.equal(await check(withFee({ id: "paid-early", date, amount: 100, ccy: "USD", note: "" })), false, date);
+  assert.equal(await check(withFee({ id: "paid-odd", date: "2026-8-9", amount: 100, ccy: "USD", note: "" })), false, "a malformed date is never skipped");
+  const moved = structuredClone(later); moved.settings.mgmt = 3;
+  assert.equal(await check(moved), false, "other ledger changes are still caught");
+  for (const db of [null, { ...later, v: 3 }, { ...later, legacyV3Copy: {} }, { ...later, fees: "x" }])
+    assert.equal(sandbox.ledgerThroughReceipt(db, receipt), db);
+  assert.equal(sandbox.ledgerThroughReceipt(later, null), later); assert.equal(sandbox.ledgerThroughReceipt(later, { asOf: "x" }), later);
+});

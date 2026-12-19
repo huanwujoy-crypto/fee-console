@@ -31,7 +31,10 @@ import {ALL_TOGETHER_SCOPE_SHA256} from './xuan-ib-sharesight-exposure.mjs';
 export {RATIO_CAPTURE_FILE,RATIO_CAPTURE_SCHEMA};
 export const RATIO_CAPTURE_STAGES=Object.freeze(['ADMISSION','TOKEN','VIEWS','PORTFOLIOS','GROUPS','CLASSIFICATION','HOLDINGS','TRADES','CASH','PERFORMANCE','BUILD','VERIFY','UPLOAD','COMPLETE']);
 // shadow:v1 — the benchmark is fixed in advance; the reading stops early rather than touch the capture's own limits.
-export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze({days:100,parallel:5,latestStartMs:320000,retryPauseMs:12000,retries:8});
+// capture-room:v1 (owner request 2026-12-19) — an ordinary run already took some 280 of the 320 seconds the extra readings
+// were given, so one slower morning dropped the comparison tables for the day. Both limits move out by three minutes;
+// the forty seconds between them, kept for what must follow, are unchanged.
+export const RATIO_SHADOW_BENCHMARK='SPY.NYSE',RATIO_SHADOW_BUDGET=Object.freeze({days:100,parallel:5,latestStartMs:500000,retryPauseMs:12000,retries:8});
 // shadow-plan:v1 — the owner's planned stock mix as a second yardstick, in basis points. QQQ stands in for EQAC and EFA for
 // EXUS: the provider has no usable benchmark line for the first and none before 2024 for the second.
 // plan-mix:2026-12 (owner decision 2026-11-30) — the planned mix no longer adds to technology beyond what the broad
@@ -59,7 +62,7 @@ export const RATIO_ACCOUNT_SHADOW_MORE=Object.freeze(['ANTARCTICA','UBS']);
 // private holdings priced late, so only the amounts are set side by side; they join neither the sum nor the monthly
 // measures. They are read from the library alone and never cost a window.
 export const RATIO_ACCOUNT_SHADOW_APART=Object.freeze(['NOAH-HK','NOAH-US']);
-export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:1100,cashAccounts:24,overallMs:360000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
+export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:1100,cashAccounts:24,overallMs:540000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
 // set-aside:v1 (owner decision 2026-12-16) — an account that stays a member of the reviewed ten-account view and is read
 // with the others, but whose rows are not counted anywhere: a one-off immigration investment that is to come back at its
 // face amount and is not an investment holding. The scope check still sees all ten; the rows are dropped afterwards.
