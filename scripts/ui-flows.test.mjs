@@ -2330,3 +2330,44 @@ test("payment records read as one line each, with what is counted and what waits
   assert.ok(els.tblFee.innerHTML.includes("<div><span>已登记 3 笔</span><b>计算回执待更新</b></div>") && !els.tblFee.innerHTML.includes("fee-tag"), "no state is claimed without a receipt");
   assert.ok(html.includes('#setFeeCard:not(.editing) .feeCard .fr{display:none}') && html.includes('document.getElementById("setFeeCard")?.classList.toggle("editing",active);'));
 });
+
+// keep-state:v1 and position-two:v1 (owner request 2026-12-21).
+test("a pending fund can be settled as it is, and the holding states the overview's own two figures", async () => {
+  const vm = await import("node:vm"), memory = new Map();
+  const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } }, todayStr: () => "2026-12-21" };
+  vm.createContext(box);
+  vm.runInContext(evergreenBlock + ";globalThis.t={evergreenDeskModel,evergreenDeskView,evergreenOwnTwo,evergreenOverviewView,evergreenLabelSet,evergreenLabels};", box);
+  const t = box.t, plain = v => JSON.parse(JSON.stringify(v));
+  const rows = [{ key: "P|A", kind: "hedge", name: "A", platform: "P", strategy: "S", amount: "USD 10.00", lots: 1, figuresHtml: '<span class="ratio-holding-yield">raw</span>' },
+    { key: "P|B", kind: "hedge", name: "B", platform: "P", strategy: "S", amount: "USD 9.00", lots: 2, figuresHtml: '<ul class="evergreen-lots"><li>lot</li></ul>' }];
+  const due = { "P|A": { notice: "2026-12-24", dealing: "2027-03-31", cash: "2027-04-30", lots: 1, amounts: ["USD 10.00"], skipped: 0 }, "P|B": { notice: "2026-12-24", dealing: "2027-03-31", cash: "2027-04-30", lots: 1, amounts: ["USD 9.00"], skipped: 0 } };
+  const week = { monday: "2026-12-21", friday: "2026-12-25", from: "2026-12-21", to: "2026-12-27" };
+  const model = t.evergreenDeskModel(rows, { "P|A": { state: "hold" } }, "2026-12-21", week, due), view = t.evergreenDeskView(model, "pending", new Set(["P|A", "P|B"]));
+  assert.equal(model.counts.pending, 2);
+  assert.equal((view.match(/data-evergreen-keep/g) || []).length, 1, "only a fund that already carries a status is offered it");
+  assert.ok(view.includes('<p><button type="button" class="btn evergreen-keep" data-evergreen-keep>本期维持“持有”不变</button></p><p class="evergreen-meta">按上面的按钮，或在下面改选状态，这只基金本期不再列为待处理。</p>'));
+  assert.ok(view.includes("在下面选定任一状态后，这只基金本期不再列为待处理。"), "an unmarked fund keeps the old line");
+  // What the tap stores: the deadline alone; the status and the note stay.
+  assert.ok(html.includes("if(keep){const fund=fundOf(keep),key=fund?.getAttribute('data-evergreen-key'),dueFor=fund?.getAttribute('data-evergreen-due');if(!key||!dueFor)return;") && html.includes("if(!evergreenLabelSet(key,{decided:dueFor})){toast('本机无法保存标记');return;}"));
+  t.evergreenLabelSet("P|A", { state: "hold", note: "n" }); t.evergreenLabelSet("P|A", { decided: "2026-12-24" });
+  const kept = plain(t.evergreenLabels())["P|A"]; assert.equal(kept.state, "hold"); assert.equal(kept.note, "n"); assert.equal(kept.decided, "2026-12-24");
+  assert.equal(t.evergreenDeskModel(rows, plain(t.evergreenLabels()), "2026-12-21", week, due).counts.pending, 1);
+  // The two figures are the overview's own cells, word for word.
+  const cases = [
+    [{ kind: "hedge", name: "A", lots: 1, own: { all: { value: "8.10%", note: "年化" }, year: { value: "5.00%", note: "年化" } } }, { name: "A", held: true, since: "2023-01-05 起", to: "2026-11-30", own: "7.9%", target: "7%", ref: "x" }],
+    [{ kind: "hedge", name: "B", lots: 2, own: null, compare: { year1Pct: 9, asOf: "2026-10-31" } }, { name: "B", held: true, since: "2022-03-01 起", to: "2026-10-31", own: "6.4%", target: "7%", ref: "x" }],
+    [{ kind: "hedge", name: "C", lots: 1, own: null }, { name: "C", held: true, young: true, since: "2026-06-01 起", to: "2026-11-30", own: "", target: "7%", ref: "x" }],
+    [{ kind: "hedge", name: "D", lots: 1, own: { all: { value: "3.00%", note: "累计" }, year: null } }, undefined]];
+  const cells = html => [...html.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(m => m[1].replace(/<small[^>]*>/g, "|").replace(/<\/small>/g, "").replace(/<[^>]+>/g, ""));
+  for (const [f, r] of cases) {
+    const two = plain(t.evergreenOwnTwo(f, r)), table = t.evergreenOverviewView([f], [], "对冲基金", "returns", true, r ? [r] : []);
+    const row = cells(table.slice(table.indexOf("<tbody>"))), flat = c => c ? [c.value, ...c.notes].join("|") : "-";
+    assert.equal(flat(two.all), row[1], f.name + " 全部"); assert.equal(flat(two.year), row[2], f.name + " 近一年");
+  }
+  // The panel: two boxes; one purchase shows no second copy, several keep their own lines.
+  model.funds[0].two = plain(t.evergreenOwnTwo(cases[0][0], cases[0][1])); model.funds[1].two = plain(t.evergreenOwnTwo(cases[1][0], cases[1][1]));
+  const position = t.evergreenDeskView(model, "all", new Set(["P|A", "P|B"]), "all", "position");
+  assert.ok(position.includes('<div class="evergreen-two"><div><small>全部</small><b>8.10%</b><small>2023-01-05 起</small><small>估值 11-30</small></div><div><small>近一年</small><b>5.00%</b></div></div><p class="evergreen-meta">与「基金一览 → 收益」是同一组数。</p></div>'));
+  assert.ok(position.includes('<div><small>全部</small><b>6.4%</b><small>2022-03-01 起</small><small>多笔合并</small><small>估值 10-31</small></div><div><small>近一年</small><b>9.0%</b><small>净值至 10-31</small></div></div><p class="evergreen-meta">与「基金一览 → 收益」是同一组数。</p><h3>各笔买入</h3><ul class="evergreen-lots"><li>lot</li></ul></div>'));
+  assert.equal(position.includes("raw"), false);
+});
