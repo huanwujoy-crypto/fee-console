@@ -143,6 +143,33 @@ test('wrong authenticated user, owner, visibility, recipient or prior body is re
     const r=await f.run();assert.equal(r.status,'REFUSED',kind);assert.equal(r.stage,'CURRENT');assert.equal(f.state.patches.length,0);
   }
 });
+test('renewed manager token: once the new recipient is registered, the old-key snapshot is replaced by a new chain',async t=>{
+  const f=await fixture(t),renewed=await f.ratio.deriveSnapshotManager('0'.repeat(32),Buffer.alloc(32,7).toString('base64url'),'synthetic-manager-token-renewed-456');
+  assert.notEqual(renewed.recipient.recipientId,f.manager.recipient.recipientId);assert.equal(renewed.recipient.scopeId,f.manager.recipient.scopeId);
+  // New key but the store still names the old recipient: refused, nothing written.
+  const early=await f.run({manager:renewed});assert.equal(early.status,'REFUSED');assert.equal(early.stage,'CURRENT');assert.equal(f.state.patches.length,0);
+  const read=f.io.readDestination;f.io.readDestination=async name=>({...await read(name),recipientBytes:json(renewed.recipient)});
+  // The old key against the new registration is refused as before.
+  const old=await f.run();assert.equal(old.status,'REFUSED');assert.equal(old.stage,'CURRENT');assert.equal(f.state.patches.length,0);
+  // A no-write check cannot vouch for a snapshot nobody can open.
+  const look=await f.run({manager:renewed,plan:{mode:'verify-current',previousBodySha256:f.plan.previousBodySha256,bundleId:null,original:null,input:null,library:null,fee:null}});
+  assert.equal(look.status,'REFUSED');assert.equal(f.state.patches.length,0);
+  const r=await f.run({manager:renewed});assert.equal(r.status,'PUBLISHED_CONFIRMED');assert.equal(r.patchAttempts,1);assert.equal(f.state.patches.length,1);
+  const packet=JSON.parse(f.state.raw),verified=await f.snapshot.verify(packet,renewed,{now:f.now});
+  assert.equal(verified.watermark.version,1);assert.equal(packet.body.previousSnapshotId,null);assert.equal(packet.body.recipientId,renewed.recipient.recipientId);
+  await assert.rejects(f.snapshot.verify(packet,f.manager,{now:f.now}));
+});
+test('renewed manager token on the scheduled run: published even when the unreadable old snapshot may be as recent',async t=>{
+  const f=await fixture(t),{plan}=apiInputs(f),scheduled={...plan,previousBodySha256:'0'.repeat(64),fee:null};
+  const renewed=await f.ratio.deriveSnapshotManager('0'.repeat(32),Buffer.alloc(32,7).toString('base64url'),'synthetic-manager-token-renewed-456');
+  const read=f.io.readDestination;f.io.readDestination=async name=>({...await read(name),recipientBytes:json(renewed.recipient)});
+  const r=await f.run({manager:renewed,plan:scheduled,followCurrent:{asOf:'2026-10-29'}});
+  assert.equal(r.status,'PUBLISHED_CONFIRMED');assert.equal(f.state.patches.length,1);
+  const packet=JSON.parse(f.state.raw);assert.equal((await f.snapshot.verify(packet,renewed,{now:f.now})).watermark.version,1);
+  // From here the new chain is followed as usual: the same target date writes nothing more.
+  const again=await f.run({manager:renewed,plan:scheduled,followCurrent:{asOf:'2026-10-30'}});
+  assert.equal(again.status,'VERIFIED_CURRENT_NO_WRITE');assert.equal(f.state.patches.length,1);
+});
 test('wrong object path and unknown plan fields refuse before service calls',async t=>{
   for(const kind of ['path','extra','mode']){
     const f=await fixture(t);if(kind==='path')f.plan.input.name='https://another.invalid/input';if(kind==='extra')f.plan.credentials=canary;if(kind==='mode')f.plan.mode='retry';
