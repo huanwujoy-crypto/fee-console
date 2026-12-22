@@ -83,7 +83,18 @@ export function createRatioCloudPublisher({exposureCore=createRankedExposureCore
   async function current(raw,manager,expected,now){
     const recipient=await ratio.validateRecipient(parse(raw.recipientBytes));
     if(ratio.canonical(recipient)!==ratio.canonical(manager.recipient))refuse();
-    const packet=parse(raw.snapshotBytes),result=await snapshot.verify(packet,manager,{now});
+    const packet=parse(raw.snapshotBytes);
+    // Owner request 2026-12-22: the manager key is derived from the manager token, so a renewed token is a new
+    // key. Once the owner has registered the new recipient (checked just above), a stored snapshot still sealed
+    // to the earlier recipient of this same store can no longer be opened by anyone. It is then only named by
+    // its body hash and the next snapshot starts a new chain at version 1; nothing of it is trusted or carried.
+    const sealedTo=packet?.body?.recipientId;
+    if(hex(sealedTo)&&sealedTo!==manager.recipient.recipientId&&packet.body.scopeId===manager.recipient.scopeId){
+      const id=await ratio.digest(packet.body);
+      if(!hex(id)||expected!==null&&id!==expected)refuse();
+      return {packet:null,result:{watermark:{id,sourceDate:null}},rekey:true};
+    }
+    const result=await snapshot.verify(packet,manager,{now});
     if(expected!==null&&result.watermark.id!==expected)refuse();
     return {packet,result};
   }
@@ -109,7 +120,7 @@ export function createRatioCloudPublisher({exposureCore=createRankedExposureCore
     mark('SIZE');if(Buffer.byteLength(ratio.canonical(model))>MODEL_BYTES)refuse();
     mark('ORIGINAL');
     const proof=await snapshot.verifyOriginal({originalBytes,inputBytes,model,recipient:manager.recipient,sourceSha256:plan.original.sha256,inputSha256:plan.input.sha256,...(apiSource?{}:{libraryVersion:plan.library.version}),now});
-    if(previous.body.source.sourceSha256===proof.evidence.sourceSha256&&previous.body.source.inputSha256===proof.evidence.inputSha256) return {sameSource:true};
+    if(previous&&previous.body.source.sourceSha256===proof.evidence.sourceSha256&&previous.body.source.inputSha256===proof.evidence.inputSha256) return {sameSource:true};
     mark('CANDIDATE');
     const candidate=await snapshot.candidate({model,recipient:manager.recipient,proof,previous,now});
     mark('AUTHENTICATE');
@@ -152,11 +163,14 @@ export function createRatioCloudPublisher({exposureCore=createRankedExposureCore
       const before=await read(),prior=await current(before,manager,followCurrent?null:plan.previousBodySha256,time());
       receipt.bodySha256=prior.result.watermark.id;
       if(followCurrent){
-        if(!hex(prior.result.watermark.id)||typeof prior.result.watermark.sourceDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(prior.result.watermark.sourceDate))refuse();
-        if(prior.result.watermark.sourceDate>=followCurrent.asOf){receipt.status='VERIFIED_CURRENT_NO_WRITE';return;}
+        if(!hex(prior.result.watermark.id))refuse();
+        if(!prior.rekey){
+          if(typeof prior.result.watermark.sourceDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(prior.result.watermark.sourceDate))refuse();
+          if(prior.result.watermark.sourceDate>=followCurrent.asOf){receipt.status='VERIFIED_CURRENT_NO_WRITE';return;}
+        }
         plan.previousBodySha256=prior.result.watermark.id;
       }
-      if(plan.mode==='verify-current'){receipt.status='VERIFIED_CURRENT_NO_WRITE';return;}
+      if(plan.mode==='verify-current'){if(prior.rekey)refuse();receipt.status='VERIFIED_CURRENT_NO_WRITE';return;}
       receipt.stage='INPUT';sourceRead=true;
       const get=async spec=>{
         const got=await io.readInput(structuredClone(spec));
