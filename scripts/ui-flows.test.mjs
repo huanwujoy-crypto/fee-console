@@ -2166,7 +2166,7 @@ test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast an
   assert.ok(block.length > 3000, "index.html carries the pevc-desk block");
   assert.doesNotMatch(block, /fetch\(|ghApi|localStorage|XMLHttpRequest|publish|gist|innerHTML/i, "the block only reads what the pack left and draws it");
   const box = {}; vm.createContext(box);
-  vm.runInContext(block + ";globalThis.p={pevcClean,pevcModel,pevcView,pevcXirr,pevcWan,PEVC_MODEL};", box);
+  vm.runInContext(block + ";globalThis.p={pevcClean,pevcModel,pevcView,pevcXirr,pevcWan,pevcCompareModel,PEVC_MODEL};", box);
   const p = box.p;
   const raw = { asOf: "2026-12-09", funds: [
     { key: "A", name: "2018-01-Alpha<b>", account: "ACC", flows: [["2018-01-10", 10000000, "c"], ["2022-06-30", 6000000, "d"], ["2024-06-30", 5000000, "r"], ["2025-01-01", -5, "d"], ["bad", 1, "c"], ["2025-02-01", 100, "x"]], nav: [["2025-12-31", 4000000], ["2018-01-10", 10000000], ["2023-12-01", 9000000]] },
@@ -2195,6 +2195,22 @@ test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast an
   assert.equal(m.scen.own.next, Math.round(next(m.k, 0.08))); assert.equal(m.scen.market.next, Math.round(next(1, 0.08))); assert.equal(m.scen.low.next, Math.round(next(m.k, 0)));
   assert.equal(m.scen.own.years.length, 5); assert.ok(m.scen.own.payback > 0 && m.scen.market.payback <= m.scen.own.payback && (m.scen.low.payback === null || m.scen.own.payback <= m.scen.low.payback));
   assert.deepEqual(plain(m.scen.own.by.map(x => x.key)), ["A", "B"], "largest expected first; the fixed-term one is left out");
+  // pevc-rate:v1 — without the index line every fund is counted to the latest day any of them has; with it, the funds page
+  // shows the comparison's own rates; a value read on the day of the only call is no change, not a near-total loss.
+  assert.equal(m.rateOn, "2026-06-30"); assert.ok(Math.abs(a.irr - p.pevcXirr([["2018-01-10", -10000000], ["2022-06-30", 6000000], ["2024-06-30", 5000000], ["2026-06-30", 4000000]])) < 1e-12);
+  assert.equal(p.pevcXirr([["2020-03-01", -100], ["2020-03-01", 100]]), null);
+  const lined = p.pevcClean({ ...raw, bench: [["2017-12-31", 1000000], ["2024-12-31", 1800000], ["2026-12-04", 2000000]], funds: [...raw.funds.slice(0, 3), { key: "E", name: "still at cost", flows: [["2020-03-01", 7000000, "c"]], nav: [["2020-03-01", 7000000]] }, { key: "F", name: "after the line", flows: [["2026-12-08", 5000000, "c"]], nav: [["2026-12-08", 5000000]] }] });
+  const one = p.pevcModel(lined, "2026-12-09", "own"), two = p.pevcCompareModel(lined);
+  assert.equal(one.irr, two.own); assert.equal(one.rateOn, "2026-12-04"); for (const f of two.funds) assert.equal(one.funds.find(x => x.key === f.key).irr, f.own);
+  assert.ok(Math.abs(one.funds.find(x => x.key === "E").irr) < 1e-9); assert.equal(one.funds.find(x => x.key === "F").irr, null);
+  assert.ok(p.pevcView(one, { tab: "forecast" }).includes("都算到 2026-12-04，和「业绩对照」是同一个数") && !p.pevcView(one, { tab: "funds" }).includes("-99.0%"));
+  const noteCode = html.slice(html.indexOf("function pevcRateNoteMount(root){"), html.indexOf("function peExitMount(root){")), items = [1, 2, 3, 4, 5], title = { textContent: "" };
+  const list = { children: items, querySelector: () => items.find(x => x.className) || null, append: x => items.push(x) }, root = { querySelector: () => ({ querySelector: x => x === "ol" ? list : title }) };
+  const noteBox = { document: { createElement: () => ({}) }, pevcStored: () => 1, pevcCompareModel: () => null }; vm.createContext(noteBox); vm.runInContext(noteCode, noteBox);
+  noteBox.pevcRateNoteMount(root); assert.equal(items.length, 5, "no figures, no line");
+  noteBox.pevcCompareModel = () => ({ own: 0.1234, end: "2030-01-31" }); noteBox.pevcRateNoteMount(root); noteBox.pevcRateNoteMount(root);
+  assert.equal(items.length, 6); assert.equal(title.textContent, "收益率怎么读（6 条）"); assert.ok(items[5].textContent.includes("按现金流算约 12.3%（截至 2030-01-31）"));
+  assert.ok(html.includes("if(typeof pevcRateNoteMount==='function')pevcRateNoteMount(root);"));
   // Four views, one at a time; nothing it was given is drawn unescaped.
   assert.ok(p.pevcView(null).includes("还没有 PE/VC 的出资与分配资料"));
   const pace0 = p.pevcView(m, { tab: "pace", how: "own" });
