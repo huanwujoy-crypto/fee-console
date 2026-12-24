@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.165">
+<meta name="fee-console-build" content="4.10.166">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1222,7 +1222,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.165";
+const UI_VERSION_LABEL=" · v4.10.166";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4229,16 +4229,17 @@ function evergreenReading(){return evergreenReadingClean(evergreenStored(EVERGRE
 // two-sides:v1 (owner request 2026-12-08) — what these funds are sold on, set beside what the research says and what the
 // owner's own holdings have shown: one short list for each class. The words, the marks and the bars all arrive in the
 // pack, written by hand and dated; the page lays them out and judges nothing. Not advice.
+// third-side:v1 (owner request 2026-12-24) — PE/VC is the third class, named as the comparison part names it.
 function evergreenLessonsClean(list){
   const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';
-  return (Array.isArray(list)?list:[]).map(x=>({cls:['常青基金','对冲基金'].includes(x?.cls)?x.cls:'',asOf:day(x?.asOf),lead:evergreenText(x?.lead,90),
+  return (Array.isArray(list)?list:[]).map(x=>({cls:['常青基金','对冲基金','PE/VC'].includes(x?.cls)?x.cls:'',asOf:day(x?.asOf),lead:evergreenText(x?.lead,90),
     points:(Array.isArray(x?.points)?x.points:[]).map(q=>({claim:evergreenText(q?.claim,24),mark:['yes','half','no'].includes(q?.mark)?q.mark:'half',general:evergreenText(q?.general,110),ours:evergreenText(q?.ours,110)})).filter(q=>q.claim&&(q.general||q.ours)).slice(0,8),
     barsTitle:evergreenText(x?.barsTitle,50),bars:(Array.isArray(x?.bars)?x.bars:[]).map(b=>({label:evergreenText(b?.label,24),text:evergreenText(b?.text,12),width:Number.isInteger(b?.width)&&b.width>=0&&b.width<=100?b.width:0,own:b?.own===true})).filter(b=>b.label&&b.text).slice(0,6),
     // who-buys:v1 (owner request 2026-12-08) — the kinds of investor that hold these funds: what each is after, what it
     // has that makes the aim reachable, and how it turned out; and the studies the list leans on, by name.
     who:(Array.isArray(x?.who)?x.who:[]).map(w=>({name:evergreenText(w?.name,20),share:evergreenText(w?.share,50),aim:evergreenText(w?.aim,110),edge:evergreenText(w?.edge,110),result:evergreenText(w?.result,110)})).filter(w=>w.name&&(w.aim||w.edge||w.result)).slice(0,4),
     sources:(Array.isArray(x?.sources)?x.sources:[]).map(t=>evergreenText(t,70)).filter(Boolean).slice(0,8),
-    open:(Array.isArray(x?.open)?x.open:[]).map(t=>evergreenText(t,90)).filter(Boolean).slice(0,4)})).filter(x=>x.cls&&x.points.length).slice(0,2);
+    open:(Array.isArray(x?.open)?x.open:[]).map(t=>evergreenText(t,90)).filter(Boolean).slice(0,4)})).filter(x=>x.cls&&x.points.length).slice(0,3);
 }
 function evergreenLessons(){return evergreenLessonsClean(evergreenStored(EVERGREEN_LESSONS_KEY,[]));}
 function evergreenLessonsView(list,cls,open){
