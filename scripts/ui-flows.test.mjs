@@ -1264,6 +1264,11 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.equal(c.evergreenLessonsView(lessons, "对冲基金", true), ""); assert.equal(c.evergreenLessonsView(undefined, "常青基金"), ""); assert.ok(!c.evergreenLessonsView(lessons, "常青基金").includes(" open>"));
       const withSides = c.evergreenCompareView([], [{ cls: "常青基金", ratesHtml: "<table id=r1></table>" }], "常青基金", { lessons });
       assert.ok(withSides.indexOf("两面看") > 0 && withSides.indexOf("两面看") < withSides.indexOf("id=r1") && !c.evergreenCompareView([], [{ cls: "常青基金", ratesHtml: "<table id=r1></table>" }], "常青基金").includes("两面看"));
+      // third-side:v1 — PE/VC keeps a list of its own beside the other two; a class the page does not know is still dropped, and each class shows only its own.
+      const three = c.evergreenLessonsClean([{ cls: "常青基金", points: [{ claim: "甲说", general: "g" }] }, { cls: "别的", points: [{ claim: "丁说", general: "g" }] }, { cls: "对冲基金", points: [{ claim: "乙说", general: "g" }] }, { cls: "PE/VC", lead: "丙句", points: [{ claim: "丙说", mark: "no", general: "g", ours: "o" }] }]);
+      assert.deepEqual(plain(three.map(x => x.cls)), ["常青基金", "对冲基金", "PE/VC"]);
+      const pevcSides = c.evergreenCompareView([], [{ cls: "常青基金", ratesHtml: "<table id=r1></table>" }, { cls: "PE/VC", ratesHtml: "<table id=r3></table>" }], "PE/VC", { lessons: three });
+      assert.ok(pevcSides.includes("两面看 · 1 个说法：0 支持 · 0 一半 · 1 不支持") && pevcSides.indexOf("丙说") > 0 && pevcSides.indexOf("丙说") < pevcSides.indexOf("id=r3") && !pevcSides.includes("甲说") && !pevcSides.includes("id=r1"));
       // By strategy, the largest first, with the sold funds as a last group; the size reads the same way for every fund.
       const packed = tab => c.evergreenOverviewView([{ kind: "evergreen", name: "小", strategy: "乙类", amount: "USD 100.00" }, { kind: "evergreen", name: "大", strategy: "甲类", amount: "USD 900.00" }, { kind: "evergreen", name: "无", amount: "USD 1.00" }], [{ name: "走了", draw: -9.5, down: 7, steps: 30, held: false }], "常青基金", tab);
       assert.ok(packed("terms").includes('<tbody><tr class="evergreen-overview-group"><th colspan="5" scope="colgroup">甲类 · 1 只</th></tr><tr><th scope="row">大</th>') && packed("facts").includes('<th colspan="4" scope="colgroup">甲类 · 1 只</th>') && packed("terms").indexOf("乙类 · 1 只") < packed("terms").indexOf("未分类 · 1 只") && !packed("terms").includes("已清仓"));
@@ -1419,6 +1424,7 @@ test("one pack may carry terms, profiles, labels and the reading list, and the p
   // two-sides:v1 — the pack may also carry the hand-written two-sides list; a later pack without one leaves it alone.
   assert.equal(c.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [], lessons: [{ cls: "对冲基金", points: [{ claim: "更稳", general: "g" }] }] })), "已导入 两面要点 1 类。");
   c.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [{ key: "P|Z", profile: { summary: "z" } }] }));
+  assert.equal(c.evergreenPackRead(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [], lessons: ["常青基金", "对冲基金", "PE/VC"].map(cls => ({ cls, points: [{ claim: "更稳", general: "g" }] })) })).lessons.length, 3);
   assert.equal(c.evergreenLessons()[0].cls, "对冲基金"); assert.equal(c.evergreenPackBuild([], {}, {}, "2026-12-08", {}, [], c.evergreenLessons()).lessons.length, 1);
   // The export carries profiles and the reading list back out, still without any amount.
   const out = c.evergreenPackBuild([{ key: "P|A", name: "A", platform: "P", strategy: "S", amount: "USD 123.45", lotList: [] }], {}, {}, "2026-11-20", c.evergreenProfiles(), c.evergreenReading());
