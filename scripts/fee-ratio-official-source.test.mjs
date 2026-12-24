@@ -383,7 +383,7 @@ test('six-category snapshot validates targets, account membership, sums and rend
  }
  const html=f.ratio.render(result.model),overview=html.split('<section class="card ratio-asset-overview')[1].split('</table>')[0];
  assert.equal((overview.match(/<tr>/g)||[]).length,7);assert.match(html,/<div class="ratio-total-summary">[^]*?总资产（USD）/);assert.doesNotMatch(overview,/<tfoot>/);assert.match(overview,/PE\/VC<small class="ratio-overview-weights">[\d.]+%／0%[^]*?class="ratio-money-precise">490\.00/);assert.match(overview,/资产分类截至 2026-10-29/);assert.doesNotMatch(overview,/2026-10-30/);
- assert.match(html,/参考目标合计100%/);assert.match(html,/二级市场 · 持仓前五/);assert.doesNotMatch(html,/直接持仓前五/);assert.doesNotMatch(html,/DEF-OTHER/);assert.match(html,/不代表卖出指令/);assert.doesNotMatch(html,/NaN|Infinity|<details[^>]* open/);
+ assert.match(html,/参考目标合计100%/);assert.match(html,/对冲基金和常青基金的10%是上限：低于它时的正号只表示还有多少空间，不是要补足。/);assert.match(html,/二级市场 · 持仓前五/);assert.doesNotMatch(html,/直接持仓前五/);assert.doesNotMatch(html,/DEF-OTHER/);assert.match(html,/不代表卖出指令/);assert.doesNotMatch(html,/NaN|Infinity|<details[^>]* open/);
  const old=structuredClone(f.model);delete old.classificationSummary.assetAllocation;await f.ratio.validateModel(old);assert.match(f.ratio.render(old),/四类资产配置总览/);assert.doesNotMatch(f.ratio.render(old),/ratio-six-allocation/);
  const zero=sixAllocationFixture();for(const p of zero.classification.positions)if(p.sharesightCategory==='VC/PE')p.valueUSD=0;
  const z=await authenticated(t,zero);await z.ratio.validateModel(z.model);assert.match(z.ratio.render(z.model),/PE\/VC<small class="ratio-overview-weights">0\.00%／0%[^]*?class="ratio-money-precise">0\.00/);
