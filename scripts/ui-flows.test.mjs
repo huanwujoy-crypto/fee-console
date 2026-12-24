@@ -2210,12 +2210,15 @@ test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast an
   assert.equal(one.irr, two.own); assert.equal(one.rateOn, "2026-12-04"); for (const f of two.funds) assert.equal(one.funds.find(x => x.key === f.key).irr, f.own);
   assert.ok(Math.abs(one.funds.find(x => x.key === "E").irr) < 1e-9); assert.equal(one.funds.find(x => x.key === "F").irr, null);
   assert.ok(p.pevcView(one, { tab: "forecast" }).includes("都算到 2026-12-04，和「业绩对照」是同一个数") && !p.pevcView(one, { tab: "funds" }).includes("-99.0%"));
+  // A rate that rounds to nothing has no sign; any other loss keeps its own.
+  const rated = irr => p.pevcView({ ...one, funds: one.funds.map(f => f.key === "E" ? { ...f, irr } : f) }, { tab: "funds" });
+  assert.ok(rated(-0.0004).includes("年化 0.0%") && !rated(-0.0004).includes("-0.0%") && rated(-0.0123).includes("年化 -1.2%"));
   const noteCode = html.slice(html.indexOf("function pevcRateNoteMount(root){"), html.indexOf("function peExitMount(root){")), items = [1, 2, 3, 4, 5], title = { textContent: "" };
   const list = { children: items, querySelector: () => items.find(x => x.className) || null, append: x => items.push(x) }, root = { querySelector: () => ({ querySelector: x => x === "ol" ? list : title }) };
   const noteBox = { document: { createElement: () => ({}) }, pevcStored: () => 1, pevcCompareModel: () => null }; vm.createContext(noteBox); vm.runInContext(noteCode, noteBox);
   noteBox.pevcRateNoteMount(root); assert.equal(items.length, 5, "no figures, no line");
   noteBox.pevcCompareModel = () => ({ own: 0.1234, end: "2030-01-31" }); noteBox.pevcRateNoteMount(root); noteBox.pevcRateNoteMount(root);
-  assert.equal(items.length, 6); assert.equal(title.textContent, "收益率怎么读（6 条）"); assert.ok(items[5].textContent.includes("按现金流算约 12.3%（截至 2030-01-31）"));
+  assert.equal(items.length, 6); assert.equal(title.textContent, "收益率怎么读（6 条）"); assert.ok(items[5].textContent.includes("按现金流算约 12.3%（截至 2030-01-31）") && items[5].textContent.endsWith("差在派回来的钱：Sharesight 当它一直放着、不再增值，按现金流则从派回那天起不再计。"));
   assert.ok(html.includes("if(typeof pevcRateNoteMount==='function')pevcRateNoteMount(root);"));
   // Four views, one at a time; nothing it was given is drawn unescaped.
   assert.ok(p.pevcView(null).includes("还没有 PE/VC 的出资与分配资料"));
@@ -2263,6 +2266,9 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   const whole = { months, value, gain, payout, hedge: { value: hv, gain: hg, payout: flat(0) }, evergreen: { value: flat(500000), gain: flat(0), payout: flat(0) } };
   const raw = { asOf: "2025-01-31", bench, whole, funds: [{ key: "A", name: "a", flows: [["2023-01-31", 100, "c"]], nav: [] }] };
   const data = p.pevcClean(raw); assert.equal(data.whole.months.length, 26);
+  // asset-targets:2026-12 — the plan is kept to the page's own targets, so the two cannot drift apart.
+  const aims = Object.fromEntries([...html.match(/const ASSET_TARGETS=\{([^}]*)\}/)[1].matchAll(/'([^']+)':(\d+)/g)].map(x => [x[1], Number(x[2])]));
+  assert.deepEqual(plain(p.PLAN_LINE.shares), ["现金类", "对冲基金", "常青基金", "股票市场"].map(k => aims[k])); assert.equal(aims["PE/VC"] + aims["主题投资"], 0);
   for (const bad of [{ ...whole, months: months.slice(0, 12) }, { ...whole, value: value.slice(1) }, { ...whole, gain: gain.map(v => v + 0.5) }, { ...whole, hedge: null }, { ...whole, months: [...months].reverse() }, { ...whole, value: [0, ...value.slice(1)] }])
     assert.ok(!Object.hasOwn(p.pevcClean({ ...raw, whole: bad }), "whole"), "a malformed reading is left out and the rest is kept");
   assert.equal(p.pevcPlanModel(p.pevcClean({ ...raw, bench: undefined })), null); assert.equal(p.pevcPlanView(null), "");
@@ -2270,9 +2276,9 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   assert.equal(m.actual[0], m.plan[0]); assert.equal(m.indexA[0], 100); assert.deepEqual(plain(m.actual), value);
   // Month 1 of the actual: 6,000 earned on 1,000,000 with nothing added.
   assert.ok(Math.abs(m.indexA[1] - 100.6) < 1e-9); assert.equal(m.put[3] - m.put[2], 10000000 - 100000); assert.equal(m.put[1], -100000);
-  // Month 1 of the plan: a tenth at 3% a year, two tenths at 8% a year with the hedge tenth 1.5 points above its own mean, seven tenths up 1%.
+  // Month 1 of the plan: a twentieth at 3% a year, two tenths at 8% a year with the hedge tenth 1.5 points above its own mean, three quarters up 1%.
   const d = 31 / 365, cash = Math.pow(1.03, d) - 1, fund = Math.pow(1.08, d) - 1, mean = (13 * 0.02 - 12 * 0.01) / 25;
-  assert.ok(Math.abs(m.indexP[1] / 100 - 1 - (0.1 * cash + 0.1 * (fund + 0.02 - mean) + 0.1 * fund + 0.7 * 0.01)) < 1e-9);
+  assert.ok(Math.abs(m.indexP[1] / 100 - 1 - (0.05 * cash + 0.1 * (fund + 0.02 - mean) + 0.1 * fund + 0.75 * 0.01)) < 1e-9);
   assert.deepEqual(plain(m.fundMonths), [25, 0]);
   // The index fell 10% in month 5 against its trend: the plan's line shows it, the steady actual does not.
   assert.ok(m.indexP[5] < m.indexP[4] && m.fallP < -0.05 && m.fallA === 0 && m.swingP > m.swingA);
@@ -2282,13 +2288,14 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   const view = p.pevcPlanView(data);
   assert.ok(view.startsWith('<details class="ratio-shadow ratio-plan-line" open><summary>全部资产 对 计划组合（模拟）</summary>'));
   assert.equal((view.match(/data-trend-words=/g) || []).length, 26); assert.equal((view.match(/<polyline /g) || []).length, 2);
-  assert.ok(view.includes("现金类 10%（年 3%）＋对冲基金 10%＋常青基金 10%（各年 8%）＋标普 500 70%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（8 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
+  assert.ok(view.includes("现金类 5%（年 3%）＋对冲基金 10%＋常青基金 10%（各年 8%）＋标普 500 75%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（8 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
   assert.doesNotMatch(view, /NaN|undefined|Infinity/);
   // plan-read:v2 — the reading under the chart: four short lines, amounts in 万.
-  assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 标普 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万（当月 [+−]?[\d.,]+ 万） · 对标普 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少') && view.includes('下方柱：累计差额（实际−计划）') && !view.includes('下方柱：金额差额'));
+  assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 标普 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万（当月 [+−]?[\d.,]+ 万）\n　　　对标普 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少') && view.includes('下方柱：累计差额（实际−计划）') && !view.includes('下方柱：金额差额'));
   // plan-sp:v1 — the same money all in the S&P 500: its index is the benchmark's own, its amount takes the same flows.
   assert.ok(Math.abs(m.indexS[25] / 100 - bench[25][1] / bench[0][1]) < 1e-9 && m.spx.length === 26 && m.gapS === m.actual[25] - m.spx[25] && m.fallS < -0.05);
   assert.ok(view.includes('<small>标普 ') && view.includes('<small>对标普 '));
+  assert.ok(html.includes(".ratio-plan-line .ratio-gap-trend-chips>div{flex:1 1 auto}"), "a long amount widens its own box instead of being cut");
   // plan-hold:v1 — no year-end reset to the plan's shares.
   assert.ok(!block.includes("part=share.map(v=>v*all)") && block.includes("plan-hold:v1"));
   assert.ok(html.includes("if(typeof planLineMount==='function')planLineMount(root);") && html.includes("const card=root?.querySelector?.('section.ratio-compare');if(!card||card.querySelector('.ratio-plan-line'))return;"));
@@ -2311,6 +2318,8 @@ test("sides-view:v1 — 两面看 as a picture: a line for each side, a column f
   assert.deepEqual(plain(evergreen.asks), ["赚了钱", "账面跌得比标普少"]); assert.equal(evergreen.note, "每列一笔基金，满一年的共 3 笔"); assert.equal(evergreen.funds[0].marks.length, 2);
   // One column a fund, the furthest ahead first, in every line; each line says how many of those with an answer.
   const picture = c.sidesPicture(rates); sound(picture);
+  // The fund page's own rule for paragraphs is the stronger one, so these three name the page themselves.
+  assert.match(html, /#p-ratio \.sides-ask\{[^}]*font-size:13px;color:var\(--ink-1\)/); assert.match(html, /#p-ratio \.sides-card-say\{[^}]*font-size:15px;font-weight:600;color:var\(--ink-1\)/); assert.ok(html.includes("#p-ratio .sides-pic[data-sides-now] .sides-read{color:var(--ink-1)}"));
   assert.deepEqual([...picture.matchAll(/<p class="sides-ask"><span>([^<]+)<\/span><b>(\d+)<small> \/ (\d+) 笔/g)].map(m => m.slice(1).join(" ")), ["赚了钱 3 4", "跌得比标普少 2 3", "跑赢同风险基准 2 3", "跑赢标普 1 4"]);
   assert.deepEqual([...picture.matchAll(/<circle class="([a-z ]+)"/g)].map(m => m[1]), ["yes", "yes", "yes sold", "no", "yes", "none", "yes sold", "no", "yes", "none", "yes sold", "no"]);
   assert.deepEqual([...picture.matchAll(/<path class="([a-z ]+)"/g)].map(m => m[1]), ["up", "down", "down sold", "down"]);
