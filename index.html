@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.166">
+<meta name="fee-console-build" content="4.10.167">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -207,6 +207,10 @@ section.pane{display:none} section.pane.on{display:block}
 .evergreen-terms{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:4px 0 8px}.evergreen-terms div{min-width:0}.evergreen-terms dt{font-size:10px;color:var(--ink-2)}.evergreen-terms dd{margin:0;font-size:12px;overflow-wrap:anywhere}.evergreen-lot-plans li{display:flex;flex-direction:column;gap:2px;padding:6px 0 6px 10px;border-left:2px solid var(--grid);font-size:12px}.evergreen-lot-plans li+li{margin-top:6px}.evergreen-lot-plans strong{font-weight:600}.evergreen-lot-plans strong[data-status="locked"]{color:#c8553d}.evergreen-lot-plans strong[data-status="fee"]{color:#b07a16}.evergreen-lot-plans small{font-size:11px;color:var(--ink-2)}
 #p-ratio .evergreen-pack{margin-top:14px;border-top:1px solid var(--grid)}.evergreen-sheet input{font-size:16px}.evergreen-pack-text{width:100%;margin-top:8px;font:16px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--border);border-radius:9px;padding:8px;background:var(--surface-1);color:var(--ink-1);box-sizing:border-box}
 .evergreen-summary{font-size:13px;line-height:1.6;margin:0 0 6px}#p-ratio .evergreen-peers{margin:10px 0 0;border-top:1px solid var(--grid)}#p-ratio .evergreen-peers>summary{padding:10px 0 6px;font-size:13px;color:var(--series-1);cursor:pointer}#p-ratio .evergreen-peers table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;line-height:1.45;margin:4px 0}#p-ratio .evergreen-peers th,#p-ratio .evergreen-peers td{width:auto;padding:6px 5px;border:0;border-top:1px solid var(--grid);text-align:left;vertical-align:top;font-weight:400;color:var(--ink-1);overflow-wrap:anywhere;white-space:normal}#p-ratio .evergreen-peers thead th{border-top:0;font-weight:600}#p-ratio .evergreen-peers tr>th:first-child{width:21%;color:var(--ink-2)}#p-ratio .evergreen-peers [data-own="true"]{background:rgba(127,127,127,.1)}#p-ratio .evergreen-compare-risk th:nth-child(2){width:13%}#p-ratio .evergreen-compare-risk th:nth-child(3){width:14%}#p-ratio .evergreen-compare-risk th:nth-child(4){width:30%}.fund-hurdle-whole{gap:0;border:1px solid var(--border);border-radius:10px;padding:2px 10px}.fund-hurdle-whole>div{border:0;border-top:1px solid var(--border);border-radius:0;padding:7px 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px}.fund-hurdle-whole>div:first-child{border-top:0}.fund-hurdle-whole span{font-size:12px}.fund-hurdle-whole b{font-size:14px;text-align:right}.fund-hurdle-whole small{flex-basis:100%}.evergreen-group{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--ink-2);margin:14px 0 2px;padding:0 0 4px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}.evergreen-list>.evergreen-group:first-child{margin-top:4px}.fund-actual-table th:first-child,.fund-actual-table td:first-child{width:auto}.fund-actual-table th:not(:first-child){width:21%}.fund-actual-table td b{font-weight:600}.ratio-shadow-moved{font-size:12px;color:var(--ink-2);margin:8px 0 0}.evergreen-sheet h4{font-size:11px;font-weight:600;color:var(--ink-2);margin:12px 0 4px}.evergreen-mix,.evergreen-updates,.evergreen-links,.evergreen-reading{list-style:none;margin:0;padding:0}.evergreen-lessons-lead{font-size:13px;line-height:1.55;margin:2px 0 10px}.evergreen-lessons h4{font-size:12px;font-weight:600;color:var(--ink-2);margin:12px 0 4px}.evergreen-lessons-bars>div{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:12px;padding:3px 0}.evergreen-lessons-bars>div>span:first-child{min-width:0;overflow-wrap:anywhere}.evergreen-lessons-bars b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}.evergreen-lessons-bars .evergreen-mix-track i{background:var(--ink-2)}.evergreen-lessons-bars [data-own] .evergreen-mix-track i{background:var(--series-1)}.evergreen-lessons-bars [data-own]>span:first-child,.evergreen-lessons-bars [data-own] b{font-weight:600}.evergreen-lessons-list,.evergreen-lessons-open{list-style:none;margin:0;padding:0}.evergreen-lessons-list li{padding:9px 0;border-top:1px solid var(--grid)}.evergreen-lessons-list li>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.evergreen-lessons-list strong{font-size:13px;font-weight:600;min-width:0}.evergreen-lessons-list i{flex:none;font-style:normal;font-size:11px;border-radius:999px;padding:1px 8px;border:1px solid var(--border);color:var(--ink-2)}.evergreen-lessons-list [data-mark=yes] i{color:var(--good-text);border-color:currentColor}.evergreen-lessons-list [data-mark=no] i{color:var(--critical);border-color:currentColor}.evergreen-lessons-list p{display:grid;grid-template-columns:30px minmax(0,1fr);gap:6px;font-size:12px;line-height:1.5;margin:4px 0 0}.evergreen-lessons-list p span{font-size:11px;color:var(--ink-2)}.evergreen-lessons-open li{font-size:12px;line-height:1.5;padding:3px 0 3px 12px;position:relative}.evergreen-lessons-open li::before{content:'?';position:absolute;left:0;color:var(--ink-2)}.evergreen-lessons-sources li::before{content:'·'}.evergreen-lessons-who{margin:8px 0 2px}.evergreen-lessons-who>summary{font-size:12px;line-height:32px;cursor:pointer;color:var(--ink-2)}.evergreen-lessons-list small{flex:none;max-width:55%;text-align:right;font-size:11px;color:var(--ink-2)}.evergreen-mix li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:12px;padding:3px 0}.evergreen-mix li>span:first-child{min-width:0;overflow-wrap:anywhere}.evergreen-mix-track{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.evergreen-mix-track i{display:block;height:100%;background:var(--series-1);border-radius:3px}.evergreen-mix b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.sides h3{font-size:13px;font-weight:600;color:var(--ink-2);margin:10px 0 6px}.sides-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px;max-width:460px}.sides-two>div{border:1px solid var(--border);border-top:3px solid var(--good-text);border-radius:12px;padding:8px 11px 10px;background:var(--surface-1)}.sides-two>[data-side=bad]{border-top-color:var(--critical)}.sides-two small{display:block;font-size:12px;color:var(--ink-2);margin-bottom:2px}.sides-two strong{display:block;font-size:16px;line-height:1.4;font-weight:650}.sides-two strong span{display:inline-block}.sides-pic{max-width:460px}.sides-cap{font-size:12px;color:var(--ink-2);margin:0 0 2px;line-height:1.5}.sides-ask{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;margin:8px 0 3px;line-height:1.4}.sides-ask b{font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}.sides-ask small{font-size:12px;font-weight:400;color:var(--ink-2)}.sides-pic svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:pointer;-webkit-user-select:none;user-select:none}.sides-pic .yes,.sides-pic .up{fill:var(--good-text)}.sides-pic .down{fill:var(--critical)}.sides-pic .no{fill:none;stroke:var(--ink-muted);stroke-width:1.2}.sides-pic .none{fill:var(--axis)}.sides-pic .sold{opacity:.4}.sides-pic .zero{stroke:var(--ink-2);stroke-width:1.2}.sides-pic text{font-size:10px;fill:var(--ink-2)}.sides-pic .hit{fill:transparent}.sides-pic .band{fill:var(--series-1);opacity:.2}.sides-read{font-size:12px;line-height:1.5;margin:6px 0 0;min-height:36px;white-space:pre-line;color:var(--ink-2);font-variant-numeric:tabular-nums}.sides-pic[data-sides-now] .sides-read{color:var(--ink-1)}.sides-pic[data-sides-now] .sides-read::first-line{font-weight:600}
+.sides-strip{display:inline-flex;gap:3px;vertical-align:-3px;margin-left:8px}.sides-icon{width:16px;height:16px;flex:none;display:block}.sides-icon .disc{fill:var(--ink-2)}.sides-icon .ring{fill:none;stroke:var(--ink-2);stroke-width:1.6}.sides-icon .cut{fill:none;stroke:var(--surface-1);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.sides-icon[data-mark=yes] .disc{fill:var(--good-text)}.sides-icon[data-mark=no] .disc{fill:var(--critical)}.sides-lane{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-top:1px solid var(--grid)}.sides-lane-name{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;line-height:32px;white-space:nowrap}.sides-chips,.sides-foot{display:flex;flex-wrap:wrap;gap:6px}.sides-chips button,.sides-foot button{font:inherit;font-size:13px;color:var(--ink-1);background:var(--chip);border:1px solid transparent;border-radius:999px;padding:5px 11px;min-height:32px;cursor:pointer;text-align:left}.sides-chips button[aria-expanded=true],.sides-foot button[aria-expanded=true]{border-color:var(--series-1);font-weight:600}.sides-chips>span{font-size:12px;color:var(--ink-2);line-height:32px}.sides-foot{border-top:1px solid var(--grid);padding:10px 0 8px}.sides-foot button{font-size:12px;color:var(--ink-2)}
+.sides-card{border:1px solid var(--border);border-radius:12px;background:var(--surface-1);padding:11px 12px 6px;margin:0 0 10px}.sides-card[hidden]{display:none}.sides-card-say{display:flex;gap:7px;align-items:flex-start;font-size:15px;font-weight:600;line-height:1.4;margin:0 0 8px}.sides-card-say .sides-icon{margin-top:3px}.sides-small{display:grid;grid-template-columns:minmax(0,96px) minmax(0,1fr) auto;gap:7px 8px;align-items:center;font-size:12px}.sides-small[data-dots]{grid-template-columns:minmax(0,56px) minmax(0,1fr) auto}.sides-small>h5,.sides-small>.sides-line{grid-column:1/-1}.sides-small h5{font-size:12px;font-weight:400;line-height:1.45;color:var(--ink-2);margin:0}.sides-bar+h5{margin-top:5px}.sides-bar,.sides-tally{display:contents}.sides-bar b,.sides-tally b{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;text-align:right;min-width:40px}.sides-tally small{font-weight:400;font-size:12px;color:var(--ink-2)}.sides-track{display:block;height:12px;position:relative}.sides-track i{position:absolute;top:0;height:12px;border-radius:0 4px 4px 0;background:var(--ink-muted)}.sides-track i[data-below]{border-radius:4px 0 0 4px}.sides-bar[data-own] .sides-track i{background:var(--series-1)}.sides-track u{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink-2)}.sides-dots{display:block;min-width:0}.sides-dots svg{display:block;width:100%;height:auto}.sides-dots .off{fill:none;stroke:var(--ink-muted);stroke-width:1.1}.sides-dots .on{fill:var(--series-1)}.sides-line{position:relative;padding:26px 6px 0}.sides-rail{display:block;position:relative;height:4px;border-radius:2px;background:var(--grid);margin:4px 0}.sides-rail i{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;background:var(--ink-2);transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--surface-1)}.sides-rail i[data-own]{width:13px;height:13px;background:var(--series-1)}.sides-line p{position:absolute;top:0;left:6px;right:6px;margin:0}.sides-line b{position:absolute;transform:translateX(-50%);font-size:12px;line-height:16px;font-weight:600;white-space:nowrap}.sides-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin-top:6px}
+#p-ratio .sides-more{margin:0;padding:0}#p-ratio .sides-more>summary{font-size:12px;color:var(--ink-2);cursor:pointer;line-height:32px;padding:0;margin:0}.sides-more p,.sides-sum{font-size:12px;line-height:1.6;margin:4px 0}.sides-more p b,.sides-sum b{font-weight:600;color:var(--ink-2);margin-right:6px}#p-ratio .sides-who{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}#p-ratio .sides-who th,#p-ratio .sides-who td{text-align:left;vertical-align:top;padding:7px 6px 7px 0;border-top:1px solid var(--grid);border-bottom:0;line-height:1.45;font-weight:400;font-size:12px;white-space:normal}#p-ratio .sides-who thead th{border-top:0;color:var(--ink-2);padding-top:0}#p-ratio .sides-who tbody th{font-weight:600}#p-ratio .sides-who th:first-child{width:17%;padding-left:4px}#p-ratio .sides-who [data-own] th,#p-ratio .sides-who [data-own] td{background:var(--chip)}
 .evergreen-updates li{display:flex;flex-direction:column;gap:2px;padding:6px 0 6px 10px;border-left:2px solid var(--grid);font-size:12px;line-height:1.55}.evergreen-updates li+li{margin-top:6px}.evergreen-updates b{font-weight:600;font-variant-numeric:tabular-nums}.evergreen-updates small,.evergreen-reading small{font-size:11px;color:var(--ink-2)}.evergreen-links li{padding:2px 0}.evergreen-links a,.evergreen-reading a{display:inline-block;padding:6px 0;font-size:13px;color:var(--series-1);text-decoration:underline;overflow-wrap:anywhere}
 .evergreen-reading li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--grid)}.evergreen-reading a{font-weight:600;padding:2px 0}.evergreen-reading p{font-size:12px;line-height:1.55;margin:2px 0}.evergreen-tags{display:flex;flex-wrap:wrap;gap:4px}.evergreen-tags i{font-style:normal;font-size:10px;padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--ink-2)}
 .evergreen-sub,.evergreen-meta{font-size:12px;color:var(--ink-2);line-height:1.6;margin:4px 0}.evergreen-filter{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;scrollbar-width:none}.evergreen-filter button,.evergreen-states button{flex:none;font:inherit;font-size:12px;color:var(--ink-2);background:var(--chip);border:1px solid transparent;border-radius:999px;padding:6px 12px;min-height:32px;cursor:pointer}.evergreen-filter button[aria-pressed="true"],.evergreen-states button[aria-pressed="true"]{color:var(--ink-1);border-color:var(--series-1);font-weight:600}
@@ -1222,7 +1226,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.166";
+const UI_VERSION_LABEL=" · v4.10.167";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4230,21 +4234,32 @@ function evergreenReading(){return evergreenReadingClean(evergreenStored(EVERGRE
 // owner's own holdings have shown: one short list for each class. The words, the marks and the bars all arrive in the
 // pack, written by hand and dated; the page lays them out and judges nothing. Not advice.
 // third-side:v1 (owner request 2026-12-24) — PE/VC is the third class, named as the comparison part names it.
+// sides-view:v1 (owner request 2026-12-24) — optional short words beside the full ones: a line for each side, a name and a
+// line for each claim, and a small picture behind it (bars, so many out of so many, or places on a line).
+function evergreenLessonsPic(p){
+  const whole=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi,rows=a=>Array.isArray(a)?a:[],title=evergreenText(p?.title,30);
+  const bars=rows(p?.rows).map(r=>{const label=evergreenText(r?.label,16),text=evergreenText(r?.text,10);return text?{label,text,width:whole(r.width,-100,100)?r.width:0,own:r.own===true}:{label};}).filter(r=>r.label).slice(0,6);
+  const dots=rows(p?.dots).filter(r=>whole(r?.of,1,40)&&whole(r?.hit,0,r.of)).map(r=>({label:evergreenText(r.label,16),hit:r.hit,of:r.of})).filter(r=>r.label).slice(0,4);
+  const at=rows(p?.line?.at).filter(a=>whole(a?.x,0,100)).map(a=>({x:a.x,text:evergreenText(a.text,12),own:a.own===true})).slice(0,4);
+  return bars.some(r=>r.text)?{title,rows:bars}:dots.length?{title,dots}:at.length?{title,line:{from:evergreenText(p.line.from,12),to:evergreenText(p.line.to,12),at}}:null;
+}
 function evergreenLessonsClean(list){
-  const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';
-  return (Array.isArray(list)?list:[]).map(x=>({cls:['常青基金','对冲基金','PE/VC'].includes(x?.cls)?x.cls:'',asOf:day(x?.asOf),lead:evergreenText(x?.lead,90),
-    points:(Array.isArray(x?.points)?x.points:[]).map(q=>({claim:evergreenText(q?.claim,24),mark:['yes','half','no'].includes(q?.mark)?q.mark:'half',general:evergreenText(q?.general,110),ours:evergreenText(q?.ours,110)})).filter(q=>q.claim&&(q.general||q.ours)).slice(0,8),
+  const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'',short=(from,...keys)=>Object.fromEntries(keys.map(([k,max])=>[k,evergreenText(from?.[k],max)]).filter(([,v])=>v));
+  return (Array.isArray(list)?list:[]).map(x=>({cls:['常青基金','对冲基金','PE/VC'].includes(x?.cls)?x.cls:'',asOf:day(x?.asOf),lead:evergreenText(x?.lead,90),...(evergreenText(x?.good,18)&&evergreenText(x?.bad,18)?{good:evergreenText(x.good,18),bad:evergreenText(x.bad,18)}:{}),
+    points:(Array.isArray(x?.points)?x.points:[]).map(q=>({claim:evergreenText(q?.claim,24),mark:['yes','half','no'].includes(q?.mark)?q.mark:'half',general:evergreenText(q?.general,110),ours:evergreenText(q?.ours,110),...short(q,['tag',10],['say',24]),...(evergreenLessonsPic(q?.pic)?{pic:evergreenLessonsPic(q.pic)}:{})})).filter(q=>q.claim&&(q.general||q.ours)).slice(0,8),
     barsTitle:evergreenText(x?.barsTitle,50),bars:(Array.isArray(x?.bars)?x.bars:[]).map(b=>({label:evergreenText(b?.label,24),text:evergreenText(b?.text,12),width:Number.isInteger(b?.width)&&b.width>=0&&b.width<=100?b.width:0,own:b?.own===true})).filter(b=>b.label&&b.text).slice(0,6),
     // who-buys:v1 (owner request 2026-12-08) — the kinds of investor that hold these funds: what each is after, what it
     // has that makes the aim reachable, and how it turned out; and the studies the list leans on, by name.
-    who:(Array.isArray(x?.who)?x.who:[]).map(w=>({name:evergreenText(w?.name,20),share:evergreenText(w?.share,50),aim:evergreenText(w?.aim,110),edge:evergreenText(w?.edge,110),result:evergreenText(w?.result,110)})).filter(w=>w.name&&(w.aim||w.edge||w.result)).slice(0,4),
+    who:(Array.isArray(x?.who)?x.who:[]).map(w=>({name:evergreenText(w?.name,20),share:evergreenText(w?.share,50),aim:evergreenText(w?.aim,110),edge:evergreenText(w?.edge,110),result:evergreenText(w?.result,110),...short(w,['tag',6],['aimTag',12],['edgeTag',12],['resultTag',12]),...(w?.own===true?{own:true}:{})})).filter(w=>w.name&&(w.aim||w.edge||w.result)).slice(0,4),
     sources:(Array.isArray(x?.sources)?x.sources:[]).map(t=>evergreenText(t,70)).filter(Boolean).slice(0,8),
     open:(Array.isArray(x?.open)?x.open:[]).map(t=>evergreenText(t,90)).filter(Boolean).slice(0,4)})).filter(x=>x.cls&&x.points.length).slice(0,3);
 }
 function evergreenLessons(){return evergreenLessonsClean(evergreenStored(EVERGREEN_LESSONS_KEY,[]));}
-function evergreenLessonsView(list,cls,open){
+function evergreenLessonsView(list,cls,open,picture){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const x=(Array.isArray(list)?list:[]).find(l=>l&&l.cls===cls);if(!x)return '';
+  // sides-view:v1 — a list with the short words is shown as a picture; one written before them reads as it always did.
+  if(x.good&&x.bad&&typeof sidesView==='function')return sidesView(x,open,picture||'');
   const MARK={yes:'数据支持',half:'一半',no:'数据不支持'},count=k=>x.points.filter(q=>q.mark===k).length;
   return '<details class="fund-actual-list evergreen-lessons"'+(open?' open':'')+'><summary>两面看 · '+x.points.length+' 个说法：'+count('yes')+' 支持 · '+count('half')+' 一半 · '+count('no')+' 不支持</summary>'
     +(x.lead?'<p class="evergreen-lessons-lead">'+e(x.lead)+'</p>':'')
@@ -4840,7 +4855,7 @@ function pevcCompareSource(data){
     +rows.map(f=>'<tr><td>'+e(f.short)+'<small>'+e(f.account)+(f.account?' · ':'')+'首次出资 '+e(f.from.slice(0,7))+'</small><small>投入 '+usd(f.paid)+' · 收回 '+usd(f.back)+(f.valued?' · 估值 '+e(f.valued.slice(0,7)):'')+'</small></td><td>'+usd(f.nav)+'</td><td>'+usd(f.shadow)+'</td>'+gap(f.gap)+'</tr>').join('')
     +'</tbody><tfoot><tr><td>合计</td><td>'+usd(m.nav)+'</td><td>'+usd(m.shadow)+'</td>'+gap(m.gap)+'</tr></tfoot></table>';
   const noteHtml='<details class="fold-note"><summary>怎么读（8 条）</summary>'+notes([['怎么算','每笔出资当天，把同样的钱买进标普；每笔分配当天，从标普里取出同样的钱。差额＝基金现值−标普那边剩下的钱。'],['标普','含股息，取月末数，月中的日子按比例估；算到 '+e(m.end)+'，随资料包每周更新，不是每天。'],['年化','两边都算到同一天。基金估值之后的日子按没涨没跌算。「回款」页的年化是同一个数。'],['投标普为负','收回的钱已经超过标普那边能给的，这时没有“投标普年化”。'],['与总览不同','「资产配置 → 总览」里 PE/VC 的收益率是 Sharesight 给的数，算法不同，通常低一些。这里的两个年化用同一种算法，为的是相减有意义；不要拿总览的数去和“投标普年化”比。'],['与「另列」不同','「资产配置」里的「另列」算整个账户（含非 PE/VC 的持仓和已清仓的产品），派息收到后不再增值、标普那边也不取出，所以落后得更多。这里只算 PE/VC 基金。'],['没有的','回撤和波动（估值次数太少，算出来偏小）、同风险基准（估不出可靠的跟随程度）。'],['注意','估值由基金管理人给出且滞后；这是工具读数，不是投资建议。']])+'</details>';
-  return {cls:'PE/VC',ratesHtml,gapHtml,noteHtml,trendHtml:'',soldHtml:'',risks:[],returns:[]};
+  return {cls:'PE/VC',ratesHtml,gapHtml,noteHtml,trendHtml:'',soldHtml:'',risks:[],returns:[],sides:typeof sidesFromPevc==='function'?sidesFromPevc(m):null};
 }
 // plan-line:v1 (owner request 2026-12-16) — everything that is held, beside the same money kept to the owner's plan:
 // a tenth in cash at 3% a year, a tenth each in hedge funds and evergreen funds at 8% a year, seven tenths in the
@@ -4932,6 +4947,119 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function')
   },true);
 }
 /* pevc-desk:v1:end */
+/* sides-view:v1:start */
+// sides-view:v1 (owner request 2026-12-24) — 两面看 made to be seen rather than read. First one short line for each side;
+// then one picture with a column for every fund, the furthest ahead of the S&P 500 at the left, so one fund can be
+// followed down the questions; then the claims, sorted by how well they stand. A tap on a column names its fund, a tap on
+// a claim opens one line and one small picture, and the full words are one tap further. The picture is worked out from
+// the very rows the tables under it list and moves with them; the words come in the pack and are only laid out. Not advice.
+const SIDES_MARKS=[['yes','站得住'],['half','对一半'],['no','站不住']],SIDES_FALL_MONTHS=6;
+let _sidesOpen='';
+function sidesText(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// A tick, a half-filled ring, a cross: told apart by shape first, by colour second.
+function sidesIcon(mark){
+  const body=mark==='yes'?'<circle class="disc" cx="8" cy="8" r="7.5"/><path class="cut" d="M4.6 8.4l2.4 2.4 4.5-5.1"/>'
+    :mark==='no'?'<circle class="disc" cx="8" cy="8" r="7.5"/><path class="cut" d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2"/>'
+    :'<circle class="ring" cx="8" cy="8" r="6.6"/><path class="disc" d="M8 1.4a6.6 6.6 0 0 0 0 13.2z"/>';
+  return '<svg class="sides-icon" data-mark="'+(mark==='yes'||mark==='no'?mark:'half')+'" viewBox="0 0 16 16" aria-hidden="true">'+body+'</svg>';
+}
+// Evergreen and hedge funds: the purchases held a year or more, exactly those the tables list one by one, by the points a
+// year each is ahead of the S&P 500 or behind it. A fall is compared only over half a year of month-end values or more.
+function sidesFromRates(m){
+  const hedge=m.cls==='对冲基金',rows=[...m.held,...m.sold],pct=v=>{const t=Math.abs(v).toFixed(1);return (v<0&&Number(t)>0?'−':'')+t+'%';};
+  const fell=r=>typeof r.draw==='number'&&typeof r.spyDraw==='number'&&r.steps>=SIDES_FALL_MONTHS?r.draw>=r.spyDraw:null;
+  return {unit:'笔',note:'每列一笔基金，满一年的共 '+rows.length+' 笔'+(m.sold.length?'；淡的是已清仓的':''),asks:['赚了钱',hedge?'跌得比标普少':'账面跌得比标普少',...(hedge?['跑赢同风险基准']:[])],
+    funds:rows.map(r=>{const gap=r.own-r.spy,far='每年'+(gap>=0?'多 ':'少 ')+Math.abs(gap).toFixed(1)+' 点';
+      return {name:r.name,sold:!r.held,gap,far,marks:[r.own>=0,fell(r),...(hedge?[r.gap===null?null:r.gap>=0]:[])],words:r.name+(r.held?'':'（已清仓）')+' · '+r.from.slice(0,7)+' 起\n年化 '+pct(r.own)+'，标普 '+pct(r.spy)+'，'+far};})};
+}
+// PE/VC: every fund, by the money it is ahead of the same money in the S&P 500 or behind it.
+function sidesFromPevc(m){
+  const wan=c=>pevcWan(Math.abs(c));
+  return {unit:'只',note:'每列一只基金，共 '+m.funds.length+' 只，算到 '+m.end.slice(5),asks:['账面没亏本','本金已收回'],tall:true,
+    funds:m.funds.map(f=>{const far=(f.gap>=0?'多 ':'少 ')+wan(f.gap);
+      return {name:f.short,sold:false,gap:f.gap,far,marks:[f.back+f.nav>=f.paid,f.back>=f.paid],words:f.short+' · '+f.from.slice(0,7)+' 起\n投 '+wan(f.paid)+'，收回 '+wan(f.back)+'，现值 '+wan(f.nav)+'，比标普'+far};})};
+}
+// Each question is a line of dots over the same columns: filled for yes, hollow for no, a speck where nothing is known.
+// The last question is how far each fund is above the S&P 500 or below it.
+function sidesPicture(p){
+  const n=p&&Array.isArray(p.funds)?p.funds.length:0;if(n<3)return '';
+  const e=sidesText,W=340,step=W/n,r=Math.min(5,step*0.39),wide=Math.min(15,step-2),q=v=>(Math.round(v*100)/100).toString(),X=i=>step*(i+0.5);
+  const funds=[...p.funds].sort((a,b)=>b.gap-a.gap||(a.name<b.name?-1:a.name>b.name?1:0));
+  const band=h=>'<rect class="band" data-sides-band x="0" y="0" width="'+q(step)+'" height="'+h+'" rx="3" visibility="hidden"/>';
+  const area=h=>'<rect class="hit" x="0" y="0" width="'+W+'" height="'+h+'"/>';
+  const ask=(words,hit,of)=>'<p class="sides-ask"><span>'+e(words)+'</span><b>'+hit+'<small> / '+of+' '+p.unit+'</small></b></p>';
+  const lines=p.asks.map((words,k)=>{
+    const marks=funds.map(f=>f.marks[k]),known=marks.filter(v=>v!==null).length,hit=marks.filter(v=>v===true).length,H=14;
+    return ask(words,hit,known)+'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+e(words+'：'+known+' '+p.unit+'里 '+hit+' '+p.unit)+'">'+band(H)
+      +marks.map((v,i)=>'<circle class="'+(v===null?'none':v?'yes':'no')+(funds[i].sold&&v!==null?' sold':'')+'" cx="'+q(X(i))+'" cy="'+H/2+'" r="'+(v===null?'1.3':q(v?r:r-0.6))+'"/>').join('')+area(H)+'</svg>';
+  }).join('');
+  const H=p.tall?120:100,T=2,hi=Math.max(0,funds[0].gap),lo=Math.min(0,funds[n-1].gap),zero=Math.max(13,T+(H-T-2)*hi/(hi-lo||1)),ahead=funds.filter(f=>f.gap>=0).length;
+  const scale=Math.min(hi>0?(zero-T)/hi:Infinity,lo<0?(H-2-zero)/-lo:Infinity),tall=f=>Math.max(1.6,f.gap?Math.abs(f.gap)*scale:0);
+  const bar=(f,i)=>{const up=f.gap>=0,h=tall(f),k=Math.min(3,h,wide/2),s=up?-1:1,y=zero+s*0.6;
+    return '<path class="'+(up?'up':'down')+(f.sold?' sold':'')+'" d="M'+q(X(i)-wide/2)+' '+q(y)+'v'+q(s*(h-k))+'q0 '+q(s*k)+' '+q(k)+' '+q(s*k)+'h'+q(wide-2*k)+'q'+q(k)+' 0 '+q(k)+' '+q(-s*k)+'v'+q(-s*(h-k))+'z"/>';};
+  return '<div class="sides-pic" data-sides-words="'+e(JSON.stringify(funds.map(f=>f.words)))+'"><p class="sides-cap">'+e(p.note)+'</p>'+lines
+    +ask('跑赢标普',ahead,n)+'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+e('跑赢标普：'+n+' '+p.unit+'里 '+ahead+' '+p.unit+'；最好的'+funds[0].far+'，最差的'+funds[n-1].far)+'">'+band(H)+funds.map(bar).join('')
+    +'<line class="zero" x1="0" x2="'+W+'" y1="'+q(zero)+'" y2="'+q(zero)+'"/>'+(funds[n-1].gap<0?'<text x="'+W+'" y="'+q(zero-4)+'" text-anchor="end">标普</text>':'')+area(H)+'</svg>'
+    +'<p class="sides-read" data-sides-read>点一下或左右滑，看是哪'+p.unit+'</p></div>';
+}
+// The small picture behind one claim: bars, where 100 fills the line and nought moves in when some fall below it (a row
+// without a figure heads the rows under it); so many dots out of so many; or places along a line.
+function sidesSmall(p){
+  if(!p)return '';
+  const e=sidesText,head=t=>t?'<h5>'+e(t)+'</h5>':'',title=head(p.title);
+  if(p.rows){
+    const lo=Math.min(0,...p.rows.map(r=>r.width||0)),part=v=>(Math.round(v*1000/(100-lo))/10)+'%';
+    return '<div class="sides-small">'+title+p.rows.map(r=>r.text?'<div class="sides-bar"'+(r.own?' data-own="true"':'')+'><span>'+e(r.label)+'</span><span class="sides-track"><i'+(r.width<0?' data-below="true"':'')+' style="left:'+part(Math.min(r.width,0)-lo)+';width:'+part(Math.abs(r.width))+'"></i>'+(lo<0?'<u style="left:'+part(-lo)+'"></u>':'')+'</span><b>'+e(r.text)+'</b></div>':head(r.label)).join('')+'</div>';
+  }
+  if(p.dots){
+    const wide=12*Math.max(...p.dots.map(r=>r.of)),dots=r=>Array.from({length:r.of},(_,i)=>'<circle class="'+(i<r.hit?'on':'off')+'" cx="'+(12*i+6)+'" cy="6" r="'+(i<r.hit?4.5:4)+'"/>').join('');
+    return '<div class="sides-small" data-dots="true">'+title+p.dots.map(r=>'<div class="sides-tally"><span>'+e(r.label)+'</span><span class="sides-dots"><svg viewBox="0 0 '+wide+' 12" style="max-width:'+wide+'px" aria-hidden="true">'+dots(r)+'</svg></span><b>'+r.hit+'<small> / '+r.of+'</small></b></div>').join('')+'</div>';
+  }
+  if(p.line)return '<div class="sides-small">'+title+'<div class="sides-line"><p>'+p.line.at.filter(a=>a.text).map(a=>'<b style="left:'+a.x+'%">'+e(a.text)+'</b>').join('')+'</p><span class="sides-rail">'+p.line.at.map(a=>'<i'+(a.own?' data-own="true"':'')+' style="left:'+a.x+'%"></i>').join('')+'</span><span class="sides-ends"><span>'+e(p.line.from)+'</span><span>'+e(p.line.to)+'</span></span></div></div>';
+  return '';
+}
+function sidesView(x,open,picture){
+  const e=sidesText,of=k=>x.points.map((q,i)=>[q,i]).filter(([q])=>q.mark===k),on=id=>_sidesOpen===x.cls+'|'+id,keep=t=>(String(t).match(/[^，；]+[，；]?/g)||[]).map(k=>'<span>'+e(k)+'</span>').join('');
+  const button=(id,words)=>'<button type="button" data-sides-open="'+id+'" aria-expanded="'+String(on(id))+'">'+e(words)+'</button>',panel=(id,body)=>'<div class="sides-card" data-sides-card="'+id+'"'+(on(id)?'':' hidden')+'>'+body+'</div>';
+  const more=(title,rows)=>'<details class="sides-more"><summary>'+title+'</summary>'+rows.filter(([,v])=>v).map(([k,v])=>'<p><b>'+e(k)+'</b>'+e(v)+'</p>').join('')+'</details>';
+  // The list's own bars, all about returns, stand behind its first claim, which is about returns too.
+  const pictured=(q,i)=>q.pic||(i===0&&x.bars.length?{title:x.barsTitle,rows:x.bars}:null);
+  const claim=([q,i])=>panel('c'+i,'<p class="sides-card-say">'+sidesIcon(q.mark)+'<span>'+e(q.say||q.claim)+'</span></p>'+sidesSmall(pictured(q,i))+more('研究怎么说，我们的记录',[['研究',q.general],['我们',q.ours]]));
+  const lane=([k,name])=>{const list=of(k);return '<div class="sides-lane"><span class="sides-lane-name">'+sidesIcon(k)+name+'</span><div class="sides-chips">'+(list.map(([q,i])=>button('c'+i,q.tag||q.claim)).join('')||'<span>没有</span>')+'</div></div>'+list.map(claim).join('');};
+  const who=x.who.length?panel('who','<table class="sides-who"><thead><tr><th>谁</th><th>图什么</th><th>凭什么</th><th>结果</th></tr></thead><tbody>'+x.who.map(w=>'<tr'+(w.own?' data-own="true"':'')+'><th scope="row">'+e(w.tag||w.name)+'</th><td>'+e(w.aimTag||'-')+'</td><td>'+e(w.edgeTag||'-')+'</td><td>'+e(w.resultTag||'-')+'</td></tr>').join('')+'</tbody></table>'
+    +x.who.map(w=>more(e(w.name)+(w.share?' · '+e(w.share):''),[['目标',w.aim],['条件',w.edge],['结果',w.result]])).join('')):'';
+  const list=(id,rows,cls)=>rows.length?panel(id,'<ul class="evergreen-lessons-open'+cls+'">'+rows.map(t=>'<li>'+e(t)+'</li>').join('')+'</ul>'):'';
+  const foot=[['who','谁在买',x.who.length],['ask','还没有答案 '+x.open.length,x.open.length],['src','依据 '+x.sources.length,x.sources.length]].filter(m=>m[2]).map(([id,words])=>button(id,words)).join('');
+  return '<section class="sides" data-sides-class="'+e(x.cls)+'"><h3>两面看</h3><div class="sides-two"><div data-side="good"><small>好的一面</small><strong>'+keep(x.good)+'</strong></div><div data-side="bad"><small>另一面</small><strong>'+keep(x.bad)+'</strong></div></div>'+picture
+    +'<details class="fund-actual-list evergreen-lessons"'+(open?' open':'')+'><summary>常听到的 '+x.points.length+' 个说法<span class="sides-strip" role="img" aria-label="'+SIDES_MARKS.map(([k,name])=>of(k).length+' 个'+name).join('，')+'">'+SIDES_MARKS.map(([k])=>of(k).map(()=>sidesIcon(k)).join('')).join('')+'</span></summary>'
+    +SIDES_MARKS.map(lane).join('')+(foot?'<div class="sides-foot">'+foot+'</div>':'')+who+list('ask',x.open,'')+list('src',x.sources,' evergreen-lessons-sources')
+    +(x.lead?'<p class="sides-sum"><b>总的来说</b>'+e(x.lead)+'</p>':'')
+    +'<p class="evergreen-meta">说法为人工整理'+(x.asOf?'（'+e(x.asOf)+'）':'')+'，不随数据更新；「研究」指公开研究的常见结论。不构成投资建议。</p></details></section>';
+}
+// A tap on a picture, or a finger or a mouse moved along it, names the column it is over and marks that fund in every line.
+function sidesPick(event){
+  const svg=event.target?.closest?.('.sides-pic svg'),pic=svg?.closest?.('.sides-pic');if(!pic)return false;
+  let words=[];try{words=JSON.parse(pic.getAttribute('data-sides-words')||'[]');}catch{}
+  const box=svg.getBoundingClientRect(),n=words.length;if(!n||!(box.width>0))return true;
+  const i=Math.min(n-1,Math.max(0,Math.floor((event.clientX-box.left)/box.width*n)));if(pic.getAttribute('data-sides-now')===String(i))return true;
+  pic.setAttribute('data-sides-now',String(i));const read=pic.querySelector('[data-sides-read]');if(read)read.textContent=words[i];
+  for(const band of pic.querySelectorAll('[data-sides-band]')){band.setAttribute('x',String(Number(band.getAttribute('width'))*i));band.setAttribute('visibility','visible');}
+  return true;
+}
+// One card open at a time; what is opened stays open when the page is drawn again.
+function sidesToggle(event){
+  const button=event.target?.closest?.('[data-sides-open]'),root=button?.closest?.('.sides');if(!root)return false;
+  const id=button.getAttribute('data-sides-open'),was=button.getAttribute('aria-expanded')==='true';_sidesOpen=was?'':root.getAttribute('data-sides-class')+'|'+id;
+  for(const b of root.querySelectorAll('[data-sides-open]'))b.setAttribute('aria-expanded',String(!was&&b===button));
+  for(const c of root.querySelectorAll('[data-sides-card]'))c.hidden=was||c.getAttribute('data-sides-card')!==id;
+  return true;
+}
+if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
+  document.addEventListener('click',event=>{if(!sidesPick(event))sidesToggle(event);});
+  document.addEventListener('pointermove',sidesPick,{passive:true});
+  document.addEventListener('touchmove',event=>{const t=event.touches?.[0];if(t)sidesPick({target:event.target,clientX:t.clientX});},{passive:true});
+}
+/* sides-view:v1:end */
 /* evergreen-redeem:v1:start */
 // evergreen-redeem:v1 (owner request 2026-11-24) — what the owner has actually filed: each redemption request of a
 // fund marked 赎回中 or 部分赎回, and from those requests a forecast of when the cash arrives. A request holds its
@@ -5408,7 +5536,7 @@ function evergreenCompareView(funds,sources,cls,ui){
     const shown=(parts.find(x=>x.cls===cls)||parts[0]).cls,x=parts.find(p=>p.cls===shown);
     return '<div class="evergreen-compare">'
       +(parts.length>1?'<div class="evergreen-filter evergreen-compare-kind" role="group" aria-label="按类别">'+parts.map(p=>'<button type="button" data-evergreen-compare="'+e(p.cls)+'" aria-pressed="'+String(p.cls===shown)+'">'+e(p.cls)+'</button>').join('')+'</div>':'')
-      +(typeof evergreenLessonsView==='function'?evergreenLessonsView(ui?.lessons,shown,ui?.lessonsOpen):'')
+      +(typeof evergreenLessonsView==='function'?evergreenLessonsView(ui?.lessons,shown,ui?.lessonsOpen,typeof sidesPicture==='function'?sidesPicture(x.sides):''):'')
       +'<p class="evergreen-meta">模拟：同样的钱，同一天买卖标普 500。随发布更新，不构成投资建议。</p>'
       +(x.ratesHtml||'')
       +(x.trendHtml?'<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend">'+x.trendHtml+'</div><ul class="evergreen-notes">'+[['累计','基金现在的价值加已收回的钱，减去同一笔钱同一天买标普现在值多少。含已清仓。'],['当月','这个月里多了或少了多少，从上月底算到本月底；最新一点是本月初到今天。'],['在投','还持有的基金的净投入本金，是成本不是市值。'],['最新一点','标普算到今天，基金停在最近一次净值。没有新净值时，变化来自标普。'],['怎么看','点图上任一月看数字。']].map(n=>'<li><b>'+n[0]+'</b><span>'+n[1]+'</span></li>').join('')+'</ul></details>':'')
@@ -5511,16 +5639,16 @@ function evergreenCompareSources(report){
   try{
     for(const section of report?.querySelectorAll?.('.ratio-fund-distribution')||[]){
       const title=section.querySelector('h2')?.textContent||'',cls=['常青基金','对冲基金'].find(x=>title.startsWith(x));if(!cls)continue;
-      let ratesHtml='',noteHtml='',risks=[],returns=[];
+      let ratesHtml='',noteHtml='',risks=[],returns=[],sides=null;
       try{const actual=typeof fundActualRead==='function'?fundActualRead(section):null;
         risks=(actual?.funds||[]).filter(f=>typeof f.draw==='number'&&f.name).map(f=>({name:f.name,draw:f.draw,down:f.down,steps:f.steps,held:f.held,from:f.from,to:f.to,...Object.fromEntries(['spyDraw','vol','spyVol','worst','spyWorst','swingMonths','capture','captureMonths'].filter(k=>typeof f[k]==='number').map(k=>[k,f[k]]))}));
         try{returns=actual&&typeof fundReturnRows==='function'&&typeof fundHurdleParams==='function'?fundReturnRows(cls,actual,fundHurdleParams()):[];}catch{returns=[];}
-        if(actual&&typeof fundActualView==='function'&&typeof fundActualModel==='function'&&typeof fundHurdleParams==='function'){const a=fundHurdleParams(),m=fundActualModel(cls,actual,a);ratesHtml=fundActualView(m,a);noteHtml=typeof fundActualNote==='function'?fundActualNote(m,a):'';}}catch{ratesHtml='';noteHtml='';}
+        if(actual&&typeof fundActualView==='function'&&typeof fundActualModel==='function'&&typeof fundHurdleParams==='function'){const a=fundHurdleParams(),m=fundActualModel(cls,actual,a);ratesHtml=fundActualView(m,a);noteHtml=typeof fundActualNote==='function'?fundActualNote(m,a):'';sides=typeof sidesFromRates==='function'?sidesFromRates(m):null;}}catch{ratesHtml='';noteHtml='';sides=null;}
       const shadow=section.querySelector('details.ratio-shadow'),table=shadow?.querySelector?.('table.ratio-shadow-table'),sum=shadow?.querySelector?.('p.ratio-shadow-sum');
       const gapHtml=table?(sum?sum.outerHTML:'')+table.outerHTML:'';
       if(shadow&&gapHtml&&!shadow.hidden){shadow.hidden=true;shadow.insertAdjacentHTML?.('afterend','<p class="ratio-shadow-moved">持有期间对照与回报门槛对照已并入「基金」页的「业绩对照」。</p>');}
       const soldHtml=section.querySelector('.ratio-sold-gap')?.innerHTML||'',trendHtml=section.querySelector('.ratio-gap-trend')?.innerHTML||'';
-      if(ratesHtml||gapHtml)out.push({cls,ratesHtml,gapHtml,risks,returns,noteHtml,soldHtml,trendHtml});
+      if(ratesHtml||gapHtml)out.push({cls,ratesHtml,gapHtml,risks,returns,noteHtml,soldHtml,trendHtml,sides});
     }
   }catch{}
   return out;
