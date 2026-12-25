@@ -1494,10 +1494,10 @@ test("a sealed evergreen pack opens only with the device key, merges field by fi
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.profile.v1"))["P|A"], { summary: "原有简介", manager: "新管理人" });
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.terms.v1"))["P|A"], { frequency: "quarterly", noticeDays: 30 });
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.labels.v1")), { "P|A": { state: "watch" } });
-  assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.remote.v1")), { generatedAt: "2026-11-22T02:00:00.000Z", reads: 2 });
+  assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.remote.v1")), { generatedAt: "2026-11-22T02:00:00.000Z", reads: 3 });
   assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), false, "the same pack is not taken twice");
   // pack-reads:v1 — a device whose earlier page took this pack, and dropped what it did not know, takes it once more; an older pack still waits outside.
-  for (const mark of [{}, { reads: 1 }]) { memory.set("feeConsole.evergreen.remote.v1", JSON.stringify({ generatedAt: "2026-11-22T02:00:00.000Z", ...mark })); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), true); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), false); }
+  for (const mark of [{}, { reads: 1 }, { reads: 2 }]) { memory.set("feeConsole.evergreen.remote.v1", JSON.stringify({ generatedAt: "2026-11-22T02:00:00.000Z", ...mark })); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), true); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), false); }
   assert.equal(await box.r.evergreenRemoteTake({ content: await sealEvergreenPack(pack, recipient, "2026-11-21T02:00:00.000Z") }, pair.privateKey, recipient), false, "an older pack is ignored");
   for (const bad of [null, { truncated: true, content: sealed }, { content: 5 }, { content: "{broken" }]) assert.equal(await box.r.evergreenRemoteTake(bad, pair.privateKey, recipient), false);
   assert.ok(box.r.evergreenRemoteView({ generatedAt: "2026-11-22T02:00:00.000Z" }).includes("基金资料自动更新于 2026-11-22")); assert.equal(box.r.evergreenRemoteView({}), ""); assert.equal(box.r.evergreenRemoteView({ generatedAt: "<b>" }), "");
@@ -2273,7 +2273,7 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   const vm = await import("node:vm");
   const block = html.slice(html.indexOf("/* pevc-desk:v1:start */"), html.indexOf("/* pevc-desk:v1:end */"));
   const box = {}; vm.createContext(box);
-  vm.runInContext(block + ";globalThis.p={pevcClean,pevcPlanModel,pevcPlanView,PLAN_LINE};", box);
+  vm.runInContext(block + ";globalThis.p={pevcClean,pevcPlanModel,pevcPlanView,pevcCompareModel,PLAN_LINE};", box);
   const p = box.p, months = [], bench = [];
   for (let y = 2022, m = 12, i = 0; i < 26; i++, m === 12 ? (m = 1, y++) : m++) { const d = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); months.push(d); bench.push([d, Math.round(1000000 * Math.pow(1.01, i) * (i === 5 ? 0.9 : 1))]); }
   const n = months.length, flat = v => Array(n).fill(v);
@@ -2329,6 +2329,23 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   assert.equal((told.match(/<li>/g) || []).length, 10); assert.ok(told.includes("<li><b>标普 90/10</b>") && told.includes("「巴菲特遗嘱」") && told.includes("短期国债") && told.includes("<li><b>CSPX</b>") && told.includes("2018 至 2026 年"));
   assert.ok(told.includes("<li><b>全放标普</b><span>一分现金不留的话：年化 " + signed(m.rateS) + "，最大回撤 " + signed(m.fallS) + "，金额差额 " + (m.gapS < 0 ? "−" : "+")));
   assert.ok(html.includes(".ratio-plan-line .ratio-gap-trend-chips>div{flex:1 1 auto;padding:5px 2px}"), "a long amount widens its own box instead of being cut");
+  // plan-cspx:v1 — with the fund's own line in the pack the plan, 90/10 and the index share follow it, under its name.
+  const line2 = months.map((_, i) => Math.round(1e8 * Math.pow(1.0104, i) * (i === 5 ? 0.9 : 1))), pack2 = { ...raw, whole: { ...whole, cspx: line2 } }, data2 = p.pevcClean(pack2);
+  assert.deepEqual(plain(data2.whole.cspx), line2); assert.ok(!Object.hasOwn(data.whole, "cspx"));
+  for (const bad of [line2.slice(1), line2.map(v => v + 0.5), [0, ...line2.slice(1)], line2.map(String), "x", null, line2.map(() => 1e13)]) assert.deepEqual(plain(p.pevcClean({ ...raw, whole: { ...whole, cspx: bad } })), plain(data), "a damaged line is left out and the rest is kept");
+  const m2 = p.pevcPlanModel(data2), near = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, x + " " + y);
+  assert.deepEqual([m.fund, m2.fund], [false, true]); assert.deepEqual(plain(m2.actual), plain(m.actual)); assert.deepEqual(plain(m2.indexA), plain(m.indexA)); assert.deepEqual(plain(m2.put), plain(m.put));
+  near(m2.indexP[1] / 100 - 1, 0.05 * cash + 0.05 * (fund + 0.02 - mean) + 0.05 * fund + 0.85 * 0.0104); near(m2.indexT[1] / 100 - 1, 0.1 * cash + 0.9 * 0.0104); near(m2.indexS[25] / 100, line2[25] / line2[0]);
+  assert.ok(m2.gap < m.gap && m2.gapT < m.gapT && m2.gapS < m.gapS, "dividends put back in: the same money would have come further");
+  // The figures of the PE/VC funds stay beside the index as the other pages have it, and the chart needs no such line any more.
+  assert.deepEqual(plain(p.pevcCompareModel(data2)), plain(p.pevcCompareModel(data))); assert.deepEqual(plain(p.pevcPlanModel(p.pevcClean({ ...pack2, bench: undefined }))), plain(m2));
+  const view2 = p.pevcPlanView(data2), shown2 = view2.slice(0, view2.indexOf("怎么读（11 条）")), told2 = view2.slice(shown2.length); assert.doesNotMatch(view2, /NaN|undefined|Infinity/);
+  assert.ok(shown2.includes("（各年 8%）＋CSPX 85%，不调回") && shown2.includes("小字 90/10：九成 CSPX＋一成现金，算法同上。</p>") && !shown2.includes("标普"), "one name in the picture");
+  assert.deepEqual([...told2.matchAll(/<li><b>([^<]+)<\/b>/g)].map(x => x[1]), ["两条线", "实际", "按计划", "同样的钱", "90/10", "全放 CSPX", "CSPX", "别处的标普", "下方柱子", "假设", "注意"]);
+  assert.ok(told2.includes("股息扣 15% 税后自动再投资") && told2.includes("没有用它在伦敦的价格") && told2.includes("每年约低 0.5 个百分点") && told2.includes("年化 " + signed(m2.rateS) + "，最大回撤 " + signed(m2.fallS)) && told2.includes("「巴菲特遗嘱」（2013 年致股东信），原文是九成标普 500 基金、一成短期国债。"));
+  // From 1,000 万 on an amount has no tenth, or the fourth box would not fit a narrow phone; below that it keeps it.
+  const times = (x, k) => ({ value: x.value.map(v => v * k), gain: x.gain.map(v => v * k), payout: x.payout.map(v => v * k) }), large = p.pevcPlanView(p.pevcClean({ ...pack2, whole: { ...pack2.whole, ...times(whole, 200), hedge: times(whole.hedge, 200), evergreen: times(whole.evergreen, 200) } }));
+  assert.ok(/<small>90\/10 −\d,\d{3} 万<\/small>/.test(large) && / 对 90\/10 −\d,\d{3} 万/.test(large.replace(/　/g, " ")) && /对计划 [+−]\d{1,3}\.\d 万/.test(large)); assert.doesNotMatch(large, /\d,\d{3}\.\d 万/);
   // plan-hold:v1 — no year-end reset to the plan's shares.
   assert.ok(!block.includes("part=share.map(v=>v*all)") && block.includes("plan-hold:v1"));
   assert.ok(html.includes("if(typeof planLineMount==='function')planLineMount(root);") && html.includes("const card=root?.querySelector?.('section.ratio-compare');if(!card||card.querySelector('.ratio-plan-line'))return;"));

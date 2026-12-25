@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.173">
+<meta name="fee-console-build" content="4.10.174">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1229,7 +1229,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.173";
+const UI_VERSION_LABEL=" · v4.10.174";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4669,7 +4669,9 @@ function pevcClean(raw){
     const n=w.months.length,cents=a=>Array.isArray(a)&&a.length===n&&a.every(v=>Number.isSafeInteger(v)&&Math.abs(v)<=1e14),trio=x=>x&&typeof x==='object'&&cents(x.value)&&cents(x.gain)&&cents(x.payout);
     if(!w.months.every((d,i)=>day(d)&&(!i||w.months[i-1]<d))||!trio(w)||!trio(w.hedge)||!trio(w.evergreen)||w.value[0]<=0)return null;
     const pick=x=>({value:[...x.value],gain:[...x.gain],payout:[...x.payout]});
-    return {months:[...w.months],...pick(w),hedge:pick(w.hedge),evergreen:pick(w.evergreen)};
+    // plan-cspx:v1 — the fund the owner buys, one figure for each of these months, on one scale; only their ratios are used.
+    const fund=Array.isArray(w.cspx)&&w.cspx.length===n&&w.cspx.every(v=>Number.isSafeInteger(v)&&v>0&&v<=1e12);
+    return {months:[...w.months],...pick(w),hedge:pick(w.hedge),evergreen:pick(w.evergreen),...(fund?{cspx:[...w.cspx]}:{})};
   })(raw.whole);
   return funds.length?{asOf:raw.asOf,funds,...(bench.length>1?{bench}:{}),...(whole?{whole}:{})}:null;
 }
@@ -4902,10 +4904,14 @@ function pevcCompareSource(data){
 // ninety-ten:v1 (owner request 2026-12-25) — the small numbers beside the plan are the same money a tenth in cash and nine
 // tenths in the S&P 500, by the plan's own rule. All of it in the index leaves nothing for a capital call, so that reading
 // is one line of the notes.
+// plan-cspx:v1 (owner decision 2026-12-25) — the index share follows CSPX, the fund the owner buys: the same index with its
+// dividends, less 15% tax, put back in. The pack brings that line for the same months; with a pack from before it the
+// index with dividends kept as cash stands in, and the words say 标普. The other pages keep that one, under that name.
 const PLAN_LINE=Object.freeze({shares:[5,5,5,85],tenth:[10,0,0,90],index:[0,0,0,100],cashPct:3,fundPct:8});
 function pevcPlanModel(data){
-  const w=data?.whole,bench=data?.bench;if(!w||!Array.isArray(bench)||bench.length<2)return null;
-  const n=w.months.length,last=bench[bench.length-1][0];if(w.months[0]<bench[0][0]||w.months[n-1]>last)return null;
+  const w=data?.whole,bench=data?.bench;if(!w)return null;
+  const n=w.months.length,fund=!!w.cspx;if(!fund&&(!Array.isArray(bench)||bench.length<2||w.months[0]<bench[0][0]||w.months[n-1]>bench[bench.length-1][0]))return null;
+  const level=k=>fund?w.cspx[k]:pevcBenchAt(bench,w.months[k]);
   const days=k=>(Date.parse(w.months[k]+'T00:00:00Z')-Date.parse(w.months[k-1]+'T00:00:00Z'))/86400000,rate=(pct,k)=>Math.pow(1+pct/100,days(k)/365)-1;
   // A class's own month: what it gained and paid, over what was in it and half of what was added.
   // Only whole months count: a last, unfinished month has no new fund prices yet and would read as a bad month.
@@ -4919,7 +4925,7 @@ function pevcPlanModel(data){
   const hedge=own(w.hedge),evergreen=own(w.evergreen),moved=[null],actual=[w.value[0]],indexA=[100],put=[0];
   for(let k=1;k<n;k++){
     const g=w.gain[k]-w.gain[k-1],p=w.payout[k]-w.payout[k-1],flow=w.value[k]-w.value[k-1]-g,base=w.value[k-1]+flow/2;
-    moved.push({net:flow-p,r:[rate(PLAN_LINE.cashPct,k),hedge.at(k),evergreen.at(k),pevcBenchAt(bench,w.months[k])/pevcBenchAt(bench,w.months[k-1])-1]});
+    moved.push({net:flow-p,r:[rate(PLAN_LINE.cashPct,k),hedge.at(k),evergreen.at(k),level(k)/level(k-1)-1]});
     actual.push(w.value[k]);indexA.push(indexA[k-1]*(1+(base>0?(g+p)/base:0)));put.push(put[k-1]+flow-p);
   }
   // The same money kept to a set of shares: one rule for the plan, for the tenth in cash and for the index alone.
@@ -4941,7 +4947,7 @@ function pevcPlanModel(data){
   const byYear=[];
   for(let k=1;k<n;k++){const y=w.months[k].slice(0,4);let row=byYear[byYear.length-1];if(!row||row.year!==y){row={year:y,from:k-1,to:k,part:false};byYear.push(row);}row.to=k;}
   for(const row of byYear){row.actual=indexA[row.to]/indexA[row.from]-1;row.plan=indexP[row.to]/indexP[row.from]-1;row.part=w.months[row.to].slice(5)!=='12-31'||w.months[row.from].slice(5)!=='12-31';}
-  return {months:w.months,actual,plan,indexA,indexP,put,years,byYear,fundMonths:[hedge.months,evergreen.months],
+  return {months:w.months,fund,actual,plan,indexA,indexP,put,years,byYear,fundMonths:[hedge.months,evergreen.months],
     rateA:yearly(indexA),rateP:yearly(indexP),fallA:fall(indexA),fallP:fall(indexP),swingA:swing(indexA),swingP:swing(indexP),gap:actual[n-1]-plan[n-1],
     indexT,tenth,rateT:yearly(indexT),fallT:fall(indexT),swingT:swing(indexT),gapT:actual[n-1]-tenth[n-1],
     indexS,spx,rateS:yearly(indexS),fallS:fall(indexS),swingS:swing(indexS),gapS:actual[n-1]-spx[n-1]};
@@ -4952,7 +4958,7 @@ function pevcPlanView(data){
   const m=pevcPlanModel(data);if(!m)return '';
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const n=m.months.length,W=320,H=176,L=6,R=6,T=10,B=112,S0=124,S1=170,all=[...m.indexA,...m.indexP],hi=Math.max(...all),lo=Math.min(...all),span=hi-lo||1;
-  const X=i=>L+(W-L-R)*i/(n-1),Y=v=>T+(B-T)*(hi-v)/span,q=v=>(Math.round(v*10)/10).toString(),pct=(v,d)=>(v>=0?'+':'−')+(Math.abs(v)*100).toFixed(d===undefined?1:d)+'%',usd=c=>(c<0?'−':'')+Math.round(Math.abs(c)/100).toLocaleString('en-US'),wan=c=>(c>0?'+':c<0?'−':'')+(Math.round(Math.abs(c)/1e5)/10).toLocaleString('en-US')+' 万';
+  const X=i=>L+(W-L-R)*i/(n-1),Y=v=>T+(B-T)*(hi-v)/span,q=v=>(Math.round(v*10)/10).toString(),pct=(v,d)=>(v>=0?'+':'−')+(Math.abs(v)*100).toFixed(d===undefined?1:d)+'%',usd=c=>(c<0?'−':'')+Math.round(Math.abs(c)/100).toLocaleString('en-US'),wan=c=>{const v=Math.round(Math.abs(c)/1e5)/10;return (c>0?'+':c<0?'−':'')+(v<1000?v:Math.round(Math.abs(c)/1e6)).toLocaleString('en-US')+' 万';}; // no tenth from 1,000 万 on: it would not fit a narrow phone
   const line=x=>x.map((v,i)=>q(X(i))+','+q(Y(v))).join(' '),gap=m.actual.map((v,i)=>(v-m.plan[i])/100),most=Math.max(1,...gap.map(Math.abs)),mid=(S0+S1)/2,half=(S1-S0)/2,wide=Math.max(1,(W-L-R)/n*0.7);
   const bars=gap.map((v,i)=>'<rect class="'+(v>=0?'up':'down')+'" x="'+q(X(i)-wide/2)+'" y="'+q(v>=0?mid-half*v/most:mid)+'" width="'+q(wide)+'" height="'+q(Math.max(0.6,half*Math.abs(v)/most))+'"/>').join('');
   // plan-bars:v1 (owner request 2026-12-18) — the bars are the running difference; the month's change is in the words.
@@ -4965,9 +4971,11 @@ function pevcPlanView(data){
   const hits=m.months.map((d,i)=>'<rect class="hit" x="'+q(X(i)-(W-L-R)/(n-1)/2)+'" y="0" width="'+q((W-L-R)/(n-1))+'" height="'+H+'" data-trend-x="'+q(X(i))+'" data-trend-words="'+e(words(i))+'"/>').join('');
   const ticks=m.months.map((d,i)=>d.slice(5)==='12-31'&&i&&i<n-1?'<line class="zero" x1="'+q(X(i))+'" x2="'+q(X(i))+'" y1="'+T+'" y2="'+B+'"/><text x="'+q(X(i)+2)+'" y="'+(B-2)+'">'+(Number(d.slice(0,4))+1)+'</text>':'').join('');
   const chip=(label,a,b,sub)=>'<div><span>'+label+'</span><b>'+a+'</b><small>计划 '+b+'</small>'+(sub?'<small>'+sub+'</small>':'')+'</div>';
+  // The nine tenths and the index share are named after what they follow; a pack without the CSPX line keeps the older words.
+  const own=m.fund,sp=own?' CSPX':'标普 500';
   const old=typeof staleNote==='function'?staleNote(m.months[n-1]):'',notes=list=>'<ul class="evergreen-notes">'+list.map(x=>'<li><b>'+x[0]+'</b><span>'+x[1]+'</span></li>').join('')+'</ul>';
   return '<details class="ratio-shadow ratio-plan-line" open><summary>全部资产 对 计划组合（模拟）</summary>'
-    +'<p class="ratio-shadow-sum">计划：现金类 '+PLAN_LINE.shares[0]+'%（年 '+PLAN_LINE.cashPct+'%）＋对冲基金 '+PLAN_LINE.shares[1]+'%＋常青基金 '+PLAN_LINE.shares[2]+'%（各年 '+PLAN_LINE.fundPct+'%）＋标普 500 '+PLAN_LINE.shares[3]+'%，不调回（新钱按比例投入）。自 '+e(m.months[0].slice(0,7))+' 起，算到 <span class="whole-day">'+e(m.months[n-1])+'</span>'+(old?'，'+old:'')+'。同样的钱同月进出。</p><p class="ratio-shadow-sum">小字 90/10：九成标普 500＋一成现金，算法同上。</p>'
+    +'<p class="ratio-shadow-sum">计划：现金类 '+PLAN_LINE.shares[0]+'%（年 '+PLAN_LINE.cashPct+'%）＋对冲基金 '+PLAN_LINE.shares[1]+'%＋常青基金 '+PLAN_LINE.shares[2]+'%（各年 '+PLAN_LINE.fundPct+'%）＋'+sp.trim()+' '+PLAN_LINE.shares[3]+'%，不调回（新钱按比例投入）。自 '+e(m.months[0].slice(0,7))+' 起，算到 <span class="whole-day">'+e(m.months[n-1])+'</span>'+(old?'，'+old:'')+'。同样的钱同月进出。</p><p class="ratio-shadow-sum">小字 90/10：九成'+sp+'＋一成现金，算法同上。</p>'
     +'<div class="ratio-gap-trend-chips">'+chip('年化',pct(m.rateA),pct(m.rateP),'90/10 '+pct(m.rateT))+chip('最大回撤',pct(m.fallA),pct(m.fallP),'90/10 '+pct(m.fallT))+chip('年化波动',(m.swingA*100).toFixed(1)+'%',(m.swingP*100).toFixed(1)+'%','90/10 '+(m.swingT*100).toFixed(1)+'%')+'<div><span>金额差额</span><b class="'+(m.gap>=0?'risk-ok':'risk-bad')+'">'+wan(m.gap)+'</b><small>实际−计划</small><small>90/10 '+wan(m.gapT)+'</small></div></div>'
     +'<div class="ratio-gap-trend ratio-plan-chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="全部资产与计划组合的走势，起点 100，按月，自 '+e(m.months[0].slice(0,7))+' 至 '+e(m.months[n-1])+'">'
     +ticks+'<polyline class="plan" points="'+line(m.indexP)+'"/><polyline class="edge" points="'+line(m.indexA)+'"/><line class="zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+mid+'" y2="'+mid+'"/>'+bars
@@ -4975,7 +4983,7 @@ function pevcPlanView(data){
     +'<div class="ratio-gap-trend-axis"><span>'+e(m.months[0].slice(0,7))+'</span><span><i class="key-actual"></i>实际　<i class="key-plan"></i>按计划　下：累计差额</span><span>'+e(m.months[n-1])+'</span></div><p class="ratio-gap-trend-read" data-trend-read>'+e(words(n-1))+'</p></div>'
     +'<table class="ratio-shadow-table ratio-plan-years"><thead><tr><th>年份</th><th>实际</th><th>按计划</th><th>相差</th></tr></thead><tbody>'
     +m.byYear.map(y=>'<tr><td>'+e(y.year)+(y.part?'<small>不满一年</small>':'')+'</td><td>'+pct(y.actual)+'</td><td>'+pct(y.plan)+'</td><td class="'+(y.actual>=y.plan?'risk-ok':'risk-bad')+'">'+(y.actual>=y.plan?'+':'−')+(Math.abs(y.actual-y.plan)*100).toFixed(1)+' 点</td></tr>').join('')+'</tbody></table>'
-    +'<details class="fold-note"><summary>怎么读（10 条）</summary>'+notes([['两条线','都从 100 起，已去掉存入取出的影响，只看涨跌。'],['实际','全部账户的持仓合计，含 PE/VC；不含现金余额和融资。PE/VC 估值滞后，会让实际这条线显得更平。'],['按计划','标普按真实涨跌；现金类每年 '+PLAN_LINE.cashPct+'%；对冲、常青平均每年 '+PLAN_LINE.fundPct+'%，每月的高低照你自己这两类基金当月的实际起伏（对冲 '+m.fundMonths[0]+' 个月、常青 '+m.fundMonths[1]+' 个月有数，其余月份按平均）。'],['同样的钱','每月买入卖出的净额、收到的派息，同月进出计划组合。'],['标普 90/10','同样的钱，九成放标普 500（含股息）、一成放现金（每年 '+PLAN_LINE.cashPct+'%），也不调回；只作数字对照，不画线。出自巴菲特给太太信托的安排，俗称「巴菲特遗嘱」（2013 年致股东信），原文的一成是短期国债。'],['全放标普','一分现金不留的话：年化 '+pct(m.rateS)+'，最大回撤 '+pct(m.fallS)+'，金额差额 '+wan(m.gapS)+'。真实的钱总要留些备用（例如 CALL 款），这样比偏严。'],['CSPX','它也跟踪标普 500，但在伦敦收市早，按天对会错位，所以没有直接用它的价格。它会把股息自动再投资，本页的标普股息按现金计、不再投资；2018 至 2026 年，它因此比本页的算法每年约高 0.5 个百分点。'],['下方柱子','每个月底的累计差额＝实际持仓市值减计划组合的金额。绿柱＝实际多，红柱＝实际少；越长差得越多。点图看当月变化（括号里）。'],['假设','3% 和 8% 是你定的假设，不是预测。'],['注意','每周随资料包更新，不是每天；这是工具读数，不是投资建议。']])+'</details></details>';
+    +'<details class="fold-note"><summary>怎么读（'+(own?11:10)+' 条）</summary>'+notes([['两条线','都从 100 起，已去掉存入取出的影响，只看涨跌。'],['实际','全部账户的持仓合计，含 PE/VC；不含现金余额和融资。PE/VC 估值滞后，会让实际这条线显得更平。'],['按计划',(own?'CSPX 按标普 500 的真实涨跌算；':'标普按真实涨跌；')+'现金类每年 '+PLAN_LINE.cashPct+'%；对冲、常青平均每年 '+PLAN_LINE.fundPct+'%，每月的高低照你自己这两类基金当月的实际起伏（对冲 '+m.fundMonths[0]+' 个月、常青 '+m.fundMonths[1]+' 个月有数，其余月份按平均）。'],['同样的钱','每月买入卖出的净额、收到的派息，同月进出计划组合。'],[own?'90/10':'标普 90/10','同样的钱，九成放'+(own?' CSPX':'标普 500（含股息）')+'、一成放现金（每年 '+PLAN_LINE.cashPct+'%），也不调回；只作数字对照，不画线。出自巴菲特给太太信托的安排，俗称「巴菲特遗嘱」（2013 年致股东信），原文'+(own?'是九成标普 500 基金、一成短期国债。':'的一成是短期国债。')],[own?'全放 CSPX':'全放标普','一分现金不留的话：年化 '+pct(m.rateS)+'，最大回撤 '+pct(m.fallS)+'，金额差额 '+wan(m.gapS)+'。真实的钱总要留些备用（例如 CALL 款），这样比偏严。'],...(own?[['CSPX','跟踪标普 500 的基金，股息扣 15% 税后自动再投资。这里拿标普的收盘价和股息照这个办法算，没有用它在伦敦的价格（收市早，日期会错位）。'],['别处的标普','把股息记成现金、不再投资，2018 至 2026 年每年约低 0.5 个百分点，所以不要拿来和这张图直接比。']]:[['CSPX','它也跟踪标普 500，但在伦敦收市早，按天对会错位，所以没有直接用它的价格。它会把股息自动再投资，本页的标普股息按现金计、不再投资；2018 至 2026 年，它因此比本页的算法每年约高 0.5 个百分点。']]),['下方柱子','每个月底的累计差额＝实际持仓市值减计划组合的金额。绿柱＝实际多，红柱＝实际少；越长差得越多。点图看当月变化（括号里）。'],['假设','3% 和 8% 是你定的假设，不是预测。'],['注意','每周随资料包更新，不是每天；这是工具读数，不是投资建议。']])+'</details></details>';
 }
 function pevcDesk(today){return pevcView(pevcModel(pevcStored(),today,_pevcHow),{tab:_pevcTab,how:_pevcHow,sort:_pevcSort,open:_pevcOpen,year:_pevcYear});}
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
@@ -5953,7 +5961,7 @@ async function evergreenRemoteOpen(text,privateKey,recipient,cryptoImpl=globalTh
 // merged, and a failure of any kind leaves everything as it was.
 // pack-reads:v1 (2026-12-25) — a page drops the parts of a pack it does not know. Raise this number when the page learns a
 // new part: a device whose earlier page took the pack without it then takes the same pack once more, whichever came first.
-const EVERGREEN_PACK_READS=2;
+const EVERGREEN_PACK_READS=3;
 async function evergreenRemoteTake(file,privateKey,recipient){
   if(_evergreenRemoteBusy||!file||file.truncated||typeof file.content!=='string'||typeof store==='undefined'||!store)return false;
   _evergreenRemoteBusy=true;
