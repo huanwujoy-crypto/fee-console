@@ -504,7 +504,8 @@ test('the comparison card may show one account\'s holdings against what the same
   // It closes the stock card and nothing else changes.
   assert.equal(html.split('<details class="ratio-shadow ratio-account-shadow">').length,2);assert.equal(html.replace(/<section class="card ratio-compare">.*?<\/section>/,''),before);
   const card=html.slice(html.indexOf('<section class="card ratio-compare">'));assert.ok(card.slice(0,card.indexOf('</section>')).includes('<summary>影子账户 · IB-HK（模拟）</summary>'));
-  assert.ok(html.includes('净投入证券 USD 3,965,000，现值 USD 4,315,000；同样的钱放在标普 500 为 USD 4,730,000。</p>'));
+  // idle-cash:v1 — what the comparison leaves out on both sides is said under the amounts, once for each set of accounts.
+  assert.ok(html.includes('净投入证券 USD 3,965,000，现值 USD 4,315,000；同样的钱放在标普 500 为 USD 4,730,000。</p><p class="ratio-shadow-sum ratio-idle-cash">账户里闲着的现金，两边都没算。</p><table'));assert.equal(html.split('ratio-idle-cash').length,2);
   // Behind the benchmark: the cell says so, with the benchmark's own amount underneath. The planned mix is not shown.
   assert.ok(html.includes('<thead><tr><th>账户</th><th>现值</th><th>对标普</th></tr></thead><tbody><tr><td>IB-HK</td><td>4,315,000</td><td class="risk-bad">−415,000<small>4,730,000</small></td></tr></tbody>'));
   const note=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));
@@ -640,7 +641,7 @@ test('the comparison is a card of its own after the stock card, and accounts sho
   assert.ok(card.startsWith('<section class="card ratio-compare"><h2>机会成本对照</h2><p>模拟 · 截至 '+asOf+' · 同样的钱若放在标普 500</p><details class="ratio-shadow ratio-account-shadow">'));
   assert.ok(html.indexOf('ratio-stock-allocation')<html.indexOf('ratio-compare'));assert.ok(html.indexOf('ratio-compare')<html.indexOf('ratio-fund-distribution'));
   const block=card.slice(card.indexOf('<details class="ratio-shadow ratio-apart-shadow">'));
-  assert.ok(block.startsWith('<details class="ratio-shadow ratio-apart-shadow"><summary>另列 · NOAH-HK（模拟）</summary><p class="ratio-shadow-sum">以 PE/VC 为主，估值滞后；只比金额，不计入上面的合计和风险指标。</p>'));
+  assert.ok(block.startsWith('<details class="ratio-shadow ratio-apart-shadow"><summary>另列 · NOAH-HK（模拟）</summary><p class="ratio-shadow-sum">以 PE/VC 为主，估值滞后；只比金额，不计入上面的合计和风险指标。</p><p class="ratio-shadow-sum ratio-idle-cash">等着付款（例如 CALL 款）的现金，两边都没算：标普那边也是付款当天才买进。</p><table'));
   assert.ok(block.includes('<tbody><tr><td>NOAH-HK<small>净投入 5,000</small></td><td>9,000</td><td class="risk-bad">−3,000<small>12,000</small></td></tr></tbody></table>'));
   assert.doesNotMatch(block.slice(0,block.indexOf('</table>')),/<tfoot>/);assert.match(block,/另列怎么读（6 条）/);assert.doesNotMatch(html,/ratio-whole-shadow|NaN|undefined|Infinity/);
   // Refused: without the first account, an account of the other list, twice, an empty list, a figure that is not whole.
@@ -654,9 +655,9 @@ test('yearly rates sit under the amounts, and the sum of accounts must be the am
     a.accountShadows=[{account:'ANTARCTICA',valueCents:200000,netCents:180000,shadowCents:190000,planCents:210000}];a.accountShadowSum={valueCents:600000,netCents:530000,shadowCents:640000,planCents:590000,rateBp:[610,900,750]};edit?.(a);return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
   const first=html.slice(html.indexOf('<details class="ratio-shadow ratio-account-shadow">'));
-  assert.ok(first.includes('。</p><p class="ratio-shadow-sum ratio-shadow-rate">资金加权年化：实际 5.1%，标普 12.5%。</p><table'));
+  assert.ok(first.includes('。</p><p class="ratio-shadow-sum ratio-shadow-rate">资金加权年化：实际 5.1%，标普 12.5%。</p><p class="ratio-shadow-sum ratio-idle-cash">账户里闲着的现金，两边都没算。</p><table'));
   const whole=html.slice(html.indexOf('<details class="ratio-shadow ratio-whole-shadow">'));
-  assert.ok(whole.includes('<p class="ratio-shadow-sum ratio-shadow-rate">资金加权年化：实际 6.1%，标普 9.0%。</p><table'));
+  assert.ok(whole.includes('<p class="ratio-shadow-sum ratio-shadow-rate">资金加权年化：实际 6.1%，标普 9.0%。</p><p class="ratio-shadow-sum ratio-idle-cash">账户里闲着的现金，两边都没算。</p><table'));
   // plan-off:v1 — the gap is no longer split by the planned mix, with rates or without.
   assert.doesNotMatch(html,/ratio-shadow-split|计划/);
   {const m=build(a=>{delete a.accountShadow.rateBp;delete a.accountShadowSum.rateBp;});await f.ratio.validateModel(m);const plain=f.ratio.render(m);assert.doesNotMatch(plain,/ratio-shadow-rate|ratio-shadow-split/);}
