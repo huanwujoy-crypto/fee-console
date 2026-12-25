@@ -716,8 +716,10 @@ test("tidying the report rewrites listed lines, keeps unknown ones and marks an 
 test("a history that lies within one year names that year on the first chip", () => {
   const returnWindows = new Function(`${html.slice(html.indexOf("function returnWindows(st){"), html.indexOf("/* compact-comparison-tables:end */"))}\nreturn returnWindows;`)();
   const months = list => ({ rows: list.map(ym => ({ ym })) });
-  assert.deepEqual(returnWindows(months(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"])).map(w => w.label), ["全部（今年）", "近3个月", "本月"]);
-  assert.deepEqual(returnWindows(months(["2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04"])).map(w => w.label), ["全部", "今年", "近3个月", "本月"]);
+  assert.deepEqual(returnWindows(months(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"])).map(w => w.label), ["全部（2026 年）", "近3个月", "11 月"]);
+  assert.deepEqual(returnWindows(months(["2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04"])).map(w => w.label), ["全部", "2026 年", "近3个月", "4 月"]);
+  // year-named:v1 — the newest receipt decides, not the day it is read: in January it is still last year's December.
+  assert.deepEqual(returnWindows(months(["2025-11", "2025-12", ...Array.from({ length: 12 }, (_, i) => "2026-" + String(i + 1).padStart(2, "0"))])).map(w => w.label), ["全部", "2026 年", "近3个月", "12 月"]);
   assert.match(html, /\.return-windows button\[aria-selected="true"\]\{background:var\(--chip\);border-color:var\(--series-1\)/);
 });
 
@@ -1381,7 +1383,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
   assert.ok(c.evergreenProfileView(c.evergreenProfileClean({ profile: { target: { value: "净 12%", note: "宣传册 <b>" } } })).includes("<dt>宣传目标</dt><dd>净 12%（宣传册 &lt;b&gt;）</dd><div><dt>历史收益</dt><dd>-</dd>") || c.evergreenProfileView(c.evergreenProfileClean({ profile: { target: { value: "净 12%", note: "宣传册 <b>" } } })).includes("<dt>宣传目标</dt><dd>净 12%（宣传册 &lt;b&gt;）</dd></div><div><dt>历史收益</dt><dd>-</dd>")); assert.deepEqual(plain(c.evergreenProfileClean(null)), {}); assert.deepEqual(plain(c.evergreenProfileClean({ profile: [1] })), {});
   const view = c.evergreenProfileView(c.evergreenProfileClean(profileFund));
   for (const text of ["<h3>基金概况</h3>", '<p class="evergreen-summary">投资全球&lt;私募&gt;股权。</p>', "<dt>管理人</dt><dd>Manager &lt;M&gt;</dd>", "<dt>成立时间</dt><dd>2024-01</dd>", "<dt>基金规模</dt><dd>US$6.9bn</dd>",
-    "<dt>持仓数量</dt><dd>-</dd>", "<dt>杠杆</dt><dd>-</dd>", "<dt>今年以来</dt><dd>4.2%</dd>", "<dt>近一年</dt><dd>-</dd>", "<dt>成立以来年化</dt><dd>-</dd>", "<h4>策略分布</h4>", '<i style="width:62.5%"></i></span><b>62.5%</b>', "<li><span>No pct</span></li>",
+    "<dt>持仓数量</dt><dd>-</dd>", "<dt>杠杆</dt><dd>-</dd>", "<dt>2026 年初至 04-30</dt><dd>4.2%</dd>", "<dt>近一年</dt><dd>-</dd>", "<dt>成立以来年化</dt><dd>-</dd>", "<h4>策略分布</h4>", '<i style="width:62.5%"></i></span><b>62.5%</b>', "<li><span>No pct</span></li>",
     '<h4>行业分布</h4><p class="evergreen-meta">-</p>', "<h4>地区分布</h4>", "<h4>主要持仓</h4>", "资料截至 2026-04-30 · Fact Sheet &lt;b&gt;", "<h3>最新动态</h3>", "<b>2026-09-30</b><span>赎回申请超过上限，按比例兑付。</span><small>季报 &lt;p3&gt;</small>"])
     assert.ok(view.includes(text), text);
   assert.equal(view.includes("javascript:"), false); assert.equal(view.includes("<p3>"), false);
@@ -1389,7 +1391,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
   const empty = c.evergreenProfileView(undefined);
   assert.equal(empty, c.evergreenProfileView({})); assert.equal((empty.match(/<dd>-<\/dd>/g) || []).length, 10); assert.equal((empty.match(/<p class="evergreen-meta">-<\/p>/g) || []).length, 5);
   assert.ok(empty.includes('<p class="evergreen-summary">-</p>')); assert.equal(view.includes("<h3>文件</h3>"), false); assert.equal(view.includes("<a "), false);
-  for (const label of ["管理人", "成立时间", "基金规模", "持仓数量", "杠杆", "今年以来", "近一年", "成立以来年化", "策略分布", "行业分布", "地区分布", "主要持仓", "最新动态"]) assert.ok(empty.includes(label), label);
+  for (const label of ["管理人", "成立时间", "基金规模", "持仓数量", "杠杆", "年初以来", "近一年", "成立以来年化", "策略分布", "行业分布", "地区分布", "主要持仓", "最新动态"]) assert.ok(empty.includes(label), label);
   // The assessment for a pending fund: dated, escaped, with its sources, and it says it is not a recommendation.
   const report = c.evergreenAssessmentView(c.evergreenProfileClean(profileFund));
   for (const text of ['<details class="evergreen-assessment" open><summary>评估报告 · 2026-11-21</summary>', "<h4>流动性</h4><p>上季赎回申请&lt;全额&gt;兑付。</p>", "<h4>依据</h4><ul><li>季报 &lt;p3&gt;</li></ul>", "不是买卖或赎回建议"]) assert.ok(report.includes(text), text);
@@ -1424,6 +1426,13 @@ test("one pack may carry terms, profiles, labels and the reading list, and the p
   // A later pack for one fund leaves the others and the reading list as they were.
   c.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [{ key: "P|Z", profile: { summary: "z" } }] }));
   assert.deepEqual(Object.keys(plain(c.evergreenProfiles())).sort(), ["P|A", "P|Z"]); assert.equal(c.evergreenReading().length, 1);
+  // year-named:v1 — a return goes with the date of its sheet. A sheet of a new date that leaves one out takes the old figure away,
+  // so last year's return never stands under the new year; within one date a pack may still change a single field.
+  const sheet = profile => c.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [{ key: "P|Y", profile }] })), kept = () => plain(c.evergreenProfiles()["P|Y"]);
+  sheet({ asOf: "2025-12-31", returnYtd: 5, return1y: 6, returnSi: 7, size: "$1B" }); sheet({ asOf: "2025-12-31", size: "$2B" }); sheet({ summary: "s" });
+  assert.deepEqual(kept(), { asOf: "2025-12-31", returnYtd: 5, return1y: 6, returnSi: 7, size: "$2B", summary: "s" });
+  sheet({ asOf: "2026-01-31", returnYtd: null, return1y: 8 });
+  assert.deepEqual(kept(), { asOf: "2026-01-31", return1y: 8, size: "$2B", summary: "s" }); assert.ok(c.evergreenProfileView(kept()).includes("<dt>年初以来</dt><dd>-</dd>"));
   // two-sides:v1 — the pack may also carry the hand-written two-sides list; a later pack without one leaves it alone.
   assert.equal(c.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [], lessons: [{ cls: "对冲基金", points: [{ claim: "更稳", general: "g" }] }] })), "已导入 两面要点 1 类。");
   c.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [{ key: "P|Z", profile: { summary: "z" } }] }));
@@ -1520,7 +1529,11 @@ test("each fund shows its share of the evergreen total, and the owner's own retu
   // The frame: a published return wins; otherwise the owner's own figure, marked as theirs; otherwise a dash.
   const own = { all: { value: "8.19%", note: "年化" }, year: { value: "7.94%", note: "" } };
   const filled = c.evergreenProfileView({}, own);
-  assert.ok(filled.includes("<dt>近一年</dt><dd>7.94%（你的）</dd>")); assert.ok(filled.includes("<dt>成立以来年化</dt><dd>8.19%（你的，自买入，年化）</dd>")); assert.ok(filled.includes("<dt>今年以来</dt><dd>-</dd>"));
+  assert.ok(filled.includes("<dt>近一年</dt><dd>7.94%（你的）</dd>")); assert.ok(filled.includes("<dt>成立以来年化</dt><dd>8.19%（你的，自买入，年化）</dd>")); assert.ok(filled.includes("<dt>年初以来</dt><dd>-</dd>"));
+  // year-named:v1 (owner request 2026-12-25) — the sheet's own year and last day; without a date it says so and names no year.
+  assert.ok(c.evergreenProfileView({ asOf: "2025-12-31", returnYtd: -1.5 }).includes("<dt>2025 年初至 12-31</dt><dd>-1.5%</dd>")); assert.ok(c.evergreenProfileView({ returnYtd: 0 }).includes("<dt>年初以来（日期未填）</dt><dd>0%</dd>")); assert.ok(c.evergreenProfileView({ asOf: "2025-12-31" }).includes("<dt>年初以来</dt><dd>-</dd>"));
+  // Nothing the page prints by itself may lean on the year it is read in; notes in the source may.
+  assert.deepEqual(html.split("\n").filter(l => !/^\s*(\/\/|\/\*)/.test(l) && /今年|去年|明年|前年/.test(l)).map(l => l.trim().slice(0, 80)), []);
   const published = c.evergreenProfileView({ return1y: 18.2, returnSi: 17.1 }, own);
   assert.ok(published.includes("<dt>近一年</dt><dd>18.2%</dd>")); assert.ok(published.includes("<dt>成立以来年化</dt><dd>17.1%</dd>")); assert.equal(published.includes("你的）"), false);
   const young = c.evergreenProfileView({}, { all: { value: "4.91%", note: "未满一年" }, year: null });
