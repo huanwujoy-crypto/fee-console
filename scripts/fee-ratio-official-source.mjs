@@ -521,8 +521,11 @@ export function createOfficialRatioSourceCore(){
           const rows=mine.map(x=>{
             let begin=x.prices.length-1;while(begin>0&&x.prices[begin][1]<=2*x.prices[begin-1][1]&&x.prices[begin-1][1]<=2*x.prices[begin][1])begin--;
             const p=x.prices.slice(Math.max(0,begin)),nav=day=>{let v=p.length?p[0][1]:1;for(const q of p){if(q[0]>day)break;v=q[1];}return v;};
-            const worth=day=>x.flows.reduce((n,f)=>f.date<=day?n+f.cents*nav(day)/nav(f.date):n,0),at=x.held?worth(x.to):0,scale=at>0&&x.bookCents/at>0.5&&x.bookCents/at<2?x.bookCents/at:1;
-            return {x,worth:day=>worth(day)*scale};
+            // trend-lean:v1 (owner request 2026-12-25) — amounts carried by the fund's own values miss its reported value a
+            // little: a fee on the way in, another day's price on the way out. The miss is leaned on every purchase and every
+            // sale alike. Put on the history as a whole, what is left after a large sale moved every month before it.
+            const side=(day,s)=>x.flows.reduce((n,f)=>f.date<=day&&f.cents*s>0?n+f.cents*s*nav(day)/nav(f.date):n,0),into=x.held?side(x.to,1):0,out=x.held?side(x.to,-1):0,miss=into>0?(into-out-x.bookCents)/(into+out):0,lean=miss>-1&&miss<0.5?miss:0;
+            return {x,worth:day=>side(day,1)*(1-lean)-side(day,-1)*(1+lean)};
           });
           const first=mine.map(x=>x.flows[0].date).sort()[0],marks=new Map();
           for(const x of mine)for(const [day]of x.prices)if(day>=first&&known(next(day))&&!(marks.get(day.slice(0,7))>=day))marks.set(day.slice(0,7),day);

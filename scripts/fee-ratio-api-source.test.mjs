@@ -816,17 +816,18 @@ test('the report carries each fund\'s figures over the same days out of sight, o
     assert.ok(h.includes('<div class="ratio-sold-gap" hidden><p class="ratio-shadow-sum">已清仓 1 笔：投入合计 USD 40,000，收回合计 USD 43,000。差额算到各自卖出日，之后不再变动。</p>'));
     assert.match(h,/<small>[^<]* · 卖出 2025-01-31<\/small><\/td><td>40,000<\/td><td>43,000<\/td><td class="risk-bad">−5,200<\/td><\/tr><\/tbody>/);
     {const it=more.classificationSummary.assetAllocation.fundCompare.classes[0].items[1];assert.ok(it.from&&h.includes(' · 首次买入 '+it.from+' · 卖出 2025-01-31</small>'),'first-buy:v1 — a sold fund also says when it was first bought');}
-    const t=h.match(/<div class="ratio-gap-trend" hidden>.*?<\/p><\/div>/)[0];
+    const t=h.match(/<div class="ratio-gap-trend" hidden>[^]*?<\/p><\/div>/)[0];
     // class-mean:v1 — the mean of the month-ends' money still invested rides on the chart's axis for the fund page to read.
-    assert.match(t,/<div class="ratio-gap-trend-axis" data-trend-mean="\d[\d,]*" data-trend-since="\d{4}-\d{2}" data-trend-now="\d[\d,]*"><span>/);
+    assert.match(t,/<div class="ratio-gap-trend-axis" data-trend-day="2024-04-30" data-trend-gap="−1\.2 万" data-trend-mean="\d[\d,]*" data-trend-since="\d{4}-\d{2}" data-trend-now="\d[\d,]*"><span>/);
     // Four chips: now, three months, the lowest; a year only when there are more than twelve months.
     // month-chip:v1 — the change since the point before the last one, with the day it is counted from.
-    assert.match(t,/<small>2024-04<\/small><\/div><div><span>近 1 个月<\/span><b class="risk-(ok|bad)">[+−]?[\d.,]+ 万<\/b><small>\d\d-\d\d 起<\/small><\/div><div><span>近 3 个月<\/span>/);
+    // trend-day:v1 — the last point says the day it runs to: in its box, at the end of the axis and on a line of its own.
+    assert.match(t,/<small>04-30<\/small><\/div><div><span>近 1 个月<\/span><b class="risk-(ok|bad)">[+−]?[\d.,]+ 万<\/b><small>\d\d-\d\d 起<\/small><\/div><div><span>近 3 个月<\/span>/);
     assert.ok(t.includes('<div><span>近 3 个月</span><b class="risk-bad">−1.2 万</b></div><div><span>最低</span><b class="risk-bad">−1.2 万</b><small>2024-04</small></div>'));assert.doesNotMatch(t,/近 12 个月/);
     // One place to touch for each month, with that month's words ready; the last month's words stand until one is touched.
-    assert.equal(t.split('data-trend-words=').length-1,4);assert.ok(t.includes('data-trend-words="2024-03：累计 −2,500，当月 −3,500，在投 90,000"'));assert.ok(t.includes('data-trend-words="2024-01：累计 +0，在投 50,000"'));
-    assert.ok(t.endsWith('<p class="ratio-gap-trend-read" data-trend-read>2024-04：累计 −12,345，当月 −9,845，在投 90,000</p></div>'));
-    assert.equal(t.split('<rect class="up"').length-1,1);assert.equal(t.split('<rect class="down"').length-1,2);assert.match(t,/<svg viewBox="0 0 320 150" role="img" aria-label="对冲基金对标普的累计金额差额，按月，自 2024-01 至 2024-04">/);
+    assert.equal(t.split('data-trend-words=').length-1,4);assert.ok(t.includes('<span>2024-01</span><span>上：累计差额　下：当月变化</span><span>2024-04-30</span>'));assert.ok(t.includes('data-trend-words="2024-03-31\n累计 −2,500，当月 −3,500，在投 90,000"'));assert.ok(t.includes('data-trend-words="2024-01-31\n累计 +0，在投 50,000"'));
+    assert.ok(t.endsWith('<p class="ratio-gap-trend-read" data-trend-read>2024-04-30\n累计 −12,345，当月 −9,845，在投 90,000</p></div>'));
+    assert.equal(t.split('<rect class="up"').length-1,1);assert.equal(t.split('<rect class="down"').length-1,2);assert.match(t,/<svg viewBox="0 0 320 150" role="img" aria-label="对冲基金对标普的累计金额差额，按月，自 2024-01 至 2024-04-30">/);
     // Without them the page is what it was.
     assert.equal(h.replace(/<div class="ratio-sold-gap" hidden>.*?<\/table><\/div>/,'').replace(t,''),html);
     for(const edit of [F=>{delete F.classes[0].items[1].inCents;},F=>{F.classes[0].items[1].inCents=0;},F=>{F.classes[0].items[1].outCents=-1;},F=>{F.classes[0].items[1].gapCents=0.5;},F=>{Object.assign(F.classes[0].items[0],{inCents:1,outCents:1,gapCents:1});},F=>{F.classes[0].trend.days.pop();},F=>{F.classes[0].trend.days[1]='2024-01-31';},F=>{F.classes[0].trend.days[3]='2099-01-01';},F=>{F.classes[0].trend.gapCents[0]=0.5;},F=>{F.classes[0].trend.extra=1;},F=>{F.classes[0].trend={days:['2024-01-31','2024-02-29'],gapCents:[0,1],netCents:[1,1]};},F=>{F.classes[0].trend.netCents='x';}])

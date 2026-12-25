@@ -921,6 +921,13 @@ test('every hedge and evergreen fund, sold ones included, is set beside the same
     f=>{f.items[0].category='PE/VC';},f=>{f.items[0].sourceRow=99999;},f=>{f.items[0].to='2026-11-11';},f=>{f.items[0].to='2020-01-01';},f=>{f.items[0].flows[0].cents=0;},f=>{f.items[0].flows[0].cents=-100;},f=>{f.items[0].flows[0].date='2020-03-05';},f=>{f.items[0].prices[0][1]=0;},f=>{f.items[0].prices.reverse();},f=>{f.items[0].payoutCents=1.5;},f=>{f.items[0].name='';}])assert.throws(build2(edit));
   // An earlier snapshot has no such comparison and is read as before.
   assert.doesNotThrow(build2((f,a)=>{delete a.fundCompare;}));
+  // trend-lean:v1 (owner request 2026-12-25) — a fund bought with a 2% fee and nine tenths of it sold later, its price flat.
+  // What is left is a tenth, so a fee put on the history as a whole would take a sixth off every month before the sale.
+  {const a=structuredClone(raw.allocation),it=a.fundCompare.items[0],B=Math.round(Number(a.classification.positions.find(r=>r.sourceRow===it.sourceRow).valueUSD)*100),put=Math.round(10*B/0.98),grow=(from,to)=>close('SPY.NYSE',to)/close('SPY.NYSE',shift(from,-1));
+    Object.assign(it,{payoutCents:0,flows:[{date:'2022-03-01',cents:put},{date:'2024-07-01',cents:-9*B}],prices:it.prices.map(p=>[p[0],100])});a.fundCompare.items=[it];
+    const t=createOfficialRatioSourceCore().build(a,{sourceSha256:'0'.repeat(64),sourceBytes:1}).input.classification.assetAllocation.fundCompare.classes[0].trend,worth=t.days.map((d,i)=>(t.gapCents[i]+put*grow('2022-03-01',d)-(d>='2024-07-01'?9*B*grow('2024-07-01',d):0))/B);
+    const before=worth.filter((_,i)=>t.days[i]<'2024-07-01'),after=worth.filter((_,i)=>t.days[i]>='2024-07-01');assert.ok(before.length>=25&&after.length>=25);
+    assert.ok(before.every(v=>Math.abs(v-10)<0.12),'before the sale '+Math.min(...before));assert.ok(after.every(v=>Math.abs(v-1)<0.02),'after it '+Math.max(...after));}
 });
 
 // account-shadow-apart:v1 (owner request 2026-11-30). Synthetic figures only.
