@@ -641,7 +641,10 @@ const noteTidySource = html.slice(html.indexOf("const RATIO_NOTE_RULES=["), html
 const { simplifyRatioNoteText, tidyRatioNotes } = new Function(`${noteTidySource}\nreturn {simplifyRatioNoteText,tidyRatioNotes};`)();
 
 test("known note sentences are reworded and keep their own figures and dates", () => {
-  assert.equal(simplifyRatioNoteText("组合参考目标：35%（占总资产）；各策略的参考目标未设置。"), "本类参考目标：占总资产 35%。");
+  assert.equal(simplifyRatioNoteText("组合参考目标：35%（占总资产）；各策略的参考目标未设置。"), "本类参考目标：不超过总资产 35%。");
+  assert.equal(simplifyRatioNoteText("组合参考目标：0%（占总资产）；各策略的参考目标未设置。"), "本类参考目标：占总资产 0%。");
+  // What the reader sees is this wording, not the renderer's: the two fund classes' targets are ceilings (owner decision 2026-12-24).
+  assert.equal(simplifyRatioNoteText("参考目标合计100%。其余任何原文"), "参考目标合计 100%。市值下方括号是与目标的差额：正数表示低于目标，负数表示高于目标；只作比较，不是买卖指令。对冲基金和常青基金的目标是上限：低于它只表示还有空间，不用补足。");
   assert.equal(simplifyRatioNoteText("按 Sharesight 原始持仓名称首字段分类。上方百分比分母仅为常青基金市值，不叠加穿透。"), "按 Sharesight 持仓名称的第一段分类；百分比是占常青基金市值的比例。");
   assert.equal(simplifyRatioNoteText("本类合计 USD 1,540.25 · 占比合计100.00%。明细按账户及市值降序列出，同分类、同账户、年月后完整名称相同的持仓合并合计；不同账户和不同份额名称分别列出。"), "本类合计 USD 1,540.25；同一账户里同名的持仓合并显示。");
   assert.equal(simplifyRatioNoteText("黄金（GLD）：USD 12.50；已计入所属分类，不另加总。"), "黄金（GLD）：USD 12.50，已计入所属分类。");
@@ -1366,7 +1369,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       c.evergreenHurdlePlace(rep2, { querySelectorAll: () => [] }, [box]); assert.deepEqual(moved, ["slot", "home"]);
       c.evergreenHurdlePlace(null, null, [box]); assert.deepEqual(plain(c.evergreenHurdleBoxes(null)), []);
       assert.match(html, /if\(head\.section==='cash'\)\{desk\.innerHTML=brief\+head\.html\+hold;evergreenHurdlePlace\(report,desk,hurdles\);/);
-      assert.match(html, /if\(head\.section==='compare'\)\{desk\.innerHTML=brief\+head\.html\+\(evergreenCompareView\(model\.funds,sources,_evergreenCompareKind,\{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen,lessons:evergreenLessons\(\),lessonsOpen:_evergreenLessonsOpen\}\)\|\|/);
+      assert.match(html, /if\(head\.section==='compare'\)\{desk\.innerHTML=brief\+head\.html\+\(evergreenCompareView\(model\.funds,sources,_evergreenCompareKind,\{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen,lessons:evergreenLessons\(\),lessonsOpen:_evergreenLessonsOpen,market:typeof marketStored==='function'\?marketStored\(\):null\}\)\|\|/);
       assert.equal(c.evergreenCompareSlots([{ cls: "a<" }, null, { cls: "" }], "x"), '<div class="evergreen-compare-hurdle" data-compare-class="a&lt;" hidden></div>'); assert.equal(c.evergreenCompareSlots(null), "");
     }
     assert.equal(c.evergreenCompareView([{ kind: "evergreen", name: "a" }]), ""); assert.equal(c.evergreenCompareView(null), "");
@@ -1482,8 +1485,10 @@ test("a sealed evergreen pack opens only with the device key, merges field by fi
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.profile.v1"))["P|A"], { summary: "原有简介", manager: "新管理人" });
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.terms.v1"))["P|A"], { frequency: "quarterly", noticeDays: 30 });
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.labels.v1")), { "P|A": { state: "watch" } });
-  assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.remote.v1")), { generatedAt: "2026-11-22T02:00:00.000Z" });
+  assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.remote.v1")), { generatedAt: "2026-11-22T02:00:00.000Z", reads: 2 });
   assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), false, "the same pack is not taken twice");
+  // pack-reads:v1 — a device whose earlier page took this pack, and dropped what it did not know, takes it once more; an older pack still waits outside.
+  for (const mark of [{}, { reads: 1 }]) { memory.set("feeConsole.evergreen.remote.v1", JSON.stringify({ generatedAt: "2026-11-22T02:00:00.000Z", ...mark })); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), true); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), false); }
   assert.equal(await box.r.evergreenRemoteTake({ content: await sealEvergreenPack(pack, recipient, "2026-11-21T02:00:00.000Z") }, pair.privateKey, recipient), false, "an older pack is ignored");
   for (const bad of [null, { truncated: true, content: sealed }, { content: 5 }, { content: "{broken" }]) assert.equal(await box.r.evergreenRemoteTake(bad, pair.privateKey, recipient), false);
   assert.ok(box.r.evergreenRemoteView({ generatedAt: "2026-11-22T02:00:00.000Z" }).includes("基金资料自动更新于 2026-11-22")); assert.equal(box.r.evergreenRemoteView({}), ""); assert.equal(box.r.evergreenRemoteView({ generatedAt: "<b>" }), "");
@@ -2375,6 +2380,64 @@ test("sides-view:v1 — 两面看 as a picture: a line for each side, a column f
   heard.pointermove({ target: { closest: () => null }, clientX: 160 }); assert.equal(read.textContent, "三", "elsewhere on the page it does nothing");
   // The page hands it the figures its tables are drawn from.
   assert.ok(html.includes("evergreenLessonsView(ui?.lessons,shown,ui?.lessonsOpen,typeof sidesPicture==='function'?sidesPicture(x.sides):'')") && html.includes("sides=typeof sidesFromRates==='function'?sidesFromRates(m):null;"));
+});
+test("market-view:v1 — the private markets beside the S&P 500: three spans a row, then the good funds of a kind beside the poor ones", async () => {
+  const vm = await import("node:vm"), heard = {}, memory = new Map();
+  const cut = name => html.slice(html.indexOf("/* " + name + ":v1:start */"), html.indexOf("/* " + name + ":v1:end */")), block = cut("market-view");
+  assert.ok(block.length > 1000 && !/fetch\(|saveLedger|innerHTML|localStorage|setItem/.test(block), "it draws from what it is given and writes nothing"); assert.doesNotMatch(block, /\(\?<[=!]/, "an older iPhone cannot read a page with a look-behind in it");
+  const box = { URL, todayStr: () => "2030-07-01", store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); }, removeItem: k => { memory.delete(k); } }, document: { addEventListener: (kind, fn) => { (heard[kind] ??= []).push(fn); }, getElementById: () => null } }; vm.createContext(box);
+  vm.runInContext([profileBlock, calendarBlock, cut("sides-view"), block, evergreenBlock].join("\n") + ";globalThis.c={marketClean,marketStored,marketView,marketSpread,evergreenCompareView,evergreenPackRead,evergreenPackApply,open:_marketOpen};", box);
+  const c = box.c, sound = text => assert.doesNotMatch(text, /NaN|Infinity|undefined|null/);
+  const raw = { asOf: "2030-06-30", lead: "甲<b>领先；近 5 年落后", base: [1000, 1049, 1100], other: 1, groups: [
+    { name: "第一类", earn: "赚甲", kinds: "子一、子二", rows: [
+      { name: "子一", scope: "某国 · 已扣费", r: [500, 1250, 1195], facts: [["指数", "某指数"], ["没有字", ""], "x"], other: 1 },
+      { name: "子二", scope: "某国 · 未扣费", r: [1044, null, 1104] }, { name: "子一", r: [1, 2, 3] }] },
+    { name: "第二类", rows: [{ name: "子三", scope: "全球", to: "2029-12-31", base: [900, 900, 900], r: [-200, 700, 805], rough: [2, 7] },
+      { name: "缺标普", to: "2029-12-31", r: [1, 2, 3] }, { name: "缺日期", base: [1, 2, 3], r: [1, 2, 3] }, { name: "有小数", r: [1.5, 2, 3] }, { name: "少一个", r: [1, 2] }, { name: "全没有", r: [null, null, null] }] },
+    { name: "空的一类", rows: [] }],
+    spread: { title: "好坏差多少", note: "说明", base: 1049, rows: [{ name: "子一", low: -300, mid: 400, high: 1500 }, { name: "子三", low: 200, high: 800 }, { name: "倒过来", low: 9, high: 1 }, { name: "点在外面", low: 1, mid: 9, high: 5 }] },
+    notes: [["要点", "一句话"], ["没有字", ""]], sources: [{ text: "某报告", url: "https://example.com/a.pdf" }, { text: "坏链接", url: "javascript:alert(1)" }] };
+  // What does not hold together is left out: a second row of one name, half a benchmark, a part of a hundredth, a link that is not one.
+  const x = c.marketClean(raw);
+  assert.deepEqual(plain(x.groups.map(g => [g.name, g.rows.map(r => r.name)])), [["第一类", ["子一", "子二"]], ["第二类", ["子三"]]]);
+  assert.deepEqual(plain(x.groups[0].rows[0]), { name: "子一", scope: "某国 · 已扣费", r: [500, 1250, 1195], rough: [], facts: [["指数", "某指数"]] }); assert.deepEqual(plain(x.groups[1].rows[0].rough), [2]);
+  assert.deepEqual([x.spread.rows.map(r => r.name).join(), x.notes.length, x.sources.length, Object.hasOwn(x, "other")], ["子一,子三", 1, 1, false]);
+  for (const bad of [null, [], "x", {}, { ...raw, asOf: "2030" }, { ...raw, base: [1000, null, 1100] }, { ...raw, groups: [] }]) assert.equal(c.marketClean(bad), null);
+  assert.ok(!Object.hasOwn(c.marketClean({ ...raw, spread: undefined }), "spread")); assert.deepEqual(plain(c.marketClean(plain(x))), plain(x), "clean once, clean always");
+  // By hand, in tenths as printed: the S&P 500 at 10.0, 10.5 and 11.0. First row 5.0, 12.5, 12.0, so 5.0 less, 2.0 more, 1.0 more; second 10.4, none, 11.0;
+  // third beside its own 9.0: 11.0 less, 2.0 less, 0.9 less. One scale from 11.0 below to 2.0 above: 13.0 wide, the line at 84.6%.
+  const view = c.marketView(x), row = name => { const i = view.indexOf('data-market-fold="k|' + name + '"'); return view.slice(i, view.indexOf("</details>", i)); }; sound(view);
+  const cells = name => [...row(name).matchAll(/<span class="market-cell"><b>(.*?)<\/b>(?:<span class="market-bar">(?:<i data-side="(\w+)" style="left:([\d.]+)%;width:([\d.]+)%"><\/i>)?<u style="left:([\d.]+)%"><\/u><\/span>)?<\/span>/g)].map(m => m.slice(1).filter(v => v !== undefined).join(" "));
+  assert.deepEqual(cells("子一"), ["5.0% down 46.2 38.5 84.6", "12.5% up 84.6 15.4 84.6", "12.0% up 84.6 7.7 84.6"]);
+  assert.deepEqual(cells("子二"), ["10.4% level 84.6 3.1 84.6", "-", "11.0% 84.6"]); assert.deepEqual(cells("子三"), ["−2.0% down 0 84.6 84.6", "7.0% down 69.2 15.4 84.6", "<small>约 </small>8.1% level 77.7 6.9 84.6"]);
+  assert.ok(row("子一").includes("每年平均，近 5 年少 5.0 点，近 10 年多 2.0 点，近 15 年多 1.0 点。</span>") && row("子二").includes("每年平均，近 5 年多 0.4 点，近 15 年一样。</span>") && row("子三").includes("近 15 年少 0.9 点。标普同期 9.0%、9.0%、9.0%。") && row("子三").includes("<small>到 2029-12</small>"));
+  assert.ok(row("子一").includes('aria-label="子一：近 5 年 5.0%，比标普少 5.0 点；近 10 年 12.5%，比标普多 2.0 点；近 15 年 12.0%，比标普多 1.0 点"') && row("子一").includes("<li><b>指数</b><span>某指数</span></li>"));
+  assert.ok(view.includes('<div class="market-lead"><span>甲&lt;b&gt;领先；</span><span>近 5 年落后</span></div>') && !view.includes("甲<b>") && view.includes("<b>第一类</b><span>赚甲 · 子一、子二</span>") && view.includes("<b>第二类</b><span></span>"));
+  assert.ok(view.includes('<b>标普 500</b><small>含股息</small></span><span class="market-cell"><b>10.0%</b></span><span class="market-cell"><b>10.5%</b></span><span class="market-cell"><b>11.0%</b></span>'));
+  assert.ok(view.includes("看数字要注意 · 1 条") && view.includes('<li><a href="https://example.com/a.pdf" target="_blank" rel="noopener noreferrer">某报告</a></li>') && view.includes("截至 2030-06-30，人工整理") && view.includes("不构成投资建议") && !view.includes(" open"));
+  assert.equal(c.marketView(null), ""); sound(c.marketView(c.marketClean({ ...raw, groups: [{ name: "同", rows: [{ name: "一样", r: raw.base }] }], spread: undefined, notes: undefined, sources: undefined, lead: undefined })));
+  // The middle half of the funds, 3.0 below nought to 15.0, on a line 18.0 long: nought at 16.7%, the S&P 500 at 75%, green past it, the middle fund at 38.9%.
+  const spread = c.marketSpread(x.spread); assert.ok(view.includes(spread)); assert.equal(c.marketSpread(undefined), "");
+  assert.ok(spread.includes('<i style="left:0%;width:75%"></i><i data-side="up" style="left:75%;width:25%"></i><u style="left:75%"></u><em style="left:38.9%"></em></span><b>−3.0～15.0%</b>') && spread.includes('<b style="left:16.7%">0</b><b style="left:75%">标普 10.5%</b>'));
+  assert.ok(spread.includes('<i style="left:27.8%;width:33.3%"></i><u style="left:75%"></u></span><b>2.0～8.0%</b>'), "a kind whose better quarter starts under the line has no green"); assert.ok(spread.includes('aria-label="好坏差多少：子一 −3.0% 到 15.0%，正中间 4.0%；子三 2.0% 到 8.0%；标普 10.5%"'));
+  // The page's own mark before a folded row would take the first column of the row, opened or not.
+  assert.ok(html.includes("#p-ratio .market-kind>summary::before,#p-ratio .market-kind[open]>summary::before{content:none}"));
+  // One more button beside the classes held, last, and only when the pack has brought the part; the hurdle cards keep their places.
+  const sources = ["常青基金", "对冲基金"].map(cls => ({ cls, ratesHtml: "<i>读数" + cls + "</i>" })), desk = (cls, market) => c.evergreenCompareView([], sources, cls, { market }), kinds = text => [...text.matchAll(/data-evergreen-compare="([^"]+)" aria-pressed="(\w+)"/g)].map(m => m[1] + " " + m[2]);
+  assert.deepEqual(kinds(desk("私募市场", x)), ["常青基金 false", "对冲基金 false", "私募市场 true"]); assert.ok(desk("私募市场", x).includes(view) && !desk("私募市场", x).includes("读数") && !desk("私募市场", x).includes("模拟："));
+  assert.equal((desk("私募市场", x).match(/class="evergreen-compare-hurdle" data-compare-class="[^"]+" hidden/g) || []).length, 2);
+  assert.deepEqual(kinds(desk("对冲基金", x)), ["常青基金 false", "对冲基金 true", "私募市场 false"]); assert.ok(!desk("对冲基金", x).includes('class="market"')); assert.deepEqual(kinds(desk("私募市场", null)), ["常青基金 true", "对冲基金 false"]);
+  assert.deepEqual(kinds(c.evergreenCompareView([], sources.slice(0, 1), "", { market: x })), ["常青基金 true", "私募市场 false"]); assert.equal(c.evergreenCompareView([], [], "私募市场", { market: x }), "");
+  // It arrives in the pack, whole; a later pack without it leaves it alone, and a damaged one brings nothing.
+  const pack = more => JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [], ...more });
+  assert.equal(c.evergreenPackApply(pack({ market: raw })), "已导入 私募市场 3 类。"); assert.deepEqual(plain(c.marketStored()), plain(x));
+  c.evergreenPackApply(pack({ reading: [{ title: "T", url: "https://example.com/t" }] })); assert.equal(c.marketStored().groups.length, 2); assert.equal(c.evergreenPackApply(pack({ market: { groups: 1 } })), "文本里没有可导入的内容。");
+  memory.set("feeConsole.evergreen.market.v1", "[1]"); assert.equal(c.marketStored(), null); memory.delete("feeConsole.evergreen.market.v1"); assert.equal(c.marketStored(), null);
+  assert.ok(html.includes("lessonsOpen:_evergreenLessonsOpen,market:typeof marketStored==='function'?marketStored():null})"));
+  // What is opened is still open when the page is drawn again.
+  const toggle = (id, open) => { for (const fn of heard.toggle) fn({ target: { open, classList: { contains: () => false }, getAttribute: k => k === "data-market-fold" ? id : null } }); };
+  toggle("k|子一", true); toggle("sources", true); toggle(null, true); assert.deepEqual([...c.open], ["k|子一", "sources"]);
+  const again = c.marketView(x); assert.ok(again.includes('data-market-fold="k|子一" open>') && again.includes('data-market-fold="sources" open>') && again.includes('data-market-fold="k|子三">')); toggle("k|子一", false); assert.equal(c.open.has("k|子一"), false);
 });
 test("pevc-compare:v1 — the PE/VC funds beside the same money in the S&P 500, month by month and fund by fund", async () => {
   const vm = await import("node:vm");
