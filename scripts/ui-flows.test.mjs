@@ -2306,14 +2306,29 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   const view = p.pevcPlanView(data);
   assert.ok(view.startsWith('<details class="ratio-shadow ratio-plan-line" open><summary>全部资产 对 计划组合（模拟）</summary>'));
   assert.equal((view.match(/data-trend-words=/g) || []).length, 26); assert.equal((view.match(/<polyline /g) || []).length, 2);
-  assert.ok(view.includes("现金类 5%（年 3%）＋对冲基金 5%＋常青基金 5%（各年 8%）＋标普 500 85%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（8 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
+  assert.ok(view.includes("现金类 5%（年 3%）＋对冲基金 5%＋常青基金 5%（各年 8%）＋标普 500 85%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（10 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
   assert.doesNotMatch(view, /NaN|undefined|Infinity/);
   // plan-read:v2 — the reading under the chart: four short lines, amounts in 万.
-  assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01-31（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 标普 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万（当月 [+−]?[\d.,]+ 万）\n　　　对标普 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少') && view.includes('<span>2022-12</span><span><i class="key-actual"></i>实际　<i class="key-plan"></i>按计划　下：累计差额</span><span>2025-01-31</span>') && view.includes('<li><b>下方柱子</b>'));
+  assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01-31（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 90\/10 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万（当月 [+−]?[\d.,]+ 万）\n　　　对 90\/10 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少') && view.includes('<span>2022-12</span><span><i class="key-actual"></i>实际　<i class="key-plan"></i>按计划　下：累计差额</span><span>2025-01-31</span>') && view.includes('<li><b>下方柱子</b>'));
   // plan-sp:v1 — the same money all in the S&P 500: its index is the benchmark's own, its amount takes the same flows.
   assert.ok(Math.abs(m.indexS[25] / 100 - bench[25][1] / bench[0][1]) < 1e-9 && m.spx.length === 26 && m.gapS === m.actual[25] - m.spx[25] && m.fallS < -0.05);
-  assert.ok(view.includes('<small>标普 ') && view.includes('<small>对标普 '));
-  assert.ok(html.includes(".ratio-plan-line .ratio-gap-trend-chips>div{flex:1 1 auto}"), "a long amount widens its own box instead of being cut");
+  // ninety-ten:v1 — the same money a tenth in cash and nine tenths in the index, followed here month by month on its own.
+  assert.deepEqual(plain(p.PLAN_LINE.tenth), [10, 0, 0, 90]);
+  let idle = 10000000, invested = 90000000, line = 100;
+  for (let k = 1; k < 26; k++) {
+    const rc = Math.pow(1.03, (Date.parse(months[k]) - Date.parse(months[k - 1])) / 86400000 / 365) - 1, rs = bench[k][1] / bench[k - 1][1] - 1, net = m.put[k] - m.put[k - 1];
+    line *= (idle * (1 + rc) + invested * (1 + rs)) / (idle + invested); idle = idle * (1 + rc) + net * 0.1 * (1 + rc / 2); invested = invested * (1 + rs) + net * 0.9 * (1 + rs / 2);
+    assert.ok(Math.abs(m.tenth[k] - idle - invested) < 1 && Math.abs(m.indexT[k] - line) < 1e-6, months[k]);
+  }
+  assert.ok(idle / (idle + invested) < 0.1, "the tenth is not set back"); assert.equal(m.gapT, m.actual[25] - m.tenth[25]);
+  assert.ok(m.fallS < m.fallT && m.fallT < 0 && m.swingT < m.swingS && m.tenth[25] < m.spx[25], "with a tenth in cash it falls less, swings less and, in a rising market, ends lower");
+  // It stands beside the plan; the index alone is one line of the notes, worked out from the same months.
+  const shown = view.slice(0, view.indexOf("怎么读（10 条）")), told = view.slice(shown.length), signed = v => (v >= 0 ? "+" : "−") + (Math.abs(v) * 100).toFixed(1) + "%";
+  assert.ok(shown.includes('<p class="ratio-shadow-sum">小字 90/10：九成标普 500＋一成现金，算法同上。</p>'));
+  assert.equal((shown.match(/<small>90\/10 [+−]?[\d.,]+(?:%| 万)<\/small>/g) || []).length, 4); assert.doesNotMatch(shown, /对标普|标普 [+−]?[\d.,]+(?:%| 万| ·)/);
+  assert.equal((told.match(/<li>/g) || []).length, 10); assert.ok(told.includes("<li><b>标普 90/10</b>") && told.includes("「巴菲特遗嘱」") && told.includes("短期国债") && told.includes("<li><b>CSPX</b>") && told.includes("2018 至 2026 年"));
+  assert.ok(told.includes("<li><b>全放标普</b><span>一分现金不留的话：年化 " + signed(m.rateS) + "，最大回撤 " + signed(m.fallS) + "，金额差额 " + (m.gapS < 0 ? "−" : "+")));
+  assert.ok(html.includes(".ratio-plan-line .ratio-gap-trend-chips>div{flex:1 1 auto;padding:5px 2px}"), "a long amount widens its own box instead of being cut");
   // plan-hold:v1 — no year-end reset to the plan's shares.
   assert.ok(!block.includes("part=share.map(v=>v*all)") && block.includes("plan-hold:v1"));
   assert.ok(html.includes("if(typeof planLineMount==='function')planLineMount(root);") && html.includes("const card=root?.querySelector?.('section.ratio-compare');if(!card||card.querySelector('.ratio-plan-line'))return;"));
