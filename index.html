@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.168">
+<meta name="fee-console-build" content="4.10.169">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -211,6 +211,9 @@ section.pane{display:none} section.pane.on{display:block}
 .sides-strip{display:inline-flex;gap:3px;vertical-align:-3px;margin-left:8px}.sides-icon{width:16px;height:16px;flex:none;display:block}.sides-icon .disc{fill:var(--ink-2)}.sides-icon .ring{fill:none;stroke:var(--ink-2);stroke-width:1.6}.sides-icon .cut{fill:none;stroke:var(--surface-1);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.sides-icon[data-mark=yes] .disc{fill:var(--good-text)}.sides-icon[data-mark=no] .disc{fill:var(--critical)}.sides-lane{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-top:1px solid var(--grid)}.sides-lane-name{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;line-height:32px;white-space:nowrap}.sides-chips,.sides-foot{display:flex;flex-wrap:wrap;gap:6px}.sides-chips button,.sides-foot button{font:inherit;font-size:13px;color:var(--ink-1);background:var(--chip);border:1px solid transparent;border-radius:999px;padding:5px 11px;min-height:32px;cursor:pointer;text-align:left}.sides-chips button[aria-expanded=true],.sides-foot button[aria-expanded=true]{border-color:var(--series-1);font-weight:600}.sides-chips>span{font-size:12px;color:var(--ink-2);line-height:32px}.sides-foot{border-top:1px solid var(--grid);padding:10px 0 8px}.sides-foot button{font-size:12px;color:var(--ink-2)}
 .sides-card{border:1px solid var(--border);border-radius:12px;background:var(--surface-1);padding:11px 12px 6px;margin:0 0 10px}.sides-card[hidden]{display:none}#p-ratio .sides-card-say{display:flex;gap:7px;align-items:flex-start;font-size:15px;font-weight:600;color:var(--ink-1);line-height:1.4;margin:0 0 8px}.sides-card-say .sides-icon{margin-top:3px}.sides-small{display:grid;grid-template-columns:minmax(0,96px) minmax(0,1fr) auto;gap:7px 8px;align-items:center;font-size:12px}.sides-small[data-dots]{grid-template-columns:minmax(0,56px) minmax(0,1fr) auto}.sides-small>h5,.sides-small>.sides-line{grid-column:1/-1}.sides-small h5{font-size:12px;font-weight:400;line-height:1.45;color:var(--ink-2);margin:0}.sides-bar+h5{margin-top:5px}.sides-bar,.sides-tally{display:contents}.sides-bar b,.sides-tally b{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;text-align:right;min-width:40px}.sides-tally small{font-weight:400;font-size:12px;color:var(--ink-2)}.sides-track{display:block;height:12px;position:relative}.sides-track i{position:absolute;top:0;height:12px;border-radius:0 4px 4px 0;background:var(--ink-muted)}.sides-track i[data-below]{border-radius:4px 0 0 4px}.sides-bar[data-own] .sides-track i{background:var(--series-1)}.sides-track u{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink-2)}.sides-dots{display:block;min-width:0}.sides-dots svg{display:block;width:100%;height:auto}.sides-dots .off{fill:none;stroke:var(--ink-muted);stroke-width:1.1}.sides-dots .on{fill:var(--series-1)}.sides-line{position:relative;padding:26px 6px 0}.sides-rail{display:block;position:relative;height:4px;border-radius:2px;background:var(--grid);margin:4px 0}.sides-rail i{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;background:var(--ink-2);transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--surface-1)}.sides-rail i[data-own]{width:13px;height:13px;background:var(--series-1)}.sides-line p{position:absolute;top:0;left:6px;right:6px;margin:0}.sides-line b{position:absolute;transform:translateX(-50%);font-size:12px;line-height:16px;font-weight:600;white-space:nowrap}.sides-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin-top:6px}
 #p-ratio .sides-more{margin:0;padding:0}#p-ratio .sides-more>summary{font-size:12px;color:var(--ink-2);cursor:pointer;line-height:32px;padding:0;margin:0}.sides-more p,.sides-sum{font-size:12px;line-height:1.6;margin:4px 0}.sides-more p b,.sides-sum b{font-weight:600;color:var(--ink-2);margin-right:6px}#p-ratio .sides-who{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}#p-ratio .sides-who th,#p-ratio .sides-who td{text-align:left;vertical-align:top;padding:7px 6px 7px 0;border-top:1px solid var(--grid);border-bottom:0;line-height:1.45;font-weight:400;font-size:12px;white-space:normal}#p-ratio .sides-who thead th{border-top:0;color:var(--ink-2);padding-top:0}#p-ratio .sides-who tbody th{font-weight:600}#p-ratio .sides-who th:first-child{width:17%;padding-left:4px}#p-ratio .sides-who [data-own] th,#p-ratio .sides-who [data-own] td{background:var(--chip)}
+.market{max-width:460px}.market-lead{font-size:16px;font-weight:650;line-height:1.45;color:var(--ink-1);margin:4px 0 8px}.market-lead span{display:inline-block}.market-row{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));gap:0 8px;align-items:start;padding:6px;font-size:12px;line-height:1.4}.market-head{color:var(--ink-2);padding-bottom:3px}.market-head>span+span{text-align:right}.market-base{background:var(--chip);border-radius:8px}.market-name{min-width:0}.market-name b{font-size:13px;font-weight:600;color:var(--ink-1)}.market-name small{display:block;font-size:11px;color:var(--ink-2)}.market-name small span{white-space:nowrap}.market-cell{display:block;min-width:0;text-align:right}.market-cell b{display:block;font-size:14px;font-weight:600;color:var(--ink-1);font-variant-numeric:tabular-nums;white-space:nowrap}.market-cell small{font-size:10px;font-weight:400;color:var(--ink-2)}.market-bar{display:block;position:relative;height:8px;margin:4px 0 3px}.market-bar i,.market-key i{background:var(--ink-muted);border-radius:3px 0 0 3px}.market-bar i{position:absolute;top:0;height:8px}.market i[data-side=down]{background:var(--critical)}.market i[data-side=up]{background:var(--good-text)}.market-bar i[data-side=up]{border-radius:0 3px 3px 0}.market-bar u{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--ink-2)}
+.market-group{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin-top:8px;padding:8px 6px 1px;border-top:1px solid var(--border);font-size:12px;line-height:1.5;color:var(--ink-2)}.market-group b{font-size:13px;font-weight:650;color:var(--ink-1)}#p-ratio .market-kind{margin:0;padding:0;border:0}#p-ratio .market-kind>summary{display:grid;gap:0 8px;align-items:start;padding:6px;margin:0;color:var(--ink-1);line-height:1.4}#p-ratio .market-kind>summary::before,#p-ratio .market-kind[open]>summary::before{content:none}.market-kind .market-name b::after{content:'▸';font-size:11px;font-weight:400;margin-left:4px;color:var(--ink-muted)}.market-kind[open] .market-name b::after{content:'▾'}.market-kind .evergreen-notes{margin:2px 0 8px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1)}.market-key{display:flex;flex-wrap:wrap;gap:0 12px;margin:8px 6px 0;font-size:12px;line-height:1.7;color:var(--ink-2)}.market-key i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px}
+.market-spread{margin:18px 0 6px;padding:0 6px}.market-spread h4{font-size:14px;font-weight:650;color:var(--ink-1);margin:0 0 2px}.market-spread>div{display:grid;grid-template-columns:56px minmax(0,1fr) 84px;gap:0 8px;align-items:center;font-size:12px;line-height:26px;color:var(--ink-1)}.market-spread>div>b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.market-track{display:block;position:relative;height:26px}.market-track>*{position:absolute}.market-track i{top:8px;height:10px;background:var(--ink-muted);border-radius:2px}.market-track u{top:0;bottom:0;width:1.5px;background:var(--ink-1)}.market-track s{top:0;bottom:0;width:1px;background:var(--grid)}.market-track em{top:8px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--ink-1);box-shadow:0 0 0 2px var(--surface-1)}.market-scale .market-track,.market-spread .market-scale{height:18px;line-height:18px}.market-scale b{transform:translateX(-50%);font-size:11px;font-weight:500;color:var(--ink-2);white-space:nowrap}
 .evergreen-updates li{display:flex;flex-direction:column;gap:2px;padding:6px 0 6px 10px;border-left:2px solid var(--grid);font-size:12px;line-height:1.55}.evergreen-updates li+li{margin-top:6px}.evergreen-updates b{font-weight:600;font-variant-numeric:tabular-nums}.evergreen-updates small,.evergreen-reading small{font-size:11px;color:var(--ink-2)}.evergreen-links li{padding:2px 0}.evergreen-links a,.evergreen-reading a{display:inline-block;padding:6px 0;font-size:13px;color:var(--series-1);text-decoration:underline;overflow-wrap:anywhere}
 .evergreen-reading li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--grid)}.evergreen-reading a{font-weight:600;padding:2px 0}.evergreen-reading p{font-size:12px;line-height:1.55;margin:2px 0}.evergreen-tags{display:flex;flex-wrap:wrap;gap:4px}.evergreen-tags i{font-style:normal;font-size:10px;padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--ink-2)}
 .evergreen-sub,.evergreen-meta{font-size:12px;color:var(--ink-2);line-height:1.6;margin:4px 0}.evergreen-filter{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;scrollbar-width:none}.evergreen-filter button,.evergreen-states button{flex:none;font:inherit;font-size:12px;color:var(--ink-2);background:var(--chip);border:1px solid transparent;border-radius:999px;padding:6px 12px;min-height:32px;cursor:pointer}.evergreen-filter button[aria-pressed="true"],.evergreen-states button[aria-pressed="true"]{color:var(--ink-1);border-color:var(--series-1);font-weight:600}
@@ -1226,7 +1229,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.168";
+const UI_VERSION_LABEL=" · v4.10.169";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4542,7 +4545,7 @@ function evergreenPackRead(text){
     const t=evergreenTermsClean(fund.terms),l=evergreenLabelClean(fund.label),p=evergreenProfileClean(fund);
     if(Object.keys(t).length)terms[fund.key]=t;if(l.state||l.note||l.reviewBy)labels[fund.key]=l;if(Object.keys(p).length)profiles[fund.key]=p;
   }
-  return {ok:true,terms,labels,profiles,reading:evergreenReadingClean(pack.reading),lessons:evergreenLessonsClean(pack.lessons),pevc:typeof pevcClean==='function'?pevcClean(pack.pevc):null,funds:pack.funds.length};
+  return {ok:true,terms,labels,profiles,reading:evergreenReadingClean(pack.reading),lessons:evergreenLessonsClean(pack.lessons),pevc:typeof pevcClean==='function'?pevcClean(pack.pevc):null,market:typeof marketClean==='function'?marketClean(pack.market):null,funds:pack.funds.length};
 }
 function evergreenPackView(open,message){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4566,9 +4569,10 @@ function evergreenPackApply(text,remote){
     if(read.reading.length)store.setItem(EVERGREEN_READING_KEY,JSON.stringify(read.reading));
     if(read.lessons.length)store.setItem(EVERGREEN_LESSONS_KEY,JSON.stringify(read.lessons));
     // pevc-desk:v1 — the PE/VC figures are replaced whole: they are one reading of the provider, not a set of edits.
-    if(read.pevc)store.setItem(EVERGREEN_PEVC_KEY,JSON.stringify(read.pevc));}catch{return '本机无法保存';}
-  // Say what arrived, in the owner's words; a pack may carry any mix of the four.
-  const parts=[count(read.terms)?matched+' 只基金的条款':'',count(read.profiles)?count(read.profiles)+' 只基金的资料':'',count(read.labels)?count(read.labels)+' 只基金的状态':'',read.reading.length?'阅读清单 '+read.reading.length+' 篇':'',read.lessons.length?'两面要点 '+read.lessons.length+' 类':'',read.pevc?'PE/VC 出资与分配 '+read.pevc.funds.length+' 只':''].filter(Boolean);
+    if(read.pevc)store.setItem(EVERGREEN_PEVC_KEY,JSON.stringify(read.pevc));
+    if(read.market)store.setItem(EVERGREEN_MARKET_KEY,JSON.stringify(read.market));}catch{return '本机无法保存';}
+  // Say what arrived, in the owner's words; a pack may carry any mix of the parts.
+  const parts=[count(read.terms)?matched+' 只基金的条款':'',count(read.profiles)?count(read.profiles)+' 只基金的资料':'',count(read.labels)?count(read.labels)+' 只基金的状态':'',read.reading.length?'阅读清单 '+read.reading.length+' 篇':'',read.lessons.length?'两面要点 '+read.lessons.length+' 类':'',read.pevc?'PE/VC 出资与分配 '+read.pevc.funds.length+' 只':'',read.market?'私募市场 '+read.market.groups.reduce((n,g)=>n+g.rows.length,0)+' 类':''].filter(Boolean);
   return (parts.length?'已导入 '+parts.join('、'):'文本里没有可导入的内容')+(unmatched?'；另有 '+unmatched+' 只的名称与当前持仓对不上，已保存但不会显示':'')+'。';
 }
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('click',async event=>{
@@ -5060,6 +5064,73 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function')
   document.addEventListener('touchmove',event=>{const t=event.touches?.[0];if(t)sidesPick({target:event.target,clientX:t.clientX});},{passive:true});
 }
 /* sides-view:v1:end */
+/* market-view:v1:start */
+// market-view:v1 (owner request 2026-12-25) — the private markets as a whole, beside the classes the owner holds: what
+// kinds there are, what each lives on, and what each returned a year over five, ten and fifteen years next to the S&P 500
+// over the same years. One row a kind with three bars that start at the S&P 500's line; a tap on a row says how far, how it
+// is counted and what to mind; under them how far the good funds of a kind are from the poor ones. Published averages
+// only, nothing of the owner's own. Every figure, word and link comes in the pack, written by hand and dated; the page
+// subtracts and draws. Not advice.
+const EVERGREEN_MARKET_KEY='feeConsole.evergreen.market.v1',MARKET_CLS='私募市场',MARKET_YEARS=['近 5 年','近 10 年','近 15 年'],MARKET_LEVEL=10;
+const _marketOpen=new Set();
+// Pure: the pack's part in, a clean one out, or null. A rate is in whole hundredths of a percent, three to a row, null
+// where none was published. A row counted to another day must bring the S&P 500's own three for that day.
+function marketClean(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+  const list=a=>Array.isArray(a)?a:[],text=evergreenText,day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'',rate=v=>Number.isInteger(v)&&v>-10000&&v<=50000;
+  const three=(a,gaps)=>Array.isArray(a)&&a.length===3&&a.some(rate)&&a.every(v=>rate(v)||gaps&&v===null)?a.slice():null;
+  const pairs=(a,words,max)=>list(a).map(p=>Array.isArray(p)?[text(p[0],8),text(p[1],words)]:['','']).filter(p=>p[0]&&p[1]).slice(0,max);
+  const asOf=day(raw.asOf),base=three(raw.base),seen=new Set();if(!asOf||!base)return null;
+  const kind=k=>{const name=text(k?.name,8),r=three(k?.r,true),own=three(k?.base),to=day(k?.to);if(!name||!r||seen.has(name)||Boolean(own)!==Boolean(to))return null;seen.add(name);
+    return {name,scope:text(k.scope,20),r,rough:[0,1,2].filter(i=>list(k.rough).includes(i)),...(own?{base:own,to}:{}),facts:pairs(k.facts,110,4)};};
+  const groups=list(raw.groups).map(g=>({name:text(g?.name,8),earn:text(g?.earn,20),kinds:text(g?.kinds,30),rows:list(g?.rows).slice(0,6).map(kind).filter(Boolean)})).filter(g=>g.name&&g.rows.length).slice(0,5);
+  if(!groups.length)return null;
+  const s=raw.spread,rows=list(s?.rows).map(r=>({name:text(r?.name,8),low:r?.low,mid:rate(r?.mid)?r.mid:null,high:r?.high})).filter(r=>r.name&&rate(r.low)&&rate(r.high)&&r.low<=r.high&&(r.mid===null||r.mid>=r.low&&r.mid<=r.high)).slice(0,8);
+  return {asOf,lead:text(raw.lead,40),base,groups,...(rows.length&&rate(s.base)?{spread:{title:text(s.title,24),note:text(s.note,90),base:s.base,rows}}:{}),
+    notes:pairs(raw.notes,110,8),sources:list(raw.sources).map(q=>({text:text(q?.text,40),url:evergreenUrl(q?.url)})).filter(q=>q.text&&q.url).slice(0,16)};
+}
+function marketStored(){return marketClean(evergreenStored(EVERGREEN_MARKET_KEY,null));}
+// Everything is counted in tenths of a percent as printed, so a reader who subtracts two printed figures gets the gap shown.
+function marketTenth(v){return Math.sign(v)*Math.round(Math.abs(v)/10);}
+function marketNum(t){return (t<0?'−':'')+(Math.abs(t)/10).toFixed(1);}
+function marketFar(t){return t===0?'一样':(t>0?'多 ':'少 ')+marketNum(Math.abs(t))+' 点';}
+function marketView(x){
+  if(!x?.groups?.length)return '';
+  const e=sidesText,line=k=>(k.base||x.base).map(marketTenth),gaps=k=>k.r.map((v,i)=>v===null?null:marketTenth(v)-line(k)[i]),fold=id=>' data-market-fold="'+e(id)+'"'+(_marketOpen.has(id)?' open':'');
+  const notes=rows=>'<ul class="evergreen-notes">'+rows.map(([k,v])=>'<li><b>'+e(k)+'</b><span>'+e(v)+'</span></li>').join('')+'</ul>';
+  // One scale for every bar; the S&P 500's line keeps a little room to its right even when nothing is ahead of it.
+  const all=x.groups.flatMap(g=>g.rows.flatMap(gaps)).filter(v=>v!==null),lo=Math.min(0,...all),top=Math.max(0,...all),hi=Math.max(top,(top-lo)/10,1),part=v=>Math.round(v*1000/(hi-lo))/10+'%';
+  const side=g=>Math.abs(g)<MARKET_LEVEL?'level':g>0?'up':'down',mark=part(-lo);
+  const cell=(v,g,rough)=>v===null?'<span class="market-cell"><b>-</b></span>':'<span class="market-cell"><b>'+(rough?'<small>约 </small>':'')+marketNum(marketTenth(v))+'%</b><span class="market-bar">'+(g?'<i data-side="'+side(g)+'" style="left:'+part(Math.min(g,0)-lo)+';width:'+part(Math.abs(g))+'"></i>':'')+'<u style="left:'+mark+'"></u></span></span>';
+  const kind=k=>{const g=gaps(k),far=k.r.map((v,i)=>v===null?'':MARKET_YEARS[i]+marketFar(g[i])).filter(Boolean);
+    return '<details class="market-kind"'+fold('k|'+k.name)+'><summary class="market-row" aria-label="'+e(k.name+'：'+k.r.map((v,i)=>v===null?'':MARKET_YEARS[i]+' '+marketNum(marketTenth(v))+'%，比标普'+marketFar(g[i])).filter(Boolean).join('；'))+'"><span class="market-name"><b>'+e(k.name)+'</b>'+(k.scope?'<small>'+k.scope.split(' · ').map(t=>'<span>'+e(t)+'</span>').join(' · ')+'</small>':'')+(k.to?'<small>到 '+e(k.to.slice(0,7))+'</small>':'')+'</span>'+k.r.map((v,i)=>cell(v,g[i],k.rough.includes(i))).join('')+'</summary>'
+      +notes([['比标普','每年平均，'+far.join('，')+'。'+(k.base?'标普同期 '+line(k).map(t=>marketNum(t)+'%').join('、')+'。':'')],...k.facts])+'</details>';};
+  const table='<div class="market-list"><div class="market-row market-head"><span>每年平均</span>'+MARKET_YEARS.map(y=>'<span>'+y+'</span>').join('')+'</div>'
+    +'<div class="market-row market-base"><span class="market-name"><b>标普 500</b><small>含股息</small></span>'+x.base.map(v=>'<span class="market-cell"><b>'+marketNum(marketTenth(v))+'%</b></span>').join('')+'</div>'
+    +x.groups.map(g=>'<div class="market-group"><b>'+e(g.name)+'</b><span>'+e([g.earn,g.kinds].filter(Boolean).join(' · '))+'</span></div>'+g.rows.map(kind).join('')).join('')
+    +'<div class="market-key"><span><i data-side="up"></i>跑赢标普</span><span><i data-side="down"></i>落后</span><span><i data-side="level"></i>相差不到 1 点</span><span>竖线是标普，点一行看细节</span></div></div>';
+  return '<section class="market" aria-label="'+MARKET_CLS+'与标普 500">'+(x.lead?'<div class="market-lead">'+(x.lead.match(/[^；]+；?/g)||[]).map(k=>'<span>'+e(k)+'</span>').join('')+'</div>':'')+table+marketSpread(x.spread)
+    +(x.notes.length?'<details class="fund-actual-list"'+fold('notes')+'><summary>看数字要注意 · '+x.notes.length+' 条</summary>'+notes(x.notes)+'</details>':'')
+    +(x.sources.length?'<details class="fund-actual-list"'+fold('sources')+'><summary>数据来源 · '+x.sources.length+' 份</summary><ul class="evergreen-lessons-open evergreen-lessons-sources">'+x.sources.map(q=>'<li><a href="'+e(q.url)+'" target="_blank" rel="noopener noreferrer">'+e(q.text)+'</a></li>').join('')+'</ul></details>':'')
+    +'<p class="evergreen-meta">公开指数的历史平均，截至 '+e(x.asOf)+'，人工整理，不随每日更新。不代表你持有的基金，不构成投资建议。</p></section>';
+}
+// The middle half of the funds of each kind as one bar, the fund in the very middle as a dot, and what lies past the S&P 500's
+// line in green: whether choosing the right fund matters, and whether it was enough.
+function marketSpread(s){
+  if(!s)return '';
+  const e=sidesText,t=marketTenth,base=t(s.base),rows=s.rows.map(r=>({name:r.name,low:t(r.low),mid:r.mid===null?null:t(r.mid),high:t(r.high)}));
+  const lo=Math.min(0,base,...rows.map(r=>r.low)),hi=Math.max(base,...rows.map(r=>r.high),lo+1),part=v=>Math.round(v*1000/(hi-lo))/10+'%',at=v=>'left:'+part(v-lo);
+  const run=(a,b,up)=>b>a?'<i'+(up?' data-side="up"':'')+' style="'+at(a)+';width:'+part(b-a)+'"></i>':'';
+  const words=rows.map(r=>r.name+' '+marketNum(r.low)+'% 到 '+marketNum(r.high)+'%'+(r.mid===null?'':'，正中间 '+marketNum(r.mid)+'%')).join('；');
+  return '<div class="market-spread" role="img" aria-label="'+e((s.title?s.title+'：':'')+words+'；标普 '+marketNum(base)+'%')+'">'+(s.title?'<h4>'+e(s.title)+'</h4>':'')+(s.note?'<p>'+e(s.note)+'</p>':'')
+    +'<div class="market-scale"><span></span><span class="market-track"><b style="'+at(0)+'">0</b><b style="'+at(base)+'">标普 '+marketNum(base)+'%</b></span><span></span></div>'
+    +rows.map(r=>'<div><span>'+e(r.name)+'</span><span class="market-track"><s style="'+at(0)+'"></s>'+run(r.low,Math.min(r.high,base),false)+run(Math.max(r.low,base),r.high,true)+'<u style="'+at(base)+'"></u>'+(r.mid===null?'':'<em style="'+at(r.mid)+'"></em>')+'</span><b>'+marketNum(r.low)+'～'+marketNum(r.high)+'%</b></div>').join('')+'</div>';
+}
+// What is opened stays open when the page is drawn again.
+if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('toggle',event=>{
+  const el=event.target,id=el?.getAttribute?.('data-market-fold');if(id)_marketOpen[el.open?'add':'delete'](id);
+},true);
+/* market-view:v1:end */
 /* evergreen-redeem:v1:start */
 // evergreen-redeem:v1 (owner request 2026-11-24) — what the owner has actually filed: each redemption request of a
 // fund marked 赎回中 or 部分赎回, and from those requests a forecast of when the cash arrives. A request holds its
@@ -5533,9 +5604,11 @@ function evergreenCompareView(funds,sources,cls,ui){
   // compare-desk:v1 (owner request 2026-12-07) — its own part of the page beside the fund list and the arrival forecast: one
   // class on show at a time, one line of words, two benchmarks by name (标普, 同风险基准), and everything else folded.
   if(parts.length){
-    const shown=(parts.find(x=>x.cls===cls)||parts[0]).cls,x=parts.find(p=>p.cls===shown);
-    return '<div class="evergreen-compare">'
-      +(parts.length>1?'<div class="evergreen-filter evergreen-compare-kind" role="group" aria-label="按类别">'+parts.map(p=>'<button type="button" data-evergreen-compare="'+e(p.cls)+'" aria-pressed="'+String(p.cls===shown)+'">'+e(p.cls)+'</button>').join('')+'</div>':'')
+    // market-view:v1 — the last button is the private markets as a whole, there once the pack has brought them.
+    const market=typeof marketView==='function'?marketView(ui?.market):'',shown=market&&cls===MARKET_CLS?cls:(parts.find(x=>x.cls===cls)||parts[0]).cls,x=parts.find(p=>p.cls===shown),kinds=[...parts.map(p=>p.cls),...(market?[MARKET_CLS]:[])];
+    const pick=kinds.length>1?'<div class="evergreen-filter evergreen-compare-kind" role="group" aria-label="按类别">'+kinds.map(k=>'<button type="button" data-evergreen-compare="'+e(k)+'" aria-pressed="'+String(k===shown)+'">'+e(k)+'</button>').join('')+'</div>':'';
+    if(!x)return '<div class="evergreen-compare">'+pick+market+evergreenCompareSlots(parts,shown)+'</div>';
+    return '<div class="evergreen-compare">'+pick
       +(typeof evergreenLessonsView==='function'?evergreenLessonsView(ui?.lessons,shown,ui?.lessonsOpen,typeof sidesPicture==='function'?sidesPicture(x.sides):''):'')
       +'<p class="evergreen-meta">模拟：同样的钱，同一天买卖标普 500。随发布更新，不构成投资建议。</p>'
       +(x.ratesHtml||'')
@@ -5721,7 +5794,7 @@ function renderEvergreenDesk(root){
   const head=evergreenSectionView(_evergreenSection,flowHtml,aheadAll.soon);desk.setAttribute('data-evergreen-part',head.section);
   if(head.section==='cash'){desk.innerHTML=brief+head.html+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
   if(head.section==='overview'){desk.innerHTML=brief+head.html+(evergreenOverviewDesk(model.funds,sources,_evergreenCompareKind,_evergreenOverviewTab)||'<p class="evergreen-meta">还没有基金。</p>')+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
-  if(head.section==='compare'){desk.innerHTML=brief+head.html+(evergreenCompareView(model.funds,sources,_evergreenCompareKind,{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen,lessons:evergreenLessons(),lessonsOpen:_evergreenLessonsOpen})||'<p class="evergreen-meta">这份快照还没有对照读数，下次发布后显示。</p>');evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
+  if(head.section==='compare'){desk.innerHTML=brief+head.html+(evergreenCompareView(model.funds,sources,_evergreenCompareKind,{tab:_evergreenOverviewTab,open:_evergreenOverviewOpen,lessons:evergreenLessons(),lessonsOpen:_evergreenLessonsOpen,market:typeof marketStored==='function'?marketStored():null})||'<p class="evergreen-meta">这份快照还没有对照读数，下次发布后显示。</p>');evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
   desk.innerHTML=brief+head.html+evergreenDeskView(model,_evergreenFilter,_evergreenOpen,_evergreenKind,_evergreenTab,'',_evergreenStateAsk,evergreenClassStrip(report,_evergreenKind))+hold+evergreenReadingView(evergreenReading())+evergreenRemoteView(evergreenStored(EVERGREEN_REMOTE_KEY,{}))+(typeof evergreenSyncView==='function'?evergreenSyncView(evergreenSyncStamps(),_evergreenSyncNote):'')+evergreenPackView(_evergreenPackOpen,_evergreenPackMessage);
   evergreenHurdlePlace(report,desk,hurdles);
   _evergreenRows=rows;
@@ -5809,14 +5882,17 @@ async function evergreenRemoteOpen(text,privateKey,recipient,cryptoImpl=globalTh
 }
 // Called with the file from a read the page has already authenticated. Only a pack newer than the last one taken is
 // merged, and a failure of any kind leaves everything as it was.
+// pack-reads:v1 (2026-12-25) — a page drops the parts of a pack it does not know. Raise this number when the page learns a
+// new part: a device whose earlier page took the pack without it then takes the same pack once more, whichever came first.
+const EVERGREEN_PACK_READS=2;
 async function evergreenRemoteTake(file,privateKey,recipient){
   if(_evergreenRemoteBusy||!file||file.truncated||typeof file.content!=='string'||typeof store==='undefined'||!store)return false;
   _evergreenRemoteBusy=true;
   try{
     const opened=await evergreenRemoteOpen(file.content,privateKey,recipient),mark=evergreenStored(EVERGREEN_REMOTE_KEY,{});
-    if(typeof mark.generatedAt==='string'&&opened.generatedAt<=mark.generatedAt)return false;
+    if(typeof mark.generatedAt==='string'&&(opened.generatedAt<mark.generatedAt||opened.generatedAt===mark.generatedAt&&mark.reads>=EVERGREEN_PACK_READS))return false;
     const message=evergreenPackApply(opened.text,true);if(!message.startsWith('已导入'))return false;
-    store.setItem(EVERGREEN_REMOTE_KEY,JSON.stringify({generatedAt:opened.generatedAt}));
+    store.setItem(EVERGREEN_REMOTE_KEY,JSON.stringify({generatedAt:opened.generatedAt,reads:EVERGREEN_PACK_READS}));
     if(typeof document!=='undefined')renderEvergreenDesk(document.getElementById('ratioContent'));
     return true;
   }catch{return false;}finally{_evergreenRemoteBusy=false;}
@@ -6546,12 +6622,12 @@ const RATIO_NOTE_RULES=[
   [/^总资产收益含 (\d+) 项程序取值模拟基准；资产配置已排除它们，口径不同。$/,'总资产的收益率含 $1 项只作对照的模拟基准；市值和占比已不含它们。'],
   [/^六类互斥，按同日直接资产市值归类。[\s\S]*$/,'六类互不重叠，按当日市值归类：股票市场＝美国底仓、美国科技、非美发达、新兴市场；现金防御类＝现金账户＋防御资产；主题投资单列。'],
   [/^Citi-HK & 地产四期中的 QQQ／SPY 仅作基准取值[\s\S]*$/,'Citi-HK 和地产四期里的 QQQ／SPY 只作对照基准，不算投资资产。'],
-  [/^参考目标合计100%。[\s\S]*$/,'参考目标合计 100%。市值下方括号是与目标的差额：正数表示低于目标，负数表示高于目标；只作比较，不是买卖指令。'],
+  [/^参考目标合计100%。[\s\S]*$/,'参考目标合计 100%。市值下方括号是与目标的差额：正数表示低于目标，负数表示高于目标；只作比较，不是买卖指令。对冲基金和常青基金的目标是上限：低于它只表示还有空间，不用补足。'],
   [/^(黄金（GLD）：[^；]+)；已计入所属分类，不另加总。$/,'$1，已计入所属分类。'],
   [/^(收益截至 [^；]+)；收益口径见本页统一说明。$/,'$1。'],
   [/^此范围含股票、防御和主题投资，不等于上方股票市场子集；现金收益沿用原报表设置。$/,'范围：股票、防御和主题投资，比上方的“股票市场”大。'],
   [/^按 Sharesight 原始持仓名称首字段分类。上方百分比分母仅为(.+?)市值，不叠加穿透。$/,'按 Sharesight 持仓名称的第一段分类；百分比是占$1市值的比例。'],
-  [/^组合参考目标：(\d+(?:\.\d+)?)%（占总资产）；各策略的参考目标未设置。$/,'本类参考目标：占总资产 $1%。'],
+  [/^组合参考目标：(\d+(?:\.\d+)?)%（占总资产）；各策略的参考目标未设置。$/,(_,p)=>'本类参考目标：'+(+p>0?'不超过总资产 ':'占总资产 ')+p+'%。'],
   [/^组合参考目标：未设置；各策略的参考目标未设置。$/,''],
   [/^本类合计 (USD [\d,.]+) · (?:占比合计100\.00%|市值为零，占比均为0\.00%)。明细按账户及市值降序列出[\s\S]*$/,'本类合计 $1；同一账户里同名的持仓合并显示。'],
   [/^黄金占比的分母为同日All Together分类来源总资产[\s\S]*$/,'常青基金先把同名基金合并，再排前五。'],
