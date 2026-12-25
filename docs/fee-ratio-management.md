@@ -483,8 +483,8 @@ but cannot eliminate, concurrent owner-write races. Run one publisher at a time.
 
 New official snapshots show “资产配置总览” as six mutually exclusive rows,
 using the classification workbook's actual date and all ten accounts' direct
-asset values. The reference targets in force since 2026-12-24 are PE/VC 0%, hedge 10%,
-evergreen 10%, stock market 75%, cash-like 5%, and thematic 0%; the page shows them
+asset values. The reference targets in force since 2026-12-25 are PE/VC 0%, hedge 5%,
+evergreen 5%, stock market 85%, cash-like 5%, and thematic 0%; the page shows them
 at render, while the snapshot's own target field keeps its earlier values (0, 15, 35,
 40, 8, 2) so that every earlier page still reads a later snapshot. These are comparison targets,
 not actual weights or instructions to trade. Stock market includes only the

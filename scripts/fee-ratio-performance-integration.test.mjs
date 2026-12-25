@@ -383,10 +383,10 @@ function total(html){return html.split('<div class="ratio-total-summary">')[1].s
 
 test('six-class and IB-only targets use distinct existing bases, preserving models',()=>{
  const m=model(),before=structuredClone(m),html=core.render(m);
- // asset-targets:2026-12 — the page shows the targets in force (0, 10, 10, 75, 5, 0 of 10,000), whatever the snapshot's own field says.
- assert.deepEqual(gaps(table(html,'ratio-overview-table')),[-1000n,-500n,-1500n,3500n,-300n,-200n]);assert.match(table(html,'ratio-overview-table'),/25\.00%／10%/);assert.match(table(html,'ratio-overview-table'),/15\.00%／10%/);assert.match(table(html,'ratio-overview-table'),/40\.00%／75%/);assert.doesNotMatch(table(html,'ratio-overview-table'),/／(?:35|40|8|2)%/);
+ // asset-targets:2026-12 — the page shows the targets in force (0, 5, 5, 85, 5, 0 of 10,000), whatever the snapshot's own field says.
+ assert.deepEqual(gaps(table(html,'ratio-overview-table')),[-1000n,-1000n,-2000n,4500n,-300n,-200n]);assert.match(table(html,'ratio-overview-table'),/25\.00%／5%/);assert.match(table(html,'ratio-overview-table'),/15\.00%／5%/);assert.match(table(html,'ratio-overview-table'),/40\.00%／85%/);assert.doesNotMatch(table(html,'ratio-overview-table'),/／(?:35|40|8|2)%/);
  assert.deepEqual(m.classificationSummary.assetAllocation.groups.map(g=>g.targetPct),[0,15,35,40,8,2]);
- assert.match(html,/组合参考目标：10%（占总资产）/);assert.doesNotMatch(html,/组合参考目标：35%/);
+ assert.match(html,/组合参考目标：5%（占总资产）/);assert.doesNotMatch(html,/组合参考目标：35%/);
  // stock-plan:v1 — the stock classes carry no target: three rows with shares and no gap, whatever the snapshot's own field says.
  assert.deepEqual(gaps(table(html,'ratio-stock-table')),[]);assert.doesNotMatch(table(html,'ratio-stock-table'),/／|ratio-target-gap/);
  assert.match(table(html,'ratio-stock-table'),/<td>美国<span class="ratio-stock-ref">底仓＋科技<\/span><\/td><td><span class="ratio-money-precise">70\.00<\/span><\/td><td>70\.00%<\/td>/);
@@ -413,7 +413,7 @@ test('BigInt allocations conserve every cent for tiny and maximum supported tota
 test('equal remainder assigns cents in fixed classification order and zero never gains a sign',()=>{
  const m=model([10,0,0,0,0,0]);
  assert.deepEqual(gaps(table(core.render(m),'ratio-overview-table')),[-10n,1n,1n,8n,0n,0n]);
- const exact=model([0,10,10,75,5,0],[65,0,23,12]),html=core.render(exact);
+ const exact=model([0,5,5,85,5,0],[65,0,23,12]),html=core.render(exact);
  assert.equal((html.match(/>\(0\.00\)<\/small>/g)||[]).length,6);assert.doesNotMatch(html,/\(-0\.00\)|\(\+0\.00\)/);
 });
 test('missing or invalid comparison basis yields a dash without weakening model validation',()=>{

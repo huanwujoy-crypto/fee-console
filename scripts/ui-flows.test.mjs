@@ -2281,9 +2281,9 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   assert.equal(m.actual[0], m.plan[0]); assert.equal(m.indexA[0], 100); assert.deepEqual(plain(m.actual), value);
   // Month 1 of the actual: 6,000 earned on 1,000,000 with nothing added.
   assert.ok(Math.abs(m.indexA[1] - 100.6) < 1e-9); assert.equal(m.put[3] - m.put[2], 10000000 - 100000); assert.equal(m.put[1], -100000);
-  // Month 1 of the plan: a twentieth at 3% a year, two tenths at 8% a year with the hedge tenth 1.5 points above its own mean, three quarters up 1%.
+  // Month 1 of the plan: a twentieth at 3% a year, two twentieths at 8% a year with the hedge one 1.5 points above its own mean, seventeen twentieths up 1%.
   const d = 31 / 365, cash = Math.pow(1.03, d) - 1, fund = Math.pow(1.08, d) - 1, mean = (13 * 0.02 - 12 * 0.01) / 25;
-  assert.ok(Math.abs(m.indexP[1] / 100 - 1 - (0.05 * cash + 0.1 * (fund + 0.02 - mean) + 0.1 * fund + 0.75 * 0.01)) < 1e-9);
+  assert.ok(Math.abs(m.indexP[1] / 100 - 1 - (0.05 * cash + 0.05 * (fund + 0.02 - mean) + 0.05 * fund + 0.85 * 0.01)) < 1e-9);
   assert.deepEqual(plain(m.fundMonths), [25, 0]);
   // The index fell 10% in month 5 against its trend: the plan's line shows it, the steady actual does not.
   assert.ok(m.indexP[5] < m.indexP[4] && m.fallP < -0.05 && m.fallA === 0 && m.swingP > m.swingA);
@@ -2293,7 +2293,7 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   const view = p.pevcPlanView(data);
   assert.ok(view.startsWith('<details class="ratio-shadow ratio-plan-line" open><summary>全部资产 对 计划组合（模拟）</summary>'));
   assert.equal((view.match(/data-trend-words=/g) || []).length, 26); assert.equal((view.match(/<polyline /g) || []).length, 2);
-  assert.ok(view.includes("现金类 5%（年 3%）＋对冲基金 10%＋常青基金 10%（各年 8%）＋标普 500 75%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（8 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
+  assert.ok(view.includes("现金类 5%（年 3%）＋对冲基金 5%＋常青基金 5%（各年 8%）＋标普 500 85%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（8 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
   assert.doesNotMatch(view, /NaN|undefined|Infinity/);
   // plan-read:v2 — the reading under the chart: four short lines, amounts in 万.
   assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 标普 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万（当月 [+−]?[\d.,]+ 万）\n　　　对标普 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少') && view.includes('下方柱：累计差额（实际−计划）') && !view.includes('下方柱：金额差额'));
