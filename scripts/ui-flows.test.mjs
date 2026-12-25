@@ -1219,7 +1219,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       // sold-gap:v1, gap-trend:v1 — the sold funds stand apart under their own heading, and the monthly picture comes first, open.
       const more = c.evergreenCompareView([], [{ ...sources[0], soldHtml: "<table id=s1></table>", trendHtml: "<svg id=t1></svg>" }]);
       // trend-notes:v1 — what the four figures of a month are, as short labelled lines under the chart.
-      assert.ok(more.includes('<div class="ratio-gap-trend"><svg id=t1></svg></div><ul class="evergreen-notes"><li><b>累计</b><span>基金现在的价值加已收回的钱，减去同一笔钱同一天买标普现在值多少。含已清仓。</span></li><li><b>当月</b><span>这个月里多了或少了多少，从上月底算到本月底；最新一点是本月初到今天。</span></li><li><b>在投</b>') && more.includes('<li><b>最新一点</b><span>标普算到今天，基金停在最近一次净值。没有新净值时，变化来自标普。</span></li><li><b>怎么看</b><span>点图上任一月看数字。</span></li></ul></details>'));
+      assert.ok(more.includes('<div class="ratio-gap-trend"><svg id=t1></svg></div><ul class="evergreen-notes"><li><b>累计</b><span>基金现在的价值加已收回的钱，减去同一笔钱同一天买标普现在值多少。含已清仓。</span></li><li><b>当月</b><span>这个月里多了或少了多少，从上月底算到本月底；最新一点算到图右端那天。</span></li><li><b>在投</b>') && more.includes('<li><b>最新一点</b><span>标普算到图右端那天，基金停在最近一次净值。没有新净值时，变化来自标普。</span></li><li><b>怎么看</b><span>点图上任一月看数字。</span></li></ul></details>'));
       assert.ok(more.includes('<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend"><svg id=t1></svg></div>') && more.includes('<h4 class="evergreen-compare-part">现持有</h4><table id=g1></table><h4 class="evergreen-compare-part">已清仓</h4><table id=s1></table></details>'));
       assert.ok(more.indexOf("按月走势") < more.indexOf("逐只") && !more.includes("基金一览"));
       // fund-overview:v1 — one table, three sets of columns; the words come ready and a gap is a dash.
@@ -1251,7 +1251,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       // valued-on:v1 — the day of a held fund's latest value joins the line that says when it was first bought; the page and its script copy carry the same words.
       {const copy = fs.readFileSync(path.join(root, "scripts", "fee-ratio-management.mjs"), "utf8"), words = "html.includes('ratio-holding-yield-since')&&html.endsWith('</span></span>')?html.slice(0,-14)+' · 估值 '+esc(hit[0].to)+'</span></span>':html;";
         assert.ok(html.includes(words) && copy.includes(words) && html.includes("valued(returnsCore.renderHolding(x.item),x.lot)") && copy.includes("valued(returnsCore.renderHolding(returnsCore.selectHolding(performance,h.lots[0])),h.lots[0])"));}
-      assert.ok(!view("risk").includes("目标") && view("terms").includes('aria-pressed="false">收益</button>') && html.includes("evergreenOverviewDesk(model.funds,sources,_evergreenCompareKind,_evergreenOverviewTab)") && html.includes("out.push({cls,ratesHtml,gapHtml,risks,returns,noteHtml,soldHtml,trendHtml,sides});"));
+      assert.ok(!view("risk").includes("目标") && view("terms").includes('aria-pressed="false">收益</button>') && html.includes("evergreenOverviewDesk(model.funds,sources,_evergreenCompareKind,_evergreenOverviewTab)") && html.includes("out.push({cls,ratesHtml,gapHtml,risks,returns,noteHtml,soldHtml,trendHtml,sides,figures,asOf});"));
       // two-sides:v1 — the pack's hand-written list for the class on show: cleaned on the way in, laid out as it came, judged by nobody here.
       const lessons = c.evergreenLessonsClean([{ cls: "常青基金", asOf: "2026-12-08", lead: "一句 <b>", barsTitle: "年化", bars: [{ label: "我们", text: "5.0%", width: 50, own: true }, { label: "指数", text: "10.0%", width: 100 }, { label: "坏", text: "x", width: 101 }, { text: "无名" }],
         points: [{ claim: "更稳", mark: "half", general: "研究说", ours: "我们见" }, { claim: "更高", mark: "no", ours: "没有" }, { claim: "乱", mark: "maybe", general: "g" }, { claim: "", general: "g" }, { claim: "空" }], open: ["还要多久", 3, ""] }, { cls: "别的", points: [{ claim: "a", general: "b" }] }, { cls: "对冲基金", points: [] }, null]);
@@ -1356,7 +1356,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       const made = []; const shadow = { hidden: false, querySelector: q => q === "table.ratio-shadow-table" ? { outerHTML: "<table>T</table>" } : q === "p.ratio-shadow-sum" ? { outerHTML: "<p>S</p>" } : null, insertAdjacentHTML: (where, text) => made.push(where + text) };
       const section = { querySelector: q => q === "h2" ? { textContent: "常青基金分布" } : q === "details.ratio-shadow" ? shadow : null };
       const report = { querySelectorAll: () => [section, { querySelector: q => q === "h2" ? { textContent: "别的" } : null }] };
-      assert.deepEqual(plain(c.evergreenCompareSources(report)), [{ cls: "常青基金", ratesHtml: "", gapHtml: "<p>S</p><table>T</table>", risks: [], returns: [], noteHtml: "", soldHtml: "", trendHtml: "", sides: null }]);
+      assert.deepEqual(plain(c.evergreenCompareSources(report)), [{ cls: "常青基金", ratesHtml: "", gapHtml: "<p>S</p><table>T</table>", risks: [], returns: [], noteHtml: "", soldHtml: "", trendHtml: "", sides: null, figures: null, asOf: "" }]);
       assert.equal(shadow.hidden, true); assert.equal(made.length, 1); assert.ok(made[0].startsWith("afterend") && made[0].includes("已并入「基金」页的「业绩对照」"));
       c.evergreenCompareSources(report); assert.equal(made.length, 1);
       assert.deepEqual(plain(c.evergreenCompareSources(null)), []);
@@ -2296,7 +2296,7 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   assert.ok(view.includes("现金类 5%（年 3%）＋对冲基金 5%＋常青基金 5%（各年 8%）＋标普 500 85%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（8 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
   assert.doesNotMatch(view, /NaN|undefined|Infinity/);
   // plan-read:v2 — the reading under the chart: four short lines, amounts in 万.
-  assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 标普 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万（当月 [+−]?[\d.,]+ 万）\n　　　对标普 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少') && view.includes('下方柱：累计差额（实际−计划）') && !view.includes('下方柱：金额差额'));
+  assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01-31（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 标普 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万（当月 [+−]?[\d.,]+ 万）\n　　　对标普 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少') && view.includes('<span>2022-12</span><span><i class="key-actual"></i>实际　<i class="key-plan"></i>按计划　下：累计差额</span><span>2025-01-31</span>') && view.includes('<li><b>下方柱子</b>'));
   // plan-sp:v1 — the same money all in the S&P 500: its index is the benchmark's own, its amount takes the same flows.
   assert.ok(Math.abs(m.indexS[25] / 100 - bench[25][1] / bench[0][1]) < 1e-9 && m.spx.length === 26 && m.gapS === m.actual[25] - m.spx[25] && m.fallS < -0.05);
   assert.ok(view.includes('<small>标普 ') && view.includes('<small>对标普 '));
@@ -2336,7 +2336,7 @@ test("sides-view:v1 — 两面看 as a picture: a line for each side, a column f
   const bench = [["2020-12-31", 1000000], ["2021-12-31", 1500000], ["2022-12-31", 2000000]], fund = (key, paid, back, nav) => ({ key, name: "2020-12-" + key, flows: [["2020-12-31", paid, "c"], ...(back ? [["2021-12-31", back, "d"]] : [])], nav: [["2022-12-31", nav]] });
   const source = c.pevcCompareSource(c.pevcClean({ asOf: "2022-12-31", bench, funds: [fund("Aa", 50000000, 60000000, 40000000), fund("Bb", 50000000, 0, 50000000), fund("Cc", 50000000, 0, 30000000)] }));
   assert.deepEqual(plain(source.sides.asks), ["账面没亏本", "本金已收回"]); assert.deepEqual(plain(source.sides.funds.map(f => f.marks)), [[true, true], [true, false], [false, false]]);
-  assert.equal(source.sides.funds[0].words, "Aa · 2020-12 起\n投 50 万，收回 60 万，现值 40 万，比标普多 20 万"); assert.equal(source.sides.note, "每列一只基金，共 3 只，算到 12-31");
+  assert.equal(source.sides.funds[0].words, "Aa · 2020-12 起\n投 50 万，收回 60 万，现值 40 万，比标普多 20 万"); assert.equal(source.sides.note, "每列一只基金，共 3 只，算到 2022-12-31");
   assert.ok(c.sidesPicture(source.sides).includes("<span>跑赢标普</span><b>1<small> / 3 只</small></b>"));
   // The short words are optional and bounded; a list written before them keeps its shape and its old look.
   const old = [{ cls: "常青基金", lead: "旧句", points: [{ claim: "更稳", general: "g" }] }], long = "长".repeat(60);
@@ -2379,7 +2379,50 @@ test("sides-view:v1 — 两面看 as a picture: a line for each side, a column f
   heard.pointermove({ target, clientX: -50 }); assert.equal(read.textContent, "一"); heard.touchmove({ target, touches: [{ clientX: 999 }] }); assert.deepEqual([read.textContent, band.attrs.x], ["三", "40"]);
   heard.pointermove({ target: { closest: () => null }, clientX: 160 }); assert.equal(read.textContent, "三", "elsewhere on the page it does nothing");
   // The page hands it the figures its tables are drawn from.
-  assert.ok(html.includes("evergreenLessonsView(ui?.lessons,shown,ui?.lessonsOpen,typeof sidesPicture==='function'?sidesPicture(x.sides):'')") && html.includes("sides=typeof sidesFromRates==='function'?sidesFromRates(m):null;"));
+  assert.ok(html.includes("evergreenLessonsView(ui?.lessons,shown,ui?.lessonsOpen,typeof sidesPicture==='function'?sidesPicture(x.sides):'',x.figures)") && html.includes("sides=typeof sidesFromRates==='function'?sidesFromRates(m):null;"));
+});
+// stale-note:v1, sides-live:v1 (owner request 2026-12-25) — every comparison names the day it runs to and says so once that day
+// is more than ten days back; a claim takes the figures the tables under it already have. Every figure here is made up.
+test("stale-note:v1, sides-live:v1 — a comparison names its day and says when it is old, and its claims take the tables' figures", async () => {
+  const vm = await import("node:vm"), cut = name => html.slice(html.indexOf("/* " + name + ":v1:start */"), html.indexOf("/* " + name + ":v1:end */"));
+  let today = "2030-03-11"; const box = { URL, todayStr: () => today, store: { getItem: () => null, setItem() {}, removeItem() {} }, document: { addEventListener() {} } }; vm.createContext(box);
+  vm.runInContext([profileBlock, calendarBlock, cut("pevc-desk"), cut("sides-view"), evergreenBlock].join("\n") + ";globalThis.c={staleNote,evergreenCompareView,evergreenCompareSources,evergreenLessonsClean,evergreenLessonsView,pevcClean,pevcModel,pevcView,pevcPlanView,pevcCompareSource,sidesFigures,sidesFill};", box);
+  const c = box.c, old = '<b class="risk-bad whole-day">已 11 天没更新</b>', day = d => '<span class="whole-day">' + d + "</span>";
+  // A week between two packs and a long weekend stay inside ten days; no day, a wrong one or one still to come says nothing.
+  assert.deepEqual(["2030-03-01", "2030-02-28", "", null, "x", "2030-04-01"].map(d => c.staleNote(d)), ["", old, "", "", "", ""]); assert.match(html, /\.ratio-gap-trend-axis>span,\.whole-day\{white-space:nowrap\}/);
+  const line = s => c.evergreenCompareView([], [{ cls: "常青基金", ratesHtml: "<i></i>", ...s }]).match(/<p class="evergreen-meta">模拟：(.*?)<\/p>/)[1], begins = "同样的钱，同一天买卖标普 500。";
+  assert.equal(line({ asOf: "2030-03-01" }), begins + "算到 " + day("2030-03-01") + "，每个交易日更新。不构成投资建议。"); assert.equal(line({}), begins + "随发布更新，不构成投资建议。");
+  assert.equal(line({ asOf: "2030-02-28", weekly: true }), begins + "算到 " + day("2030-02-28") + "，每周更新，" + old + "。不构成投资建议。");
+  // The day comes with the report's own picture of the months.
+  const axis = { getAttribute: k => ({ "data-trend-day": "2030-03-01", "data-trend-gap": "−1 万" })[k] ?? null }, section = { querySelector: q => q === "h2" ? { textContent: "对冲基金分布" } : q === ".ratio-gap-trend-axis[data-trend-day]" ? axis : q === ".ratio-gap-trend" ? { innerHTML: "<svg></svg>" } : q === "details.ratio-shadow" ? { hidden: true, querySelector: k => k.startsWith("table") ? { outerHTML: "<table></table>" } : null } : null };
+  assert.equal(c.evergreenCompareSources({ querySelectorAll: () => [section] })[0].asOf, "2030-03-01");
+  // The plan's picture and the page of money paid in and back say it too, and the PE/VC comparison is a weekly one.
+  const months = Array.from({ length: 14 }, (_, i) => new Date(Date.UTC(2029, i + 1, 0)).toISOString().slice(0, 10)), flat = v => months.map(() => v), part = v => ({ value: flat(v), gain: flat(0), payout: flat(0) });
+  const data = c.pevcClean({ asOf: months.at(-1), bench: months.map((d, i) => [d, 1000000 + i * 10000]), whole: { months, ...part(50000000), hedge: part(1000000), evergreen: part(1000000) }, funds: [{ key: "A", name: "2029-01-Aa", flows: [[months[0], 5000000, "c"]], nav: [[months.at(-1), 6000000]] }] });
+  assert.equal(months.at(-1), "2030-02-28"); assert.deepEqual([c.pevcCompareSource(data).asOf, c.pevcCompareSource(data).weekly], ["2030-02-28", true]);
+  const plan = () => c.pevcPlanView(data), money = () => c.pevcView(c.pevcModel(data, today, "own"), { tab: "pace" });
+  assert.ok(plan().includes("自 2029-01 起，算到 " + day("2030-02-28") + "，" + old + "。同样的钱同月进出。") && money().includes("截至 2030-02-28（" + old + "） · 来自")); today = "2030-03-10"; assert.ok(!plan().includes("没更新") && !money().includes("没更新") && money().includes("截至 2030-02-28 · 来自"));
+  // Which words stand for a figure, and what must hold: optional, and a list with one entry out of shape is no list.
+  const clean = q => plain(c.evergreenLessonsClean([{ cls: "对冲基金", good: "好", bad: "坏", lead: "句", points: [{ claim: "高吗", mark: "half", general: "g", ...q }] }])[0].points[0]), live = [["10 笔", "count"], ["5.0%", "own"], ["10.0%", "same"]], holds = [["own", "<", "same"], ["own", ">", "cash", 1.2], ["low", "<", 0]];
+  assert.deepEqual([clean({ live, holds }).live, clean({ live, holds }).holds], [live, holds]); assert.ok(!Object.hasOwn(clean({}), "live") && !Object.hasOwn(clean({}), "holds"));
+  for (const bad of [[...live, ["1", "other"]], [...live, ["5.0%", "spy"]], [["长".repeat(21), "own"]], [["", "own"]], [["5.0%"]], Array.from({ length: 7 }, (_, i) => ["第" + i, "own"]), "x", [null]]) assert.ok(!Object.hasOwn(clean({ live: bad }), "live"), JSON.stringify(bad));
+  for (const bad of [[["own", "=", "spy"]], [["own", "<"]], [["other", "<", 1]], [["own", "<", "other"]], [["own", "<", "spy", "2"]], [...holds, holds[0]], {}]) assert.ok(!Object.hasOwn(clean({ holds: bad }), "holds"), JSON.stringify(bad));
+  // The tables' figures by name and in their own words: the class with its sold funds, and the furthest apart of the longer held.
+  const model = { cls: "对冲基金", groups: [{ label: "现持有", count: 8, own: 9, spy: 9, pct: 9 }, { label: "含已清仓", count: 12, own: 6.04, spy: 12.06, pct: 5.5 }], held: [{ beta: -0.04 }, { beta: 0.3 }], sold: [{ beta: 1.24 }, { beta: null }] }, f = c.sidesFigures(model, 4, "2030-03-01", "−1 万");
+  assert.deepEqual(plain(f.text), { count: "12 笔", own: "6.0%", spy: "12.1%", same: "5.5%", cash: "4.0%", low: "0.0", high: "1.2", day: "2030-03-01", gap: "−1 万" }); assert.deepEqual([f.value.own, f.value.low], [6.04, -0.04]);
+  assert.ok(Object.hasOwn(c.sidesFigures({ ...model, cls: "常青基金" }, 4, "", "").text, "world") && !Object.hasOwn(c.sidesFigures({ ...model, cls: "常青基金" }, 4, "", "").text, "day")); assert.equal(c.sidesFigures({ ...model, groups: [] }, 4, "", ""), null);
+  // All of a claim's figures or none of them, never part of a longer number, and the bars drawn again to the new ones.
+  const claim = { claim: "高吗", mark: "half", general: "g", ours: "10 笔年化 5.0%，不是 15.0%；同风险 10.0%，110.0% 不变", live, holds, pic: { title: "年化", rows: [{ label: "我们", text: "5.0%", width: 50, own: true }, { label: "同风险", text: "10.0%", width: 100 }] } };
+  const filled = c.sidesFill(claim, f); assert.equal(filled.ours, "12 笔年化 6.0%，不是 15.0%；同风险 5.5%，110.0% 不变"); assert.deepEqual(plain(filled.pic.rows.map(r => [r.text, r.width])), [["6.0%", 100], ["5.5%", 92]]); assert.equal(claim.pic.rows[0].width, 50, "the pack's own words are left as they are");
+  const short = { value: { own: 6 }, text: { own: "6.0%" } }; for (const some of [short, null, undefined]) { const kept = c.sidesFill(claim, some); assert.deepEqual([kept.ours, kept.pic, kept.moved], [claim.ours, claim.pic, false]); }
+  assert.deepEqual(plain(c.sidesFill({ ...claim, live: [["−0.5", "low"], ["1.0", "high"]], ours: "从 −0.5 到 1.0", pic: { rows: [{ label: "低", text: "−0.5", width: -50 }, { label: "高", text: "1.0", width: 100 }] } }, { value: {}, text: { low: "−0.6", high: "1.2" } })).pic.rows.map(r => r.width), [-50, 100]);
+  // A sentence whose condition no longer holds is not shown as if it did; with the figures the pack was written to, it stands.
+  assert.equal(filled.moved, true); assert.equal(c.sidesFill(claim, { value: { own: 5, same: 10, cash: 4, low: -1 }, text: f.text }).moved, false); assert.equal(c.sidesFill({ ...claim, holds: [["own", "<", "same", 0.5]] }, { value: { own: 5, same: 10 }, text: f.text }).moved, true);
+  const list = c.evergreenLessonsClean([{ cls: "对冲基金", asOf: "2030-01-02", lead: "句", good: "好", bad: "坏", points: [{ ...claim, say: "只有一半" }, { claim: "稳吗", mark: "half", general: "g", ours: "o", say: "还算稳" }] }]), view = figures => c.evergreenLessonsView(list, "对冲基金", true, "", figures);
+  assert.ok(view(f).includes("<span>数字变了，这句判断待重写。</span>") && view(f).includes(">高吗 · 待重写</button>") && !view(f).includes("只有一半") && view(f).includes("<span>还算稳</span>") && view(f).includes("和下面表格相同的数字直接取自表格，其余不随数据更新。"));
+  assert.ok(view(null).includes("<span>只有一半</span>") && !view(null).includes("待重写") && view(null).includes("说法为人工整理（2030-01-02），不随数据更新。") && view(null).includes("10 笔年化 5.0%"));
+  assert.ok(c.evergreenLessonsView(list.map(l => ({ ...l, cls: "PE/VC" })), "PE/VC", true, "").includes("说法为人工整理（2030-01-02）；我们自己的数字每周更新。")); assert.doesNotMatch(view(f) + view(null), /NaN|Infinity|undefined|null/);
+  assert.ok(html.includes("figures=typeof sidesFigures==='function'?sidesFigures(m,a.cash,asOf,axis?.getAttribute('data-trend-gap')||''):null;"), "the figures come from the model its tables are drawn from");
 });
 test("market-view:v1 — the private markets beside the S&P 500: three spans a row, then the good funds of a kind beside the poor ones", async () => {
   const vm = await import("node:vm"), heard = {}, memory = new Map();
