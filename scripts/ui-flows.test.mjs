@@ -1647,7 +1647,7 @@ async function redeemBox(saved = {}) {
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } }, todayStr: () => "2026-11-24", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + redeemBlock + "\n" + evergreenBlock + ";globalThis.r={evergreenRedeemClean,evergreenRedeems,evergreenWorkday,evergreenRedeemPlan,evergreenCashModel,evergreenCashBy,evergreenCashText,evergreenCashView,evergreenRedeemView,evergreenRedeemSave,evergreenRedeemEdit,evergreenRedeemWindow,evergreenApplyDue,evergreenDeskModel,evergreenDeskView,evergreenPackBuild,evergreenLabels,evergreenTerms,evergreenRedeemAuto,evergreenPaidSales,evergreenBriefItems,evergreenBriefView};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + redeemBlock + "\n" + evergreenBlock + ";globalThis.r={evergreenRedeemClean,evergreenRedeems,evergreenWorkday,evergreenRedeemPlan,evergreenCashModel,evergreenCashBy,evergreenCashText,evergreenCashView,evergreenRedeemView,evergreenRedeemSave,evergreenRedeemEdit,evergreenRedeemWindow,evergreenApplyDue,evergreenApplyAhead,evergreenSettled,evergreenDeskModel,evergreenDeskView,evergreenPackBuild,evergreenLabels,evergreenTerms,evergreenRedeemAuto,evergreenPaidSales,evergreenBriefItems,evergreenBriefView};", box);
   return { r: box.r, memory };
 }
 // fund-brief:v1 (owner request 2026-12-18): 今日要点 at the top of 基金管理, each line read off a model the page builds.
@@ -1667,6 +1667,57 @@ test("fund-brief:v1 — the fund page's 今日要点 lists this week's funds, th
   assert.match(html, /<h2>今日要点 · 12-18<\/h2>/);
   assert.match(html, /data-evergreen-brief="filed"/);
   assert.equal(r.evergreenBriefView([], "2026-12-18"), "");
+});
+// settled-week:v1 (owner request 2026-12-26): a deadline that asks nothing more of the owner does not list the fund as 待处理.
+test("settled-week:v1 — a fund asked for in full, or planned for a later day, is not put forward for this week's deadline", async () => {
+  const { r } = await redeemBox(), terms = { frequency: "monthly", noticeDays: 31, settlementDays: 45 }, due = { notice: "2026-12-31", dealing: "2027-01-31" }, today = "2026-12-28";
+  const settled = (state, records, day = due) => r.evergreenSettled(state, records, terms, day, today);
+  // Marked 赎回中: nothing is left to file, whether or not the request is entered, in shares or whole, for this day or an earlier one.
+  assert.equal(settled("redeeming", undefined), true); assert.equal(settled("redeeming", []), true);
+  assert.equal(settled("redeeming", [{ id: "a", requested: "2026-12-08", dealing: "2027-03-31", shares: 7, estCents: 100 }]), true);
+  assert.equal(settled("redeeming", [{ id: "a", dealing: "2026-12-31", shares: 7 }]), true);
+  // Not where a request must be filed again, nor where only part of one was taken and nothing newer covers the day.
+  assert.equal(settled("redeeming", [{ id: "a", requested: "2026-11-01", dealing: "2026-12-31", hold: true }]), false);
+  const part = { id: "a", requested: "2026-11-01", dealing: "2026-12-31", shares: 7, acceptedPct: 13 };
+  assert.equal(settled("redeeming", [part]), false); assert.equal(settled("redeeming", [part], { notice: "2026-11-30", dealing: "2026-12-31" }), true, "the day the request itself was filed for");
+  assert.equal(settled("redeeming", [part, { id: "b", requested: "2026-12-28", shares: 6 }]), true, "a newer request, its day worked out from the terms");
+  // All paid and the fund still held: a remainder is left to ask for, unless what is left is a tail held back for the audit.
+  assert.equal(settled("redeeming", [{ id: "a", dealing: "2026-11-30", receivedOn: "2026-12-14" }]), false); assert.equal(settled("redeeming", [{ id: "a", dealing: "2026-11-30", received: true }]), false);
+  assert.equal(settled("redeeming", [{ id: "a", dealing: "2026-11-30", receivedOn: "2026-12-14", tailPct: 5 }]), true);
+  // A filed request for the whole holding settles it under another status too; one marked 部分赎回 or asked for in shares does not.
+  const whole = { id: "a", requested: "2026-10-03", dealing: "2026-12-31" };
+  for (const state of ["hold", "watch", "prepare", ""]) assert.equal(settled(state, [whole]), true, state);
+  assert.equal(settled("partial", [whole]), false); assert.equal(settled("hold", [{ ...whole, shares: 7 }]), false); assert.equal(settled("hold", [{ ...whole, estCents: 100 }]), false); assert.equal(settled("hold", []), false); assert.equal(settled("", undefined), false);
+  // A plan for a later day has answered this deadline; one for this day, for an earlier one or with no day has not.
+  assert.equal(settled("prepare", [{ id: "a", openFrom: "2027-01-06" }]), true); assert.equal(settled("hold", [{ id: "a", dealing: "2027-06-30", estCents: 100 }]), true);
+  for (const plan of [{ openFrom: "2026-12-31" }, { openFrom: "2026-12-20", applyBy: "2027-01-20" }, { dealing: "2027-01-31" }, {}]) assert.equal(settled("prepare", [{ id: "a", ...plan }]), false, JSON.stringify(plan));
+  // Wiring: what has been paid is filled in first, then the settled deadlines are dropped, then the list is made.
+  const at = text => { const i = html.indexOf(text); assert.ok(i > 0, text); return i; };
+  assert.ok(at("const auto=evergreenRedeemAuto(list,sales.get(row.platform+'|'+row.code))") < at("for(const key of Object.keys(due))if(evergreenSettled(evergreenLabelClean(labels[key]).state,redeems[key],terms[key],due[key],today))delete due[key];"));
+  assert.ok(at("due[key],today))delete due[key];") < at("const model=evergreenDeskModel(rows,labels,today,evergreenWeek(today),due),"));
+});
+// plan-ahead:v1 (owner request 2026-12-26): a planned request is announced on the fund page before its first day.
+test("plan-ahead:v1 — 今日要点 names a planned request from two weeks before its first day until that day", async () => {
+  const { r } = await redeemBox(), terms = { frequency: "monthly", noticeDays: 31, settlementDays: 45 }, plan = { id: "a", openFrom: "2027-01-06", dealing: "2027-02-28" };
+  const ahead = (records, today) => plain(r.evergreenApplyAhead(records, terms, 1000000, "hedge", today, { planned: true, lots: [{ date: "2024-01-31" }] }));
+  assert.deepEqual(ahead([plan], "2026-12-26"), { from: "2027-01-06", wait: 11, all: true }); assert.deepEqual(ahead([plan], "2026-12-23"), { from: "2027-01-06", wait: 14, all: true });
+  assert.equal(ahead([plan], "2026-12-22"), null, "more than two weeks off"); assert.equal(ahead([plan], "2027-01-06"), null, "on the day it is 可申请 instead");
+  assert.equal(r.evergreenApplyDue([plan], terms, 1000000, "hedge", "2027-01-06", { planned: true }).state, "open");
+  assert.equal(ahead([{ ...plan, requested: "2026-12-26" }], "2026-12-26"), null); assert.equal(ahead([{ ...plan, hold: true }], "2026-12-26"), null); assert.equal(ahead([{ id: "a" }], "2026-12-26"), null); assert.equal(ahead(undefined, "2026-12-26"), null);
+  assert.deepEqual(ahead([plan, { id: "b", openFrom: "2027-01-02", shares: 7 }], "2026-12-26"), { from: "2027-01-02", wait: 7, all: false });
+  const cash = { items: [], missing: [], held: [] }, lines = (funds, today) => plain(r.evergreenBriefItems({ funds, cash, soon: 0, today })).map(i => [i.lab, i.head, i.tail || "", i.go]).slice(0, -1);
+  const A = { name: "A", label: { state: "prepare" }, ahead: { from: "2027-01-06", wait: 11, all: true } }, B = { name: "B", ahead: { from: "2027-01-08", wait: 13, all: false } };
+  assert.deepEqual(lines([A], "2026-12-26"), [["提醒", "01-06 全额赎回 A", "还有 11 天", "prepare"], ["待处理", "本周没有要申请赎回的基金", "", "pending"]]);
+  assert.deepEqual(lines([B, A], "2026-12-26")[0], ["提醒", "01-06 全额赎回 A", "还有 11 天，另有 1 只", "prepare"]);
+  assert.deepEqual(lines([B], "2026-12-26")[0], ["提醒", "01-08 申请赎回 B", "还有 13 天", "all"], "a fund under another status opens the whole list");
+  // In the week of the planned day the quiet line does not say there is nothing to file; with a deadline that week, 待处理 comes first.
+  assert.deepEqual(lines([{ ...A, ahead: { ...A.ahead, wait: 2 } }], "2027-01-04")[1][1], "本周没有其他要申请赎回的基金");
+  assert.deepEqual(lines([A, { name: "C", pending: { notice: "2026-12-31" } }], "2026-12-26").map(i => [i[0], i[2]]), [["待处理", "最早 12-31 C"], ["提醒", "还有 11 天"]]);
+  // On and after the day the fund is under 待处理 and named with its last day.
+  assert.deepEqual(lines([{ name: "A", apply: { state: "open", from: "2027-01-06", by: "2027-01-28", left: 22 } }], "2027-01-06"), [["待处理", "1 只本周要处理", "A 已可申请，截止 01-28", "pending"]]);
+  // Wiring: each fund carries its next planned request, and the line opens the list it names.
+  assert.ok(html.includes("fund.ahead=evergreenApplyAhead(redeems[fund.key],terms[fund.key],evergreenCents(fund.amount),fund.kind,today,{planned:fund.label?.state==='prepare',lots:fund.lotList});"));
+  assert.ok(html.includes("_evergreenFilter=go==='redeeming'||go==='prepare'||go==='all'?go:'pending';"));
 });
 // redeem-paid:v1 (owner request 2026-12-16): a filed request is marked paid from the sales and cash Sharesight shows.
 test("redeem-paid:v1 — a filed request is filled in as paid once a later sale of the fund reached cash", async () => {

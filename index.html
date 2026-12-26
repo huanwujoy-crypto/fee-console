@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.174">
+<meta name="fee-console-build" content="4.10.175">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1229,7 +1229,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.174";
+const UI_VERSION_LABEL=" · v4.10.175";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -5252,6 +5252,24 @@ function evergreenRedeemWindow(record,today,noticeBy){
 function evergreenApplyDue(records,terms,fundCents,kind,today,more){
   return (Array.isArray(records)?records:[]).map(r=>evergreenRedeemPlan(r,terms,fundCents,kind,today,more).window).filter(w=>w&&w.state!=='before').sort((a,b)=>(a.by||'9').localeCompare(b.by||'9'))[0]||null;
 }
+// plan-ahead:v1 (owner request 2026-12-26) — of one fund's planned requests, the next whose first day is still to come and no
+// more than two weeks off, so the page says it beforehand. From that day on evergreenApplyDue takes over. Pure.
+function evergreenApplyAhead(records,terms,fundCents,kind,today,more){
+  return (Array.isArray(records)?records:[]).map(r=>{const w=evergreenRedeemPlan(r,terms,fundCents,kind,today,more).window;return w?.state==='before'&&w.wait<=14?{from:w.from,wait:w.wait,all:!r.shares&&!r.cents&&!r.estCents}:null;}).filter(Boolean).sort((a,b)=>a.wait-b.wait)[0]||null;
+}
+// settled-week:v1 (owner request 2026-12-26) — a notice deadline is put before the owner as 待处理 only while it still asks
+// something. It does not where the request is planned for a later day, nor where the whole holding has been asked for: the
+// fund is marked 赎回中, or a filed request names neither shares nor an amount. A fund being redeemed does still ask
+// something where a request must be filed again and, with no request covering this day, where the platform took only part
+// of one or has paid them all and the fund is still held. Pure: the status, the requests, the terms and the deadline in.
+function evergreenSettled(state,records,terms,due,today){
+  const list=Array.isArray(records)?records:[],whole=list.some(r=>r.requested&&!r.shares&&!r.cents&&!r.estCents);
+  if(list.some(r=>r.hold))return false;
+  if(list.some(r=>!r.requested&&(r.openFrom>due.notice||r.dealing>due.dealing)))return true;
+  if(!(state==='redeeming'||whole&&state!=='partial'))return false;
+  if(!list.length||list.some(r=>evergreenRedeemPlan(r,terms,null,'',today).dealing>=due.dealing))return true;
+  return !list.some(r=>r.acceptedPct)&&!list.every(r=>(r.received||r.receivedOn)&&!r.tailPct);
+}
 // redeem-paid:v1 (owner request 2026-12-16) — a filed request is marked paid by the page itself once Sharesight shows it:
 // a sale of the same fund in the same account on or after the request day, whose amount reached cash there. A request
 // entered with no request day counts from a week before its dealing day, or else 60 days before the payment day the
@@ -5824,8 +5842,11 @@ function evergreenBriefItems(input){
   const {funds=[],cash=null,soon=0,today=''}=input||{},items=[],md=d=>String(d||'').slice(5),names=(list,n=2)=>list.slice(0,n).join('、')+(list.length>n?' 等':'');
   const due=funds.filter(f=>f.pending||f.apply),missed=due.filter(f=>f.apply?.state==='missed'),dateOf=f=>f.apply?.by||f.pending?.notice||'';
   const first=due.filter(dateOf).sort((a,b)=>dateOf(a).localeCompare(dateOf(b)))[0];
-  items.push(due.length?{go:'pending',lab:'待处理',tone:missed.length?'bad':'warn',alert:true,head:due.length+' 只本周要处理',tail:missed.length?missed.length+' 只已过申请截止':first?'最早 '+md(dateOf(first))+' '+first.name:''}
-    :{go:'pending',lab:'待处理',tone:'ok',head:'本周没有要申请赎回的基金'});
+  // plan-ahead:v1 — a planned request is named here until its first day comes; on that day it moves to 待处理 by itself.
+  const plans=funds.filter(f=>f.ahead).sort((a,b)=>a.ahead.wait-b.ahead.wait),near=plans[0],thisWeek=near&&near.ahead.from<=(evergreenWeek(today)?.to||'');
+  if(due.length)items.push({go:'pending',lab:'待处理',tone:missed.length?'bad':'warn',alert:true,head:due.length+' 只本周要处理',tail:missed.length?missed.length+' 只已过申请截止':!first?'':first.apply?first.name+' 已可申请，截止 '+md(dateOf(first)):'最早 '+md(dateOf(first))+' '+first.name});
+  if(near)items.push({go:near.label?.state==='prepare'?'prepare':'all',lab:'提醒',tone:'warn',head:md(near.ahead.from)+(near.ahead.all?' 全额赎回 ':' 申请赎回 ')+near.name,tail:'还有 '+near.ahead.wait+' 天'+(plans.length>1?'，另有 '+(plans.length-1)+' 只':'')});
+  if(!due.length)items.push({go:'pending',lab:'待处理',tone:'ok',head:thisWeek?'本周没有其他要申请赎回的基金':'本周没有要申请赎回的基金'});
   if(soon>0&&soon!==due.length)items.push({go:'ahead',lab:'截止',tone:'',head:'14 天内 '+soon+' 只到通知截止',tail:'看赎回日程'});
   if(cash){
     const ym=String(today).slice(0,7),open=cash.items.filter(x=>!x.overdue),month=open.filter(x=>x.date.slice(0,7)===ym),late=cash.items.filter(x=>x.overdue);
@@ -5850,14 +5871,18 @@ function renderEvergreenDesk(root){
   if(!desk){desk=document.createElement('section');desk.className='card evergreen-desk';desk.id='evergreenDesk';report.append(desk);}
   const rows=evergreenBySize(evergreenRows(report)),today=todayStr(),terms=evergreenTerms(),due={};
   for(const row of rows){const p=evergreenPending(row,terms[row.key],today);if(p)due[row.key]=p;}
-  const model=evergreenDeskModel(rows,evergreenLabels(),today,evergreenWeek(today),due),profiles=evergreenProfiles(),shares=evergreenShares(rows);
   // redeem-paid:v1 — fill in what Sharesight shows has arrived before anything is drawn from the requests.
   {const sales=evergreenPaidSales(report),stored=evergreenRedeems();if(sales.size)for(const row of rows){const list=stored[row.key];if(!list?.length||!row.code)continue;const auto=evergreenRedeemAuto(list,sales.get(row.platform+'|'+row.code));if(auto.changed)evergreenRedeemSave(row.key,auto.list);}}
-  const redeems=evergreenRedeems(),hurdles=evergreenHurdleBoxes(report),sources=evergreenCompareSources(report),hold='<div hidden>'+evergreenCompareSlots(sources,'')+'</div>';
+  const redeems=evergreenRedeems(),labels=evergreenLabels();
+  // settled-week:v1 — a deadline that asks nothing more of the owner is not put before them.
+  for(const key of Object.keys(due))if(evergreenSettled(evergreenLabelClean(labels[key]).state,redeems[key],terms[key],due[key],today))delete due[key];
+  const model=evergreenDeskModel(rows,labels,today,evergreenWeek(today),due),profiles=evergreenProfiles(),shares=evergreenShares(rows);
+  const hurdles=evergreenHurdleBoxes(report),sources=evergreenCompareSources(report),hold='<div hidden>'+evergreenCompareSlots(sources,'')+'</div>';
   const ownRows=new Map();for(const src of Array.isArray(sources)?sources:[])for(const r of Array.isArray(src?.returns)?src.returns:[])if(r&&r.name&&r.held){const id=(src.cls==='常青基金'?'evergreen':'hedge')+'|'+r.name;if(!ownRows.has(id))ownRows.set(id,r);}
   for(const fund of model.funds){fund.share=shares[fund.key]||'';fund.termsHtml=evergreenTermsView(fund,terms[fund.key],today);fund.profile=evergreenProfileParts(profiles[fund.key],fund.own,fund.kind);fund.assessmentHtml=evergreenAssessmentView(profiles[fund.key]);fund.compare=profiles[fund.key]?.compare;fund.two=evergreenOwnTwo(fund,ownRows.get((fund.kind==='hedge'?'hedge':'evergreen')+'|'+fund.name));fund.claims={target:profiles[fund.key]?.target,record:profiles[fund.key]?.record,si:profiles[fund.key]?.returnSi,since:profiles[fund.key]?.inception};fund.mix={focus:profiles[fund.key]?.focus,strategy:profiles[fund.key]?.strategy,sector:profiles[fund.key]?.sector,region:profiles[fund.key]?.region};fund.overview=evergreenOverview(fund,terms[fund.key],today);fund.facts={wide:typeof evergreenSizeWide==='function'?evergreenSizeWide(profiles[fund.key]?.sizesWide):null,trend:typeof evergreenSizeTrend==='function'?evergreenSizeTrend(profiles[fund.key]?.sizes):null,size:evergreenSizeWords(profiles[fund.key]?.size)||profiles[fund.key]?.size||'',inception:profiles[fund.key]?.inception||'',positions:profiles[fund.key]?.positions||''};
     fund.redeemHtml=evergreenRedeemView(fund,redeems[fund.key],terms[fund.key],today,{open:_evergreenRedeemOpen,edit:_evergreenRedeemEdit,ask:_evergreenRedeemAsk,more:_evergreenRedeemMore,filed:_evergreenRedeemFiled});
-    fund.apply=evergreenApplyDue(redeems[fund.key],terms[fund.key],evergreenCents(fund.amount),fund.kind,today,{planned:fund.label?.state==='prepare',lots:fund.lotList});}
+    fund.apply=evergreenApplyDue(redeems[fund.key],terms[fund.key],evergreenCents(fund.amount),fund.kind,today,{planned:fund.label?.state==='prepare',lots:fund.lotList});
+    fund.ahead=evergreenApplyAhead(redeems[fund.key],terms[fund.key],evergreenCents(fund.amount),fund.kind,today,{planned:fund.label?.state==='prepare',lots:fund.lotList});}
   model.funds.sort((a,b)=>(b.apply?1:0)-(a.apply?1:0));
   const cashHtml=evergreenCashView(evergreenCashModel(model.funds,redeems,terms,today),today,_evergreenCashBy,{open:true,tab:_evergreenCashTab,month:_evergreenCashMonth});
   if(typeof cashArrivalMount==='function')try{cashArrivalMount(report,rows);}catch{}
@@ -5887,7 +5912,7 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function')
   const fundOf=el=>el?.closest?.('.evergreen-fund'),again=()=>renderEvergreenDesk(document.getElementById('ratioContent'));
   document.addEventListener('click',event=>{
     // fund-brief:v1 — a line of 今日要点 opens where it comes from: the list narrowed to it, or the part of 回款.
-    const brief=event.target?.closest?.('[data-evergreen-brief]');if(brief){const go=brief.getAttribute('data-evergreen-brief');if(go==='ahead'||go==='filed'){_evergreenSection='cash';_evergreenFlow=go;}else{_evergreenSection='funds';_evergreenKind='all';_evergreenFilter=go==='redeeming'?'redeeming':'pending';}again();document.getElementById('evergreenDesk')?.scrollIntoView?.({block:'start'});return;}
+    const brief=event.target?.closest?.('[data-evergreen-brief]');if(brief){const go=brief.getAttribute('data-evergreen-brief');if(go==='ahead'||go==='filed'){_evergreenSection='cash';_evergreenFlow=go;}else{_evergreenSection='funds';_evergreenKind='all';_evergreenFilter=go==='redeeming'||go==='prepare'||go==='all'?go:'pending';}again();document.getElementById('evergreenDesk')?.scrollIntoView?.({block:'start'});return;}
     const part=event.target?.closest?.('[data-evergreen-section]');if(part){_evergreenSection=part.getAttribute('data-evergreen-section');again();return;}
     const month=event.target?.closest?.('[data-trend-words]'),chart=month?.closest?.('.ratio-gap-trend');
     if(chart){const read=chart.querySelector('[data-trend-read]'),mark=chart.querySelector('[data-trend-mark]'),at=month.getAttribute('data-trend-x');if(read)read.textContent=month.getAttribute('data-trend-words');if(mark&&at){mark.setAttribute('x1',at);mark.setAttribute('x2',at);}return;}
