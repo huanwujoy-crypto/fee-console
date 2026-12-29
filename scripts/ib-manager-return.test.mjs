@@ -486,6 +486,15 @@ test('the fund hurdle card also reads each fund against the same days, sold fund
   assert.match(t,/整体 年化 对标普 对同风险 现持有 2 笔 β 0\.25 12\.4% −6\.6 19\.0% \+4\.\d 7\.\d% 已清仓 2 笔 4\.9% −14\.1 19\.0% — 合计 4 笔 β 0\.30 8\.\d% −10\.\d 19\.0% \+0\.\d 8\.5%/);
   assert.match(t,/逐只 · 现持有 1 笔 · 0 笔不低于标普/);assert.match(t,/逐只 · 已清仓 2 笔 · 0 笔不低于标普/);assert.match(t,/24-01—25-11 · β −0\.20（短）/);assert.doesNotMatch(view,/替身|同期标普|影子/);assert.match(t,/−0\.4%/);assert.match(t,/未满一年的 1 笔只计入整体。/);
   assert.match(view,/Fund &lt;A>/);assert.doesNotMatch(view,/Fund B|NaN|undefined|null/);{const note=box.N(box.M('对冲基金',data,a),a);assert.match(note,/<summary>怎么读（4 条）<\/summary>/);assert.match(note,/同风险基准＝现金 4\.0%＋β×（标普−现金）/);assert.doesNotMatch(note,/替身|影子/);}assert.equal(view.split('<details class="fund-actual-list">').length,3);
+  // every-fund-counts:v1 (owner request 2026-12-29) — a fund without a yearly rate is still read, with blanks where its rates would
+  // be: in neither list, no rate, distance or mark in the table of all funds, and counted in words under the tables. A group
+  // without rates, and rates out of shape, are left out as before.
+  {const more=plain(box.R(section([...rows,{group:'all',count:'9'},{fund:'held',strategy:'量化',name:'Fund E',from:'2026-10-28',to:'2026-11-02'},{fund:'sold',strategy:'宏观',name:'Fund F',from:'2022-01-03',to:'2024-01-03'},{fund:'held',strategy:'宏观',name:'Fund G',from:'2022-01-03',to:'2024-01-03',rates:'1 2'}])));
+    assert.deepEqual(more.funds.slice(4).map(f=>[f.name,f.held,f.own,f.spy,f.world]),[['Fund E',true,null,null,null],['Fund F',false,null,null,null]]);assert.deepEqual(more.groups,data.groups);assert.deepEqual(more.funds.slice(0,4),data.funds);
+    assert.deepEqual(plain(box.RR('对冲基金',more,a)).slice(-2).map(r=>[r.name,r.own,r.gap,r.ok,r.young,r.since,r.to,r.target]),[['Fund E','','',null,true,'2026-10 起','2026-11-02','8.1%'],['Fund F','-','',null,false,'2022-01 起','2024-01-03','8.1%']]);
+    const n=plain(box.M('对冲基金',more,a)),v=box.V(box.M('对冲基金',more,a),a);assert.deepEqual([n.held,n.sold,n.groups,n.young,n.blank],[m.held,m.sold,m.groups,2,1]);assert.equal(m.blank,0);
+    assert.equal(v,view.replace('未满一年的 1 笔只计入整体。','未满一年的 2 笔、算不出年化的 1 笔只计入整体。'));assert.notEqual(v,view);
+    assert.match(box.V(box.M('对冲基金',{...more,funds:more.funds.filter(f=>f.name!=='Fund B'&&f.name!=='Fund E')},a),a),/<p class="evergreen-meta">算不出年化的 1 笔只计入整体。<\/p>/);}
   // The viewer's own cash rate moves a hedge fund's stand-in and nothing else.
   assert.ok(Math.abs(plain(box.M('对冲基金',data,{...a,cash:0})).held[0].pct-1.9)<1e-9);assert.deepEqual(plain(box.M('对冲基金',data,{...a,stock:30,credit:30,premium:30})),m);
   // An evergreen fund is set beside the planned stock mix; its monthly movement is shown and never used, and what has no stand-in is not compared.
