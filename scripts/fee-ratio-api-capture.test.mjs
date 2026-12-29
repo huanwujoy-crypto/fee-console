@@ -921,6 +921,23 @@ test('every hedge and evergreen fund, sold ones included, is set beside the same
     f=>{f.items[0].category='PE/VC';},f=>{f.items[0].sourceRow=99999;},f=>{f.items[0].to='2026-11-11';},f=>{f.items[0].to='2020-01-01';},f=>{f.items[0].flows[0].cents=0;},f=>{f.items[0].flows[0].cents=-100;},f=>{f.items[0].flows[0].date='2020-03-05';},f=>{f.items[0].prices[0][1]=0;},f=>{f.items[0].prices.reverse();},f=>{f.items[0].payoutCents=1.5;},f=>{f.items[0].name='';}])assert.throws(build2(edit));
   // An earlier snapshot has no such comparison and is read as before.
   assert.doesNotThrow(build2((f,a)=>{delete a.fundCompare;}));
+  // every-fund-counts:v1 (owner request 2026-12-29) — a fund valued five days after it was bought, a twentieth lower, has no yearly
+  // rate within reach. The whole way from the reports it keeps its place: in the counts, in the money still invested, in the
+  // difference, with the day of its value and its estimate. Only its rate is left out, and it stands after those that have one.
+  const input=s=>JSON.parse(s.objects.get(s.result.input.name)).classification.assetAllocation.fundCompare,DAY='2026-11-05',grown=(from,to=D)=>close('SPY.NYSE',to)/close('SPY.NYSE',shift(from,-1));
+  {let id,cost;const s=await run(build((r,b)=>{const h=funds(b)[0],t=r.get(`${API}/api/v3/portfolios/${h.portfolio.id}/trades.json?consolidated=false&end_date=${D}`).trades.find(x=>x.holding_id===h.id);id=h.instrument.code;cost=Math.round(h.value/0.95*100);
+      t.transaction_date=DAY;t.value=cost/100;r.get(`${API}/api/v3/portfolios/${h.portfolio.id}/holdings?consolidated=false`).holdings.find(x=>x.id===h.id).inception_date=DAY;r.get(price(h.instrument.id)).prices=[{id:2,last_traded_price:95,last_traded_on:D},{id:1,last_traded_price:100,last_traded_on:DAY}];}),{benchmarkLines:library});
+    assert.deepEqual([s.result.code,s.shadow.compare],[null,'KEPT']);const k=input(s).classes[0],was=F.classes[0],x=k.items.find(i=>i.securityCode===id),old=was.items.find(i=>i.securityCode===id);
+    createRatioSourceCore(names=>sha(JSON.stringify(names.map(n=>n.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(JSON.parse(s.objects.get(s.result.original.name)),JSON.parse(s.objects.get(s.result.input.name)),{scopeHash:scopeSha,now:NOW});
+    assert.deepEqual([k.items.length,k.all.count,k.held.count],[was.items.length,was.items.length,was.items.length]);assert.equal(k.items.at(-1),x);
+    assert.deepEqual([x.from,x.to,x.held,Object.hasOwn(x,'rateBp'),x.valueCents,Number.isSafeInteger(x.estCents)],[DAY,D,true,false,old.valueCents,true]);assert.ok(k.items.slice(0,-1).every(i=>Object.hasOwn(i,'rateBp')));
+    const put=c=>raw.allocation.fundCompare.items.find(i=>i.securityCode===c).flows[0].cents;assert.equal(k.trend.netCents.at(-1),was.trend.netCents.at(-1)-put(id)+cost);assert.equal(k.trend.netCents.at(-2),was.trend.netCents.at(-2)-put(id));
+    assert.ok(Math.abs(k.trend.gapCents.at(-1)-was.trend.gapCents.at(-1)-(old.valueCents-cost*grown(DAY))+(old.valueCents-put(id)*grown('2020-03-04')))<=3,'the difference it adds');}
+  // One that came to nothing is a loss of all that was put in, not a fund that never was; as many funds come out as went in.
+  {const a=structuredClone(raw.allocation),lost={...structuredClone(a.fundCompare.items[1]),sourceRow:null,name:'Synthetic Lost',securityCode:'F19',payoutCents:0,flows:[{date:'2024-03-01',cents:70000}],to:'2025-06-30',prices:[]};a.fundCompare.items.push(lost);
+    const k=createOfficialRatioSourceCore().build(a,{sourceSha256:'0'.repeat(64),sourceBytes:1}).input.classification.assetAllocation.fundCompare.classes,x=k[0].items.at(-1),side=70000*grown('2024-03-01','2025-06-30');
+    assert.equal(k.flatMap(c=>c.items).length,a.fundCompare.items.length);assert.deepEqual([x.name,x.held,Object.hasOwn(x,'rateBp'),x.inCents,x.outCents,k[0].all.count,k[0].held.count],['Synthetic Lost',false,false,70000,0,6,5]);
+    assert.ok(Math.abs(x.gapCents+side)<=2&&Math.abs(k[0].trend.gapCents.at(-1)-F.classes[0].trend.gapCents.at(-1)+side)<=2);assert.deepEqual(k[1],F.classes[1]);}
   // trend-lean:v1 (owner request 2026-12-25) — a fund bought with a 2% fee and nine tenths of it sold later, its price flat.
   // What is left is a tenth, so a fee put on the history as a whole would take a sixth off every month before the sale.
   {const a=structuredClone(raw.allocation),it=a.fundCompare.items[0],B=Math.round(Number(a.classification.positions.find(r=>r.sourceRow===it.sourceRow).valueUSD)*100),put=Math.round(10*B/0.98),grow=(from,to)=>close('SPY.NYSE',to)/close('SPY.NYSE',shift(from,-1));

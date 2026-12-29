@@ -862,13 +862,16 @@ test("evergreen labels are cleaned, counted and shown without touching any amoun
   {
     const tr = (name, adjust, html) => ({ classList: { contains: c => adjust && c === "ratio-adjust-row" }, cells: [{ textContent: name }], outerHTML: html });
     const rows = [tr("股票市场", false, "<tr>S</tr>"), tr("对冲基金", false, "<tr>H</tr>"), tr("", true, "<tr>H2</tr>"), tr("常青基金", false, "<tr>E</tr>"), tr("", true, "<tr>E2</tr>"), tr("现金防御类", false, "<tr>C</tr>")];
-    const sect = (title, mean, mean3, now) => ({ querySelector: q => q === "h2" ? { textContent: title } : mean ? { getAttribute: k => k === "data-trend-mean" ? mean : k === "data-trend-mean3" ? mean3 : k === "data-trend-now" ? now || "" : "2024-03" } : null });
+    const sect = (title, mean, mean3, now, left) => ({ querySelector: q => q === "h2" ? { textContent: title } : mean ? { getAttribute: k => k === "data-trend-mean" ? mean : k === "data-trend-mean3" ? mean3 : k === "data-trend-now" ? now || "" : k === "data-trend-left" ? left || null : "2024-03" } : null });
     const report = { querySelector: q => q.includes("ratio-month-switch") ? { textContent: "最新 2026-01-02" } : { tBodies: [{ rows }] }, querySelectorAll: () => [sect("常青基金分布", "1,234,567", "2,345,678", "3,456,789"), sect("对冲基金分布", "")] };
     const strip = t.evergreenClassStrip(report, "hedge");
     assert.ok(strip.includes("<tbody><tr>H</tr><tr>H2</tr></tbody>") && strip.includes("截至 2026-01-02 · ") && !strip.includes("<tr>E</tr>"));
     // class-mean:v1 — the class's average money invested, where the monthly record carries it; no line without it.
     const meanStrip = t.evergreenClassStrip(report, "evergreen");
     assert.ok(meanStrip.includes('<tbody><tr>E</tr><tr>E2</tr><tr class="ratio-adjust-row"><td colspan="3"><span class="ratio-adjust"><span>在投本金</span><b>现在 3,456,789</b><b>近三年平均 2,345,678</b><b>2024-03 起平均 1,234,567</b></span></td></tr></tbody>') && meanStrip.includes("<li><b>在投本金</b>"));
+    // left-out:v1 — what the figure does not carry is said by name among the notes, and nothing is said without it.
+    {const withLeft = t.evergreenClassStrip({ ...report, querySelectorAll: () => [sect("常青基金分布", "1,234,567", "2,345,678", "3,456,789", "甲 <x> USD 1,234"), sect("对冲基金分布", "")] }, "evergreen"), line = "<li><b>未计入</b><span>甲 &lt;x&gt; USD 1,234，还不能和标普比</span></li>";
+      assert.ok(withLeft.includes(line) && withLeft.replace(line, "") === meanStrip && !meanStrip.includes("未计入"));}
     // Three years or less of record: one figure only.
     assert.ok(t.evergreenClassStrip({ ...report, querySelectorAll: () => [sect("常青基金分布", "1,234,567", "")] }, "evergreen").includes("<span>在投本金</span><b>2024-03 起平均 1,234,567</b></span>"));
     assert.ok(!strip.includes("在投本金"));
@@ -1224,6 +1227,9 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.ok(more.includes('<div class="ratio-gap-trend"><svg id=t1></svg></div><ul class="evergreen-notes"><li><b>累计</b><span>基金现在的价值加已收回的钱，减去同一笔钱同一天买标普现在值多少。含已清仓。</span></li><li><b>当月</b><span>这个月里多了或少了多少，从上月底算到本月底；最新一点算到图右端那天。</span></li><li><b>在投</b>') && more.includes('<li><b>最新一点</b><span>标普算到图右端那天，基金停在最近一次净值。没有新净值时，变化来自标普。</span></li><li><b>怎么看</b><span>点图上任一月看数字。</span></li></ul></details>'));
       assert.ok(more.includes('<details class="fund-actual-list evergreen-compare-trend" open><summary>金额差额 · 按月走势 · 美元</summary><div class="ratio-gap-trend"><svg id=t1></svg></div>') && more.includes('<h4 class="evergreen-compare-part">现持有</h4><table id=g1></table><h4 class="evergreen-compare-part">已清仓</h4><table id=s1></table></details>'));
       assert.ok(more.indexOf("按月走势") < more.indexOf("逐只") && !more.includes("基金一览"));
+      // left-out:v1 (owner request 2026-12-29) — money the comparison does not carry is said by name and amount among the chart's notes, after 在投; nothing is said without it.
+      {const left = c.evergreenCompareView([], [{ ...sources[0], soldHtml: "<table id=s1></table>", trendHtml: "<svg id=t1></svg>", left: "甲 <x> USD 1,234" }]), line = '<li><b>未计入</b><span>甲 &lt;x&gt; USD 1,234。还不能和标普比，例如预付款、买入后还没有新净值；能比了，再从买入那天补算。</span></li>';
+        assert.ok(left.includes("是成本不是市值。</span></li>" + line + "<li><b>最新一点</b>") && left.replace(line, "") === more && !more.includes("未计入"));}
       // fund-overview:v1 — one table, three sets of columns; the words come ready and a gap is a dash.
       const fund = { kind: "evergreen", name: "甲 <x>", compare: got, overview: { frequency: "每季度", notice: "提前 90 天", lock: "锁定 12 个月", fee: "24 个月内有费", end: "2027-03-31", lots: "3 笔中 1 笔已过" }, facts: { size: "Total Fund Net Asset Value: USD 3bn (2025-12-31)", inception: "2021-05 (R USD)", positions: "120（2026-05-22）" } };
       const view = (tab, open) => c.evergreenOverviewView([fund, { kind: "hedge", name: "别类" }, { kind: "evergreen", name: "空" }], [{ name: "甲 <x>", draw: -4.2, down: 3, steps: 20, held: true, from: "2024-08-31", to: "2026-10-31", spyDraw: -19.3, worst: -2.1, spyWorst: -9.2, vol: 4.5, spyVol: 15.8, swingMonths: 20, capture: 30, captureMonths: 7 }, { name: "走了", draw: -9.5, down: 7, steps: 30, held: false, from: "2022-03-04", to: "2024-05-31", spyDraw: -8 }], "常青基金", tab, open);
@@ -1253,7 +1259,7 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       // valued-on:v1 — the day of a held fund's latest value joins the line that says when it was first bought; the page and its script copy carry the same words.
       {const copy = fs.readFileSync(path.join(root, "scripts", "fee-ratio-management.mjs"), "utf8"), words = "html.includes('ratio-holding-yield-since')&&html.endsWith('</span></span>')?html.slice(0,-14)+' · 估值 '+esc(hit[0].to)+'</span></span>':html;";
         assert.ok(html.includes(words) && copy.includes(words) && html.includes("valued(returnsCore.renderHolding(x.item),x.lot)") && copy.includes("valued(returnsCore.renderHolding(returnsCore.selectHolding(performance,h.lots[0])),h.lots[0])"));}
-      assert.ok(!view("risk").includes("目标") && view("terms").includes('aria-pressed="false">收益</button>') && html.includes("evergreenOverviewDesk(model.funds,sources,_evergreenCompareKind,_evergreenOverviewTab)") && html.includes("out.push({cls,ratesHtml,gapHtml,risks,returns,noteHtml,soldHtml,trendHtml,sides,figures,asOf});"));
+      assert.ok(!view("risk").includes("目标") && view("terms").includes('aria-pressed="false">收益</button>') && html.includes("evergreenOverviewDesk(model.funds,sources,_evergreenCompareKind,_evergreenOverviewTab)") && html.includes("out.push({cls,ratesHtml,gapHtml,risks,returns,noteHtml,soldHtml,trendHtml,sides,figures,asOf,...(left?{left}:{})});"));
       // two-sides:v1 — the pack's hand-written list for the class on show: cleaned on the way in, laid out as it came, judged by nobody here.
       const lessons = c.evergreenLessonsClean([{ cls: "常青基金", asOf: "2026-12-08", lead: "一句 <b>", barsTitle: "年化", bars: [{ label: "我们", text: "5.0%", width: 50, own: true }, { label: "指数", text: "10.0%", width: 100 }, { label: "坏", text: "x", width: 101 }, { text: "无名" }],
         points: [{ claim: "更稳", mark: "half", general: "研究说", ours: "我们见" }, { claim: "更高", mark: "no", ours: "没有" }, { claim: "乱", mark: "maybe", general: "g" }, { claim: "", general: "g" }, { claim: "空" }], open: ["还要多久", 3, ""] }, { cls: "别的", points: [{ claim: "a", general: "b" }] }, { cls: "对冲基金", points: [] }, null]);
@@ -1300,6 +1306,8 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.ok(yearTo.includes("<td>9.9%<small>净值至 10-31</small></td>") && !yearTo.includes("9.11%") && yearTo.includes("<li><b>近一年</b>"));
       assert.ok(c.evergreenOverviewView([{ kind: "evergreen", name: "x", lots: 1, compare: { asOf: "2026-10-31" }, own: { all: { value: "11.20%", note: "年化" }, year: { value: "9.11%", note: "年化" } } }], [], "常青基金", "returns", true, yearRow).includes("<td>9.11%</td>"));
       assert.ok(c.evergreenOverviewView([{ kind: "evergreen", name: "x", lots: 1, compare: { year1Pct: 9, asOf: "2026-09-30" } }], [], "常青基金", "returns", true, yearRow).includes("<td>9.0%<small>净值至 09-30</small></td>"));
+      // mix-share:v1 (owner request 2026-12-29) — a share with two decimals keeps its % on the same line at phone width.
+      assert.ok(html.includes(".evergreen-mix li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 52px;") && /\.evergreen-mix b\{[^}]*white-space:nowrap\}/.test(html));
       // invested-bars:v1 — four bars in the order of time, in ten-thousands, the widest full; the two latest carry their change
       // from the three-year mean, and what is left after the redemptions is now less the share the class's value falls by.
       const bars = c.evergreenInvestedBars("2024-03", "1,000,000", "2,000,000", "1,500,000", "3,000,000.00", "2,000,000.00");
@@ -1361,6 +1369,8 @@ test("a fund's profile keeps only well-formed values and shows one fixed frame o
       assert.deepEqual(plain(c.evergreenCompareSources(report)), [{ cls: "常青基金", ratesHtml: "", gapHtml: "<p>S</p><table>T</table>", risks: [], returns: [], noteHtml: "", soldHtml: "", trendHtml: "", sides: null, figures: null, asOf: "" }]);
       assert.equal(shadow.hidden, true); assert.equal(made.length, 1); assert.ok(made[0].startsWith("afterend") && made[0].includes("已并入「基金」页的「业绩对照」"));
       c.evergreenCompareSources(report); assert.equal(made.length, 1);
+      {const axis = left => ({ querySelector: q => q.startsWith(".ratio-gap-trend-axis") ? { getAttribute: k => k === "data-trend-left" ? left : k === "data-trend-day" ? "2026-01-02" : null } : section.querySelector(q) }), read = left => plain(c.evergreenCompareSources({ querySelectorAll: () => [axis(left)] }))[0];
+        assert.deepEqual([read("乙 USD 9").left, read("乙 USD 9").asOf, "left" in read(null)], ["乙 USD 9", "2026-01-02", false]);}
       assert.deepEqual(plain(c.evergreenCompareSources(null)), []);
       assert.ok(!html.includes("data-hurdle-mode"));
       // The hurdle card is carried to its class's place in the report, or back to its own section where there is none.

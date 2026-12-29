@@ -487,7 +487,9 @@ export function createOfficialRatioSourceCore(){
         // the day it was sold: what went in, what came back, and how much more or less that was than the benchmark's side.
         const sold=held?null:(()=>{const put=x.put,back=x.flows.reduce((n,f)=>n-Math.min(0,f.cents),0)+it.payoutCents,gapCents=Math.round(x.endCents-x.flows.reduce((n,f)=>n+f.cents*bench(f.date,it.to),0));
           return [put,back,gapCents].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1e14)&&put>0&&back>=0?{inCents:put,outCents:back,gapCents:gapCents===0?0:gapCents}:null;})();
-        if(r)built.push({...x,held,out:{held,account:it.account,name:it.name,securityCode:it.securityCode,from:it.flows[0].date,to:it.to,rateBp:r,...(b||{}),...(k||{}),...(sold||{})}});
+        // every-fund-counts:v1 (owner request 2026-12-29) — a fund valued only days after it was bought, or one that came to
+        // nothing, may have no yearly rate within reach. It is counted all the same, its money above all: only the rate is left out.
+        built.push({...x,held,out:{held,account:it.account,name:it.name,securityCode:it.securityCode,from:it.flows[0].date,to:it.to,...(r?{rateBp:r}:{}),...(b||{}),...(k||{}),...(sold||{})}});
       }
       // now-estimate:v1 (owner question 2026-12-02) — a held fund's value stops at its last priced day while the benchmark side
       // runs to the report date. Each held fund is carried forward from that day the way its twin moved: cash, and its own
@@ -504,7 +506,7 @@ export function createOfficialRatioSourceCore(){
       }
       const classes=[];
       for(const name of CLASSES){
-        const mine=built.filter(x=>x.category===name).sort((a,b)=>(a.held===b.held?0:a.held?-1:1)||b.out.rateBp[0]-a.out.rateBp[0]||(a.out.name<b.out.name?-1:a.out.name>b.out.name?1:0)||(a.out.account<b.out.account?-1:a.out.account>b.out.account?1:0)||(a.out.from<b.out.from?-1:1));
+        const own=x=>Object.hasOwn(x.out,'rateBp')?x.out.rateBp[0]:-1e9,mine=built.filter(x=>x.category===name).sort((a,b)=>(a.held===b.held?0:a.held?-1:1)||own(b)-own(a)||(a.out.name<b.out.name?-1:a.out.name>b.out.name?1:0)||(a.out.account<b.out.account?-1:a.out.account>b.out.account?1:0)||(a.out.from<b.out.from?-1:1));
         if(!mine.length)continue;
         const pooled=list=>{
           const r=list.length?rates(list):null;if(!r)return null;
