@@ -299,9 +299,14 @@ test('the month-end payable estimate adds the remaining management fee and the C
   assert.match(text(box.V(up)),/\+20% 剩余 12 天管理费 \$723 新增 Carry（按 20%） \$10,000 2026-11-30 应付约 \$14,723/);
   assert.match(text(box.V(box.M(ahead,-.2))),/本月 Carry 减少 −\$6,000/);
   assert.match(box.V(flat),/<input class="risk-range" id="balMove" type="range" min="-20" max="20" step="1" value="0"/);
+  // paid-list:v1 (owner request 2026-12-30) — a payment made this month but not yet in the statement is taken off, one of the next month is not.
+  const waiting=[{date:'2026-11-20',usd:1000},{date:'2026-11-30',usd:250.5},{date:'2026-12-01',usd:9},{date:'2026-11-21',usd:null}],owed=box.M({...input,waiting},0);
+  near(owed.waiting,1250.5);near(owed.dueEnd,flat.dueEnd-1250.5);near(owed.dueNow,4000);near(box.M({...input,waiting},.2).dueEnd,up.dueEnd-1250.5);near(flat.waiting,0);near(box.M({...input,waiting:null},0).dueEnd,flat.dueEnd);
+  assert.match(text(box.V(owed)),/新增 Carry 无（距起算线还差 \$150,000） 减：待计入的付款 −\$1,251 2026-11-30 应付约 \$3,407 方向性估算：.*期间没有出入金和新的付款。/);
+  assert.doesNotMatch(text(box.V(flat)),/待计入/);assert.match(text(box.V(flat)),/期间没有出入金和付款。/);
   // The estimate reads the verified statement only and is never shown while the payable figure is withheld.
   const wire=html.slice(html.indexOf('function renderBalForecast('),html.indexOf('/* day-brief:start */'));
-  assert.match(wire,/feeView\?\.state==="verified"&&B&&!G\?\.hold&&st\?\.hwm!=null/);assert.doesNotMatch(wire,/fetch\(|store\b|DB\./);
+  assert.match(wire,/waiting:paid\?\.waiting\|\|\[\]\}:null;/);assert.match(wire,/feeView\?\.state==="verified"&&B&&!G\?\.hold&&st\?\.hwm!=null/);assert.doesNotMatch(wire,/fetch\(|store\b|DB\./);
 });
 
 test('the daily brief states margin-call distance, the Carry line and the payable figure, each jumping to its card',()=>{

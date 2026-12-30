@@ -1408,6 +1408,26 @@ test("raw-v3 source lifecycle never restores stale verified fees after invalidat
   });
 });
 
+// paid-list:v1 (owner request 2026-12-30) — the whole page, from the sealed ledger to the card: a payment dated after the statement.
+for (const viewer of [false, true]) test(`a payment made after the statement is listed as waiting and taken off the month-end estimate (${viewer ? "read-only link" : "manager"})`, async () => {
+  const html = fs.readFileSync(uiFile, "utf8");
+  const h = await browserHarness(html, viewer ? { hash: "#gid=fixture-gist&k=" + Buffer.alloc(32, 7).toString("base64url") } : {});
+  h.context.Date = class extends Date { constructor(...args) { super(...(args.length ? args : ["2026-08-05T04:00:00Z"])); } static now() { return Date.parse("2026-08-05T04:00:00Z"); } };
+  const read = id => h.element(id).innerHTML.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), amount = (id, label) => Number(new RegExp(label + " (−?)\\$([\\d,.]+)").exec(read(id))[2].replace(/,/g, ""));
+  await h.run("pullAll(true,{skipShell:true})"); await h.run("render()"); await h.settle();
+  assert.equal(h.run("isMgr()"), !viewer); assert.equal(h.run("_receiptSource.state"), "verified");
+  assert.match(h.element("balBox").innerHTML, /<div class="line"><span>减：已付款<\/span><span>−\$0\.00<\/span><\/div>/, "no payment: the plain line"); assert.doesNotMatch(read("balForecast"), /待计入/);
+  const due = amount("balBox", "应付费用"), end = amount("balForecast", "2026-08-31 应付约");
+  h.remote.content = await h.seal({ ...h.committed, fees: [{ id: "later-payment", type: "pay", date: "2026-08-05", amount: 100, ccy: "USD", fx: "", note: "synthetic later payment" }] });
+  await h.run("pullAll(true,{skipShell:true})"); await h.run("render()"); await h.settle();
+  assert.equal(h.run("_receiptSource.state"), "verified"); assert.equal(h.run("DB.fees.length"), 1);
+  assert.match(read("balBox"), /减：已付款 明细 −\$0\.00 2026-08-05 待计入 \$100\.00 synthetic later payment 应付费用 \$[\d,.]+ 另有 1 笔 \$100\.00 待计入，下次更新后扣减$/);
+  assert.equal(amount("balBox", "应付费用"), due, "the verified figure itself does not move");
+  assert.match(read("balForecast"), /减：待计入的付款 −\$100 2026-08-31 应付约/); assert.ok(Math.abs(end - amount("balForecast", "2026-08-31 应付约") - 100) <= 1);
+  assert.ok(read("briefBox").includes("持平到月底约 " + /应付约 (\S+)/.exec(read("balForecast"))[1]), "the brief states the same month-end figure");
+  assert.deepEqual(h.writes(), []);
+});
+
 test("receipt refresh distinguishes real in-flight reads from final validation failures", async t => {
   const html = fs.readFileSync(uiFile, "utf8");
   if (!html.includes("/* fee-receipt-loading:v1 */")) {

@@ -2684,7 +2684,7 @@ test("payment records read as one line each, with what is counted and what waits
     { id: "b", date: "2026-12-19", amount: 12.5, ccy: "USD", note: "" },
     { id: "c", date: "2026-12-20", amount: 80, ccy: "HKD", note: "later" }] };
   const renderFees = new Function("document", "esc", "fmt", "usd", "CCY", "editDB",
-    cut("function feeProgressModel(", "/* fee-progress:end */") + cut("let _feeDueFill=null;", "function renderFlows(){") + ";return renderFees;")(document, esc, money(""), money("$"), ["USD", "HKD"], () => DB);
+    cut("/* paid-list:start */", "/* paid-list:end */") + cut("function feeProgressModel(", "/* fee-progress:end */") + cut("let _feeDueFill=null;", "function renderFlows(){") + ";return renderFees;")(document, esc, money(""), money("$"), ["USD", "HKD"], () => DB);
   renderFees({ state: "verified", asOf: "2026-12-18" }, null, { accrued: 300, paid: 200, due: 100 }, { hold: false });
   const out = els.tblFee.innerHTML;
   assert.ok(out.includes('<span class="fee-date">2026-10-01</span><b class="fee-amt">$200.00</b><span class="fee-tag">已计入</span>'));
@@ -2698,6 +2698,47 @@ test("payment records read as one line each, with what is counted and what waits
   renderFees({ state: "pending", message: "计算回执待更新" }, null, null, { hold: false });
   assert.ok(els.tblFee.innerHTML.includes("<div><span>已登记 3 笔</span><b>计算回执待更新</b></div>") && !els.tblFee.innerHTML.includes("fee-tag"), "no state is claimed without a receipt");
   assert.ok(html.includes('#setFeeCard:not(.editing) .feeCard .fr{display:none}') && html.includes('document.getElementById("setFeeCard")?.classList.toggle("editing",active);'));
+});
+
+// paid-list:v1 (owner request 2026-12-30) — the paid line of the payable card opens into its payments. Made-up figures only.
+test("the paid figure opens into its payments, and one not yet in the statement is named as waiting", () => {
+  const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return html.slice(i, j); };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const money = sign => (v, d = 2) => (v == null || !isFinite(v)) ? "—" : (v < 0 ? "-" + sign : sign) + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const els = {}, document = { getElementById: id => els[id] || (id === "balBox" ? els[id] = { innerHTML: "" } : null) };
+  const DB = { settings: { fx: { HKD: 0.125 } }, fees: [
+    { id: "pay-one", date: "2026-03-02", amount: 200, ccy: "USD", fx: "", note: "first <b>" },
+    { id: "pay-two", date: "2026-05-14", amount: 12.5, ccy: "USD", fx: "", note: "" },
+    { id: "pay-tri", date: "2026-05-14", amount: 80, ccy: "HKD", fx: "", note: "same day" },
+    { id: "pay-for", date: "2026-05-20", amount: 40, ccy: "HKD", fx: 0.25, note: "" }] };
+  const profile = { investors: [{ id: "A", name: "Ann & Co" }, { id: "B", name: "Bo" }] };
+  const core = { ok: true, effectiveTransfers: [{ paymentId: "pay-one", fromInvestorId: "B", toInvestorId: "A", transferredShares: 4321 }, { paymentId: "pay-for", fromInvestorId: "B", toInvestorId: "Z", transferredShares: 7 }] };
+  const page = new Function("document", "esc", "fmt", "usd", "DB", "fundInvestorCore", cut("/* paid-list:start */", "/* pe-exit:start */") + ";return {paidListModel,paidListView,paidWaitView,paidListRead,renderBal};")(document, esc, money(""), money("$"), DB, { validateProfile: () => core });
+  const feeView = { state: "verified", asOf: "2026-05-14", message: "" }, B = { mgmt: 100, carry: 400, paid: 222.5, due: 277.5, n: 5 }, text = s => s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  // Newest first; of two on one day the later entry first. A payment dated on the statement's own day is in it.
+  const m = page.paidListRead(feeView, B, profile);
+  assert.deepEqual(m.rows.map(r => [r.date, r.shown, r.wait]), [["2026-05-20", "HKD 40.00", true], ["2026-05-14", "HKD 80.00", false], ["2026-05-14", "$12.50", false], ["2026-03-02", "$200.00", false]]);
+  assert.deepEqual(m.waiting, [{ date: "2026-05-20", usd: 10 }], "the payment's own rate comes before the setting"); assert.equal(m.waitingUsd, 10); assert.equal(m.rows[1].usd, 10);
+  page.renderBal(feeView, null, B, { hold: false }, m);
+  const out = els.balBox.innerHTML;
+  assert.equal(text(out), "累计管理费（5 个月） $100.00 累计 Carry $400.00 减：已付款 明细 −$222.50 2026-05-20 待计入 HKD 40.00 补偿份额：Bo 转 7 股给 Z 2026-05-14 已计入 HKD 80.00 same day 2026-05-14 已计入 $12.50 2026-03-02 已计入 $200.00 first &lt;b&gt; 补偿份额：Bo 转 4,321 股给 Ann &amp; Co 应付费用 $277.50 另有 1 笔 $10.00 待计入，下次更新后扣减");
+  assert.ok(out.includes('<details class="bal-paid" id="balPaid"><summary class="line">') && out.includes('<span class="fee-tag wait">待计入</span>') && !/<(?:input|select|button)/.test(out), "folded at first, and nothing here can be changed");
+  // Left open, it is still open after a redraw, one that passed through the reading state included.
+  els.balPaid = { open: true }; page.renderBal({ state: "loading", message: "正在读取并核验…" }, null, null, null, null); assert.equal(els.balBox.innerHTML, '<div class="receipt-pending">正在读取并核验…</div>');
+  delete els.balPaid; page.renderBal(feeView, null, B, { hold: false }, m); assert.ok(els.balBox.innerHTML.includes('<details class="bal-paid" id="balPaid" open>'));
+  els.balPaid = { open: false }; page.renderBal(feeView, null, B, { hold: true }, m); assert.ok(els.balBox.innerHTML.includes('id="balPaid"><summary') && els.balBox.innerHTML.includes('<span class="hold">暂不可用</span>'));
+  // All in the statement: nothing waits. No payment at all, or no verified statement: the plain line, as before.
+  const all = page.paidListRead({ ...feeView, asOf: "2026-05-20" }, B, null); assert.deepEqual([all.waiting, all.waitingUsd, page.paidWaitView(all)], [[], 0, ""]); assert.ok(all.rows.every(r => r.shares === null && !r.wait));
+  for (const [view, b] of [[{ ...feeView, state: "pending" }, B], [feeView, null]]) assert.equal(page.paidListRead(view, b, profile), null);
+  for (const bad of [null, {}, { fees: [], asOf: "2026-05-14" }, { fees: DB.fees, asOf: "x" }, { fees: DB.fees }]) assert.equal(page.paidListModel(bad), null);
+  assert.equal(page.paidListView(null, 0), '<div class="line"><span>减：已付款</span><span>−$0.00</span></div>'); assert.equal(page.paidWaitView(null), "");
+  // A profile that does not check out gives no shares; a waiting amount without a rate gives no sum.
+  core.ok = false; assert.ok(page.paidListRead(feeView, B, profile).rows.every(r => r.shares === null));
+  const bare = page.paidListModel({ fees: [...DB.fees, { id: "pay-fiv", date: "2026-06-03", amount: 5, ccy: "SGD", fx: "", note: "" }], asOf: "2026-05-14", rates: DB.settings.fx });
+  assert.equal(bare.waitingUsd, null); assert.equal(text(page.paidWaitView(bare)), "另有 2 笔待计入，下次更新后扣减");
+  // The card and the month-end estimate are given one reading, and it is the saved ledger, never a draft.
+  assert.ok(html.includes("paidList=paidListRead(feeView,B,fundProfile?.profile);") && html.includes("renderBal(feeView,st,B,G,paidList);renderBalForecast(feeView,st,B,G,paidList);") && !cut("/* paid-list:start */", "/* pe-exit:start */").includes("editDB"));
+  assert.ok(html.includes(".res .bal-paid>summary{cursor:pointer;list-style:none;padding:11px 0;margin:-6px 0}"), "a finger-sized row that is no taller than its neighbours");
 });
 
 // keep-state:v1 and position-two:v1 (owner request 2026-12-21).
