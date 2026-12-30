@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.176">
+<meta name="fee-console-build" content="4.10.177">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -168,7 +168,7 @@ section.pane{display:none} section.pane.on{display:block}
 .ratio-rank-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}.ratio-rank-chips::-webkit-scrollbar{display:none}
 .ratio-rank-chip{flex:1 0 auto;text-align:center;border:1px solid var(--border);background:var(--surface-1);color:var(--ink-2);border-radius:999px;padding:8px 8px;font-size:13px;font-family:inherit;cursor:pointer;white-space:nowrap}.ratio-rank-chip[aria-selected="true"]{background:var(--chip);border-color:var(--series-1);color:var(--ink-1);font-weight:600}
 .ratio-holding-tap{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--ink-muted)}.ratio-holding-fullname{display:block;font-size:12px;color:var(--ink-2);margin-top:2px;overflow-wrap:anywhere}.ratio-holding-fullname[hidden]{display:none}
-.ratio-alloc-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:10px 0 6px;background:var(--grid)}.ratio-alloc-seg{min-width:2px}.ratio-alloc-cap{font-size:11px;color:var(--ink-2);margin:8px 0 -6px}.ratio-alloc-target{margin-bottom:10px}.ratio-alloc-note{font-size:11px;line-height:1.4;color:var(--ink-2);margin:2px 0 4px}.cash-arrival,.pe-exit-fold{margin-top:10px;border-top:1px solid var(--border);padding-top:4px}.pe-exit-fold{margin-top:0}.cash-arrival>summary,.pe-exit-fold>summary{cursor:pointer;font-size:13px;line-height:1.5;padding:8px 0}.cash-arrival>summary b,.pe-exit-fold>summary b{float:right;font-variant-numeric:tabular-nums;font-weight:600}.pe-exit-fold>summary b{font-weight:400;color:var(--ink-2)}#p-ratio .ratio-overview-table tr.ratio-arrival-row .ratio-adjust{background:color-mix(in srgb,#1f9d8b 10%,var(--plane))}.cash-arrival .risk-chips button[aria-pressed="true"]{border-color:var(--ink-2);color:var(--ink-1);font-weight:600}.cash-arrival-plans{display:flex;align-items:center;gap:8px;font-size:12.5px;min-height:36px}.cash-arrival-plans input{width:18px;height:18px;margin:0}.cash-arrival-list>summary{cursor:pointer;font-size:12px;line-height:32px;color:var(--ink-2)}.cash-arrival-list ul{list-style:none;margin:0;padding:0}.cash-arrival-list li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:12.5px;font-variant-numeric:tabular-nums}.cash-arrival-list li small{display:block;font-size:11px;color:var(--ink-2)}.cash-arrival-list li span:last-child{text-align:right}.ratio-alloc-target .ratio-alloc-seg{min-width:0}.ratio-alloc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+.ratio-alloc-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:10px 0 6px;background:var(--grid)}.ratio-alloc-seg{min-width:2px}.ratio-alloc-cap{font-size:11px;color:var(--ink-2);margin:8px 0 -6px}.ratio-alloc-target{margin-bottom:10px}.ratio-alloc-note{font-size:11px;line-height:1.4;color:var(--ink-2);margin:2px 0 4px}.cash-arrival,.pe-exit-fold{margin-top:10px;border-top:1px solid var(--border);padding-top:4px}.pe-exit-fold{margin-top:0}.cash-arrival>summary,.pe-exit-fold>summary{cursor:pointer;font-size:13px;line-height:1.5;padding:8px 0}.cash-arrival>summary b,.pe-exit-fold>summary b{float:right;font-variant-numeric:tabular-nums;font-weight:600}.pe-exit-fold>summary b{font-weight:400;color:var(--ink-2)}#p-ratio .ratio-overview-table tr.ratio-arrival-row .ratio-adjust,#p-ratio .ratio-exit-after .ratio-adjust{background:color-mix(in srgb,#1f9d8b 10%,var(--plane))}.cash-arrival .risk-chips button[aria-pressed="true"]{border-color:var(--ink-2);color:var(--ink-1);font-weight:600}.cash-arrival-plans{display:flex;align-items:center;gap:8px;font-size:12.5px;min-height:36px}.cash-arrival-plans input{width:18px;height:18px;margin:0}.cash-arrival-list>summary{cursor:pointer;font-size:12px;line-height:32px;color:var(--ink-2)}.cash-arrival-list ul{list-style:none;margin:0;padding:0}.cash-arrival-list li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;padding:6px 0;border-top:1px solid var(--border);font-size:12.5px;font-variant-numeric:tabular-nums}.cash-arrival-list li small{display:block;font-size:11px;color:var(--ink-2)}.cash-arrival-list li span:last-child{text-align:right}.ratio-alloc-target .ratio-alloc-seg{min-width:0}.ratio-alloc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:baseline}
 .ratio-alloc-c0{background:#2a78d6}.ratio-alloc-c1{background:#eb6834}.ratio-alloc-c2{background:#1f9d8b}.ratio-alloc-c3{background:#7a5cd6}.ratio-alloc-c4{background:#b8a038}.ratio-alloc-c5{background:#d0506e}
 .ratio-holding-list{margin-top:8px}.ratio-holding-row{padding:9px 0;border-top:1px solid var(--grid)}
 .ratio-holding-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;font-variant-numeric:tabular-nums}
@@ -218,6 +218,7 @@ section.pane{display:none} section.pane.on{display:block}
 .evergreen-reading li{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--grid)}.evergreen-reading a{font-weight:600;padding:2px 0}.evergreen-reading p{font-size:12px;line-height:1.55;margin:2px 0}.evergreen-tags{display:flex;flex-wrap:wrap;gap:4px}.evergreen-tags i{font-style:normal;font-size:10px;padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--ink-2)}
 .evergreen-sub,.evergreen-meta{font-size:12px;color:var(--ink-2);line-height:1.6;margin:4px 0}.evergreen-filter{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;scrollbar-width:none}.evergreen-filter button,.evergreen-states button{flex:none;font:inherit;font-size:12px;color:var(--ink-2);background:var(--chip);border:1px solid transparent;border-radius:999px;padding:6px 12px;min-height:32px;cursor:pointer}.evergreen-filter button[aria-pressed="true"],.evergreen-states button[aria-pressed="true"]{color:var(--ink-1);border-color:var(--series-1);font-weight:600}
 #p-ratio .evergreen-fund{margin:0;border-top:1px solid var(--grid)}#p-ratio .evergreen-fund>summary{display:flex;gap:8px;align-items:center;min-height:56px;padding:8px 0;list-style:none;color:var(--ink-1)}.evergreen-fund-main{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}.evergreen-fund-main strong{font-size:14px;font-weight:600;overflow-wrap:anywhere}.evergreen-fund-main small{font-size:11px;color:var(--ink-2)}.evergreen-fund-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.evergreen-amount{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.exit-tag{display:inline-block;margin-top:3px;padding:2px 4px;border-radius:999px;border:1px solid transparent;background:color-mix(in srgb,#c8553d 20%,transparent);color:var(--ink-1);font-size:10px;line-height:1.25;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}.exit-tag[data-state="prepare"]{background:transparent;border:1px dashed color-mix(in srgb,#c8553d 75%,transparent)}.ratio-fund-holding-label{min-width:0;overflow-wrap:anywhere}.ratio-fund-holding-label .exit-tag{margin:0 0 0 4px}.ratio-exit-after{margin:6px 0 4px}
 .evergreen-pill{font-size:11px;line-height:1;padding:4px 8px;border-radius:999px;background:var(--chip);color:var(--ink-2);white-space:nowrap}.evergreen-pill[data-state="watch"]{background:color-mix(in srgb,#d99a2b 22%,transparent);color:var(--ink-1)}.evergreen-pill[data-state="prepare"],.evergreen-pill[data-state="partial"],.evergreen-pill[data-state="redeeming"]{background:color-mix(in srgb,#c8553d 22%,transparent);color:var(--ink-1)}.evergreen-kind{margin-bottom:2px}.evergreen-kind button[aria-pressed="true"]{font-weight:600}.evergreen-pill[data-state="pending"]{background:#c8553d;color:#fff;font-weight:600}.evergreen-week strong{color:#c8553d}.evergreen-due{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#c8553d 12%,transparent);font-size:12px;line-height:1.6}.evergreen-due strong{font-size:13px}.evergreen-window{margin:8px 0}.evergreen-window .row{margin:8px 0 4px}.evergreen-window[data-window="last"],.evergreen-window[data-window="missed"]{background:color-mix(in srgb,#c8553d 24%,transparent)}.evergreen-due p{margin:2px 0 0}.evergreen-assessment{margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:12px;line-height:1.65}.evergreen-assessment>summary{font-size:13px;font-weight:600;cursor:pointer}.evergreen-assessment p{margin:0 0 4px}.evergreen-assessment ul{margin:0;padding-left:16px;color:var(--ink-2)}.evergreen-pill[data-state="hold"]{background:color-mix(in srgb,#3f9a78 22%,transparent);color:var(--ink-1)}
 #p-ratio .evergreen-overview-table small.evergreen-claim{color:var(--ink-1);font-weight:600}.pevc-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 6px}.pevc-chips>div{border:1px solid var(--border);border-radius:10px;padding:5px 6px;min-width:0}.pevc-chips span{display:block;font-size:10px;color:var(--ink-2);white-space:nowrap}.pevc-chips b{display:block;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pevc-line{font-size:12px;line-height:1.6;margin:2px 0;font-variant-numeric:tabular-nums}#p-ratio .pevc-fund{border-top:1px solid var(--grid)}#p-ratio .pevc-fund>summary{min-height:44px}.pevc-main{flex:1;min-width:0;display:flex;flex-direction:column}.pevc-main strong{font-size:13px;color:var(--ink-1);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pevc-main small{font-size:11px;color:var(--ink-2)}.pevc-side{display:flex;align-items:center;gap:6px;flex:none}.pevc-side b{font-size:12px;color:var(--ink-1);font-variant-numeric:tabular-nums;min-width:40px;text-align:right}.pevc-bar{width:64px;height:10px;display:block}.pevc-bar .bg{fill:var(--chip)}.pevc-bar .all{fill:var(--good-text);opacity:.3}.pevc-bar .back{fill:var(--good-text)}.pevc-bar .one{stroke:var(--ink-1);stroke-width:1}.pevc-fund-body{padding:0 0 8px 18px}.pevc-flows,.pevc-log,.pevc-top{list-style:none;margin:4px 0;padding:0;font-size:12px}.pevc-flows li,.pevc-log li,.pevc-top li{display:flex;gap:8px;align-items:baseline;padding:3px 0;border-top:1px solid var(--border)}.pevc-flows li>span:first-child,.pevc-log li>span:first-child{color:var(--ink-2);font-variant-numeric:tabular-nums;flex:none}.pevc-log li>span:nth-child(2){min-width:0;overflow-wrap:anywhere}.pevc-log small{margin-left:4px;color:var(--ink-2);font-size:10px}.pevc-flows li b,.pevc-log li b,.pevc-top li b{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}.pevc-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;margin:4px 0}.pevc-table th,.pevc-table td{text-align:right;padding:4px 2px;border-top:1px solid var(--border)}.pevc-table th{font-weight:600;color:var(--ink-2)}.pevc-table th:first-child,.pevc-table td:first-child{text-align:left}.pevc-table small{margin-left:4px;color:var(--ink-2);font-size:10px}.pevc-trend rect.fc{opacity:.35}.pevc-trend rect.down{fill:var(--ink-2);opacity:.45}.pevc-trend .edge.fc{stroke-dasharray:3 2}.pevc-year>summary{font-size:13px}.evergreen-ahead-mark{font-style:normal;font-size:10px;font-weight:600;color:var(--ink-2);border:1px solid var(--border);border-radius:6px;padding:0 4px;margin-left:4px;white-space:nowrap}.evergreen-section{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}.evergreen-section button{font:inherit;font-size:13px;padding:0 2px;font-weight:600;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1);color:var(--ink-2)}.evergreen-section button[aria-pressed="true"]{background:var(--ink-1);color:var(--surface-1);border-color:var(--ink-1)}.evergreen-desk>.evergreen-section+h2{display:none}.evergreen-flow{margin:0 0 4px}.evergreen-ahead{margin:0 0 10px}.evergreen-ahead>summary{font-size:13px;font-weight:600;min-height:40px;display:flex;align-items:center;pointer-events:none;list-style:none}.evergreen-ahead>summary::-webkit-details-marker{display:none}#p-ratio .evergreen-ahead>summary::marker{content:''}#p-ratio .evergreen-ahead-month{margin:0;border-top:1px solid var(--grid)}#p-ratio .evergreen-ahead-month>summary{display:grid;grid-template-columns:12px 58px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:44px;padding:4px 0;font-size:12px;color:var(--ink-1);cursor:pointer}.evergreen-ahead-month>summary span:first-child{font-weight:600}.evergreen-ahead-month>summary span+span{color:var(--ink-2)}.evergreen-ahead-month[open]>summary span:first-child{color:var(--series-1)}#p-ratio table.evergreen-ahead-table{table-layout:fixed;width:100%;margin:0 0 8px}#p-ratio table.evergreen-ahead-table th:first-child{width:15%}#p-ratio table.evergreen-ahead-table th:nth-child(2){width:40%;text-align:left}#p-ratio table.evergreen-ahead-table tbody th{text-align:left}#p-ratio table.evergreen-ahead-table tbody tr:last-child th{border-bottom:0}#p-ratio table.evergreen-ahead-table th:nth-child(3),#p-ratio table.evergreen-ahead-table th:nth-child(4),#p-ratio table.evergreen-ahead-table th:nth-child(5){width:15%}#p-ratio table.evergreen-ahead-table td,#p-ratio table.evergreen-ahead-table th{padding-left:3px;padding-right:3px;font-size:11px;white-space:normal}#p-ratio table.evergreen-ahead-table thead th{white-space:nowrap}#p-ratio table.evergreen-ahead-table th small{display:block;font-weight:400;color:var(--ink-2)}#p-ratio table.evergreen-ahead-table tr[data-soon="true"] td:first-child{font-weight:700;color:var(--critical)}.evergreen-desk[data-evergreen-part="cash"] .evergreen-cash{border:0;padding:0;margin:0}#p-ratio .evergreen-desk[data-evergreen-part="cash"] .evergreen-cash>summary{pointer-events:none}#p-ratio .evergreen-desk[data-evergreen-part="cash"] .evergreen-cash>summary::before{content:none}
 .evergreen-tabs{margin:0 0 6px;border-bottom:1px solid var(--grid)}.evergreen-tabs button{padding:6px 10px}.evergreen-note{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:16px;line-height:1.5;border:1px solid var(--border);border-radius:9px;padding:8px 10px;background:var(--surface-1);color:var(--ink-1);resize:vertical}.evergreen-panel>h4:first-child{margin-top:4px}.evergreen-cash{margin:8px 0 10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px}.evergreen-cash>summary{font-size:13px;font-weight:600;cursor:pointer;color:var(--ink-1)}.evergreen-cash h4{font-size:11px;font-weight:600;color:var(--ink-2);margin:12px 0 2px}.evergreen-cash-list{list-style:none;margin:6px 0;padding:0}.evergreen-cash-list li{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:8px;align-items:start;padding:7px 0;border-top:1px solid var(--grid);font-size:12px}.evergreen-cash-date{font-variant-numeric:tabular-nums;color:var(--ink-1)}.evergreen-cash-what{display:flex;flex-direction:column;gap:2px;min-width:0}.evergreen-cash-what strong{font-weight:600;overflow-wrap:anywhere}.evergreen-cash-what small{font-size:11px;color:var(--ink-2);line-height:1.5}.evergreen-cash-what small b{color:#c8553d}.evergreen-cash-amount{font-variant-numeric:tabular-nums;white-space:nowrap}.evergreen-cash-list li[data-basis="platform"] .evergreen-cash-date{font-weight:600}.evergreen-cash-list li[data-basis="typical"] .evergreen-cash-date,.evergreen-cash-list li[data-basis="rollover"] .evergreen-cash-date,.evergreen-cash-list li[data-basis="audit"] .evergreen-cash-date,.evergreen-cash-list li[data-basis="whatif"] .evergreen-cash-date{color:var(--ink-2);font-style:italic}.evergreen-cash-list li[data-overdue="true"] .evergreen-cash-date{color:#c8553d}.evergreen-cash-answer{font-size:13px;line-height:1.6;margin:6px 0}
@@ -1229,7 +1230,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.176";
+const UI_VERSION_LABEL=" · v4.10.177";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -2739,13 +2740,14 @@ function createOfficialRatioSourceCore(){
       const rowOf=new Map(positions.map(r=>[r.sourceRow,r])),used=new Set(),built=[];
       for(const it of F.items){
         const held=it?.sourceRow!==null;
-        if(!exact(it,['sourceRow','category','account','name','securityCode','to','payoutCents','flows','prices'])||!CLASSES.includes(it.category)||!raw.accounts.includes(it.account)||!text(it.name)||it.name.length>300||!text(it.securityCode)||it.securityCode.length>300||!date(it.to)||it.to>c.asOf
+        if(!exact(it,['sourceRow','category','account','name','securityCode','to','payoutCents','flows','prices',...(Object.hasOwn(it||{},'monthEnds')?['monthEnds']:[])])||!CLASSES.includes(it.category)||!raw.accounts.includes(it.account)||!text(it.name)||it.name.length>300||!text(it.securityCode)||it.securityCode.length>300||!date(it.to)||it.to>c.asOf
           ||!Number.isSafeInteger(it.payoutCents)||Math.abs(it.payoutCents)>1e14||!Array.isArray(it.flows)||it.flows.length<1||it.flows.length>500||!Array.isArray(it.prices)||it.prices.length>400)fail();
         if(held){const r=rowOf.get(it.sourceRow);if(!r||used.has(it.sourceRow)||r.sharesightCategory!==it.category||r.account!==it.account)fail();used.add(it.sourceRow);}
         for(const [i,f]of it.flows.entries())if(!exact(f,['date','cents'])||!date(f.date)||f.date>it.to||i>0&&f.date<it.flows[i-1].date||!Number.isSafeInteger(f.cents)||f.cents===0||Math.abs(f.cents)>1e14||!known(f.date))fail();
         if(it.flows[0].cents<0||!known(next(it.to)))fail();
         for(const [i,p]of it.prices.entries())if(!Array.isArray(p)||p.length!==2||!date(p[0])||p[0]>c.asOf||i>0&&p[0]<=it.prices[i-1][0]||typeof p[1]!=='number'||!Number.isFinite(p[1])||p[1]<=0||p[1]>1e12)fail();
-        const x={category:it.category,flows:it.flows,to:it.to,prices:it.prices,payoutCents:it.payoutCents,bookCents:held?cents(rowOf.get(it.sourceRow).valueUSD):0,endCents:(held?cents(rowOf.get(it.sourceRow).valueUSD):0)+it.payoutCents,put:it.flows.reduce((n,f)=>n+Math.max(0,f.cents),0)},r=rates([x]),b=beta(it.prices),k=priceRisk(it.prices,it.flows[0].date);
+        if(Object.hasOwn(it,'monthEnds')&&(!Array.isArray(it.monthEnds)||it.monthEnds.length<1||it.monthEnds.length>400||it.monthEnds.some((p,i,list)=>!Array.isArray(p)||p.length!==2||!date(p[0])||p[0]>=c.asOf||i>0&&p[0]<=list[i-1][0]||!Number.isSafeInteger(p[1])||p[1]<0||p[1]>1e14)))fail();
+        const x={category:it.category,flows:it.flows,to:it.to,prices:it.prices,monthEnds:new Map(it.monthEnds||[]),payoutCents:it.payoutCents,bookCents:held?cents(rowOf.get(it.sourceRow).valueUSD):0,endCents:(held?cents(rowOf.get(it.sourceRow).valueUSD):0)+it.payoutCents,put:it.flows.reduce((n,f)=>n+Math.max(0,f.cents),0)},r=rates([x]),b=beta(it.prices),k=priceRisk(it.prices,it.flows[0].date);
         if(!Number.isSafeInteger(x.endCents))fail();
         // sold-gap:v1 (owner request 2026-12-08) — a sold fund's money beside the same buys and sells of the benchmark, up to
         // the day it was sold: what went in, what came back, and how much more or less that was than the benchmark's side.
@@ -2791,7 +2793,9 @@ function createOfficialRatioSourceCore(){
             // little: a fee on the way in, another day's price on the way out. The miss is leaned on every purchase and every
             // sale alike. Put on the history as a whole, what is left after a large sale moved every month before it.
             const side=(day,s)=>x.flows.reduce((n,f)=>f.date<=day&&f.cents*s>0?n+f.cents*s*nav(day)/nav(f.date):n,0),into=x.held?side(x.to,1):0,out=x.held?side(x.to,-1):0,miss=into>0?(into-out-x.bookCents)/(into+out):0,lean=miss>-1&&miss<0.5?miss:0;
-            return {x,worth:day=>side(day,1)*(1-lean)-side(day,-1)*(1+lean)};
+            // month-worth:v1 (owner request 2026-12-30) — a fund kept in another currency also moves with that currency, which its
+            // own values do not show. At a past month end it stands at the amount reported for that very day, where there is one.
+            return {x,worth:day=>x.monthEnds.get(day)??side(day,1)*(1-lean)-side(day,-1)*(1+lean)};
           });
           const first=mine.map(x=>x.flows[0].date).sort()[0],marks=new Map();
           for(const x of mine)for(const [day]of x.prices)if(day>=first&&known(next(day))&&!(marks.get(day.slice(0,7))>=day))marks.set(day.slice(0,7),day);
@@ -5286,15 +5290,16 @@ function evergreenSettled(state,records,terms,due,today){
 // uses up a sale. A sale with no cash yet changes nothing. Pure: the requests and the sales in, the requests out.
 function evergreenRedeemAuto(records,sales){
   const list=(Array.isArray(records)?records:[]).map(r=>({...r})),pool=(Array.isArray(sales)?sales:[]).filter(x=>x&&evergreenDate(x.trade)&&Number.isSafeInteger(x.cents)&&x.cents>0).sort((a,b)=>a.trade.localeCompare(b.trade)||b.cents-a.cents),used=new Set();
-  let changed=false;
+  let changed=false;const sold={};
   const from=r=>r.requested||(r.dealing?evergreenAddDays(r.dealing,-7):r.cashBy?evergreenAddDays(r.cashBy,-60):'');
   const order=list.map((r,i)=>[r,i,from(r)]).filter(([r,,f])=>f&&!r.hold).sort((a,b)=>a[2].localeCompare(b[2])||a[1]-b[1]);
   for(const [r,,f] of order){
     const k=pool.findIndex((x,j)=>!used.has(j)&&x.trade>=f);if(k<0)continue;used.add(k);
-    const x=pool[k];if(r.received||r.receivedOn||!x.paid||!evergreenDate(x.paid))continue;
+    const x=pool[k];if(r.received||r.receivedOn)continue;
+    if(!x.paid||!evergreenDate(x.paid)){if(r.id)sold[r.id]=x.cents;continue;}
     r.receivedOn=x.paid;r.gotCents=x.cents;r.auto=true;changed=true;
   }
-  return {list,changed};
+  return {list,changed,sold};
 }
 // Pure on the page's own report: the sales the snapshot carries, by account and fund code.
 function evergreenPaidSales(report){
@@ -5302,6 +5307,18 @@ function evergreenPaidSales(report){
   try{for(const li of report.querySelectorAll('ul.ratio-redeem-paid li')){
     const k=(li.getAttribute('data-account')||'')+'|'+(li.getAttribute('data-code')||''),cents=Number(li.getAttribute('data-cents')),paid=li.getAttribute('data-paid')||'';
     const list=out.get(k)||[];list.push({trade:li.getAttribute('data-trade')||'',cents,paid});out.set(k,list);}}catch{}
+  return out;
+}
+// sold-waiting:v1 (owner request 2026-12-30) — a request whose sale the provider already shows while its money is still on
+// the way: that part has left the fund, and only its cash is to come. The sale's amount is set beside the request on a
+// copy, for the readings of this page; nothing is saved.
+function evergreenSoldMarks(report,rows,redeems){
+  const sales=evergreenPaidSales(report),out={...redeems};
+  if(sales.size)for(const r of Array.isArray(rows)?rows:[]){
+    const list=redeems?.[r.key];if(!list?.length||!r.code)continue;
+    const sold=evergreenRedeemAuto(list,sales.get(r.platform+'|'+r.code)).sold;
+    if(Object.keys(sold).length)out[r.key]=list.map(x=>Object.hasOwn(sold,x.id)?{...x,sold:sold[x.id]}:x);
+  }
   return out;
 }
 function evergreenRedeems(){
@@ -5363,13 +5380,33 @@ function evergreenCashModel(funds,redeems,termsByKey,today){
     const fundCents=evergreenCents(f.amount);
     for(const record of list){const plan=evergreenRedeemPlan(record,terms,fundCents,f.kind,today,{planned:state==='prepare',lots:f.lotList});
       if(plan.stage==='hold')held.push({name:f.name,cents:plan.total,est:plan.est,note:record.note||''});
-      for(const t of plan.tranches)if(!t.received)items.push({key:f.key,name:f.name,...t,overdue:Boolean(t.late&&t.late<today)});}
+      // Only a sale of about the first payment's size is that payment: a fund paying out a little each month sells far less.
+      for(const [i,t] of plan.tranches.entries())if(!t.received)items.push({key:f.key,name:f.name,...t,...(i===0&&t.cents>0&&record.sold*2>=t.cents&&record.sold<=t.cents*2?{sold:true}:{}),overdue:Boolean(t.late&&t.late<today)});}
   }
   const dated=items.filter(x=>x.date).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name)),undated=items.filter(x=>!x.date),months=[];
   let running=0;
   for(const x of dated){const ym=x.date.slice(0,7);let m=months[months.length-1];if(!m||m.ym!==ym){m={ym,cents:0,count:0,blank:0,running:0};months.push(m);}
     m.count++;if(x.cents===null)m.blank++;else{m.cents+=x.cents;running+=x.cents;}m.running=running;}
   return {items:dated,undated,missing,whatIf,held,months,total:running,blank:items.filter(x=>x.cents===null).length,est:items.filter(x=>x.est).length,planned:items.filter(x=>x.planned).length};
+}
+// exit-tags:v1 (owner request 2026-12-30) — how much of a fund is on its way out, as one or two small labels for the places
+// that list the funds: what has been asked for and not yet paid, and what is only planned, each as a share of what the fund
+// is worth now, or 全部 where together they come to all of it. An amount not known, or a status with no request entered,
+// leaves the word without a figure. Pure: the payments still to come in whole cents, the fund's value and its status in.
+function evergreenExitTags(exit,worth,state,entered){
+  const x=exit||{},has=k=>Object.hasOwn(x,k),pct=k=>has(k)&&x[k]!==null&&worth>0?x[k]*100/worth:null,filed=pct('filed'),planned=pct('planned');
+  const all=['filed','planned'].every(k=>!has(k)||pct(k)!==null)&&(filed||0)+(planned||0)>=99,figure=n=>n===null?'':' '+Math.min(99,Math.max(1,Math.round(n)))+'%';
+  const tag=(id,words)=>'<span class="exit-tag" data-state="'+id+'">'+words+'</span>',out=[];
+  if(has('filed'))out.push(tag('redeeming','赎回中'+(all&&!has('planned')?' 全部':figure(filed))));
+  if(has('planned'))out.push(tag('prepare','计划'+(all?has('filed')?' 其余':' 全部':figure(planned))));
+  if(!out.length&&!entered&&['redeeming','partial','prepare'].includes(state))out.push(state==='prepare'?tag('prepare','计划'):tag('redeeming','赎回中'));
+  return out;
+}
+// The labels of every fund, by its key, from the same payments still to come that 回款 and the six-class table read.
+function evergreenExits(funds,redeems,cash){
+  if(typeof cashArrivalExits!=='function')return {};
+  const list=(Array.isArray(funds)?funds:[]).map(f=>({key:f.key,name:f.name,kind:f.kind,cents:evergreenCents(f.amount),state:f.label?.state})),exits=cashArrivalExits(cash,list);
+  return Object.fromEntries(list.map(f=>[f.key,evergreenExitTags(exits[f.key],f.cents,f.state,Boolean(redeems?.[f.key]?.length))]).filter(([,tags])=>tags.length));
 }
 // Pure: by a given day, what is expected to have arrived, and what has arrived even if every payment runs to its latest date.
 function evergreenCashBy(model,by){
@@ -5391,7 +5428,7 @@ function evergreenCashView(model,today,by,ui){
   const money=(c,est)=>c===null?'金额未填':evergreenUsd(c)+(est?'<small>估</small>':''),md=d=>d.slice(5),top=Math.max(1,...model.months.map(m=>m.cents)),held=model.held||[];
   const within=days=>{const end=evergreenAddDays(today,days);return evergreenUsd(model.items.filter(x=>x.date<=end).reduce((a,x)=>a+(x.cents||0),0));};
   const row=x=>'<li data-basis="'+x.basis+'"'+(x.overdue?' data-overdue="true"':'')+'><span class="evergreen-cash-date">'+(x.date?e(md(x.date)):'待定')+'</span><span class="evergreen-cash-what"><strong>'+e(x.name)+' · '+x.label+'</strong><small>'
-    +EVERGREEN_BASIS_SHORT[x.basis]+(x.date&&x.late!==x.date?' · 最晚 '+e(md(x.late)):'')+(x.planned?' · 计划，尚未申请':'')+(x.overdue?' · <b>已过最晚日期，请核对</b>':'')+'</small></span><span class="evergreen-cash-amount">'+money(x.cents,x.est)+'</span></li>';
+    +EVERGREEN_BASIS_SHORT[x.basis]+(x.date&&x.late!==x.date?' · 最晚 '+e(md(x.late)):'')+(x.planned?' · 计划，尚未申请':'')+(x.sold?' · 已卖出，等到账':'')+(x.overdue?' · <b>已过最晚日期，请核对</b>':'')+'</small></span><span class="evergreen-cash-amount">'+money(x.cents,x.est)+'</span></li>';
   const tabs=[['cash','回款',model.items.length+model.undated.length],['held','待处理',held.length],['whatif','如果申请',model.whatIf.length],['by','截至某日',model.items.length?-1:0]].filter(t=>t[2]);
   const tab=tabs.some(t=>t[0]===ui?.tab)?ui.tab:tabs[0]?.[0],next=model.items.find(x=>!x.overdue),answer=evergreenCashBy(model,by);
   const month=m=>'<details class="evergreen-month" data-evergreen-month="'+e(m.ym)+'"'+(ui?.month===m.ym?' open':'')+'><summary><span class="evergreen-ladder-quarter">'+e(m.ym)+'</span><span class="evergreen-ladder-track"><i class="evergreen-free" style="width:'+Math.round(m.cents*100/top)+'%"></i></span><span class="evergreen-ladder-amount">'+evergreenUsd(m.cents)+'<small>累计 '+evergreenUsd(m.running)+'</small></span></summary>'
@@ -5785,7 +5822,7 @@ function evergreenOverviewView(funds,risks,cls,tab,open,returns){
   const row=f=>{const o=f.overview||{},p=f.facts||{};
     // overview-focus:v1 (owner request 2026-12-10) — one line of what sets the fund apart, written by hand, under its mix.
     const focus=shown==='mix'&&f.mix?.focus?'<tr class="evergreen-overview-focus"><td colspan="'+(head.length+1)+'">'+e(f.mix.focus)+'</td></tr>':'';
-    return '<tr'+(focus?' data-focus="true"':'')+'>'+(shown==='risk'?'<th scope="row">'+e(f.name)+below(span(seen.get(f.name)))+'</th>':shown==='returns'&&f.amount?'<th scope="row">'+e(f.name)+below(e(String(f.amount).replace(/^USD\s*/,'')))+'</th>':name(f))+(shown==='terms'?'<td>'+d(o.frequency)+(o.notice?'<small>'+e(o.notice)+'</small>':'')+'</td><td>'+d(o.lock)+(o.fee?'<small>'+e(o.fee)+'</small>':'')+'</td><td>'+d(o.end)+(o.lots?'<small>'+e(o.lots)+'</small>':'')+'</td><td>'+d(f.compare?.redeem)+'</td>'
+    return '<tr'+(focus?' data-focus="true"':'')+'>'+(shown==='risk'?'<th scope="row">'+e(f.name)+below(span(seen.get(f.name)))+'</th>':shown==='returns'?'<th scope="row">'+e(f.name)+(f.amount?below(e(String(f.amount).replace(/^USD\s*/,''))):'')+(f.exit?.length?'<br>'+f.exit.join('<br>'):'')+'</th>':name(f))+(shown==='terms'?'<td>'+d(o.frequency)+(o.notice?'<small>'+e(o.notice)+'</small>':'')+'</td><td>'+d(o.lock)+(o.fee?'<small>'+e(o.fee)+'</small>':'')+'</td><td>'+d(o.end)+(o.lots?'<small>'+e(o.lots)+'</small>':'')+'</td><td>'+d(f.compare?.redeem)+'</td>'
       :shown==='facts'?'<td>'+d(brief(p.size))+(p.trend?'<small'+(p.trend.down?' class="risk-bad"':'')+'>较 '+e(p.trend.from)+' '+e(p.trend.words)+(p.trend.down?' · 在缩小':'')+'</small>':'')+(p.wide?'<small'+(p.wide.trend?.down?' class="risk-bad"':'')+'>'+e(p.wide.label)+' '+e(p.wide.size)+(p.wide.trend?' · 较 '+e(p.wide.trend.from)+' '+e(p.wide.trend.words)+(p.wide.trend.down?' · 在缩小':''):'')+'</small>':'')+'</td><td>'+d(brief(p.inception))+'</td><td>'+d(brief(p.positions))+'</td>'
       :shown==='mix'?top(f.mix?.strategy)+top(f.mix?.sector)+top(f.mix?.region)
       :shown==='returns'?gain(got.get(f.name),f.claims,f)
@@ -5795,11 +5832,12 @@ function evergreenOverviewView(funds,risks,cls,tab,open,returns){
   const rows=groups.map(g=>(lines?line(g.strategy||'未分类',g.funds.length):'')+g.funds.map(row).join('')).join('')+(shown==='risk'&&gone.length?(lines?line('已清仓',gone.length):'')+gone.map(r=>'<tr><th scope="row">'+e(r.name)+below([lines?'':'已清仓',span(r)].filter(Boolean).join(' · '))+'</th>'+fall(r)+'</tr>').join(''):'')
     +(shown==='returns'&&sold.length?(lines?line('已清仓',sold.length):'')+sold.map(r=>'<tr><th scope="row">'+e(r.name)+(lines?'':'<br><small>已清仓</small>')+'</th>'+gain(r)+'</tr>').join(''):'');
   // plain-notes:v1 (owner request 2026-12-10) — the words under a table are a few short lines, each led by the thing it explains.
+  const leaving=state=>list.some(f=>(f.exit||[]).some(tag=>tag.includes('data-state="'+state+'"')));
   const note={terms:[['到期日','最后一笔买入过了锁定期或费用期的日子。'],['条款','取自基金文件，以平台通知为准。'],['赎回情况','赎回情况为人工整理，以平台书面答复为准。']],
     facts:[['来源','各基金的资料页，更新日期见该基金的「概况」。'],['规模','统一写成亿，货币不换算。'],['较某月','规模和大约一年前（或最早一次记录）相比的变化，每次记录见该基金的「概况」。'],['在缩小','比上一次记录小。可能是赎回多于申购，也可能只是估值下跌，要再看原因。'],['整个产品／美国版','同一产品更大范围的规模，公布得更全，用来看产品整体是否在增长。赎回额度按你持有的那一版单独算，这一行和上面的规模不能互相比较。'],['注意','规模变化含估值涨跌，不等于资金净流入流出。不是投资建议。']],
     mix:[['怎么读','每格是占比最大的两项，完整分布在该基金的「分布」。'],['灰底一行','这只基金的定位，按常规私募分类人工归纳，不是基金自己的说法。'],['来源','基金自己的报告，各家分类口径不同，日期见该基金的「概况」。'],['-','基金没有公布这一项。']],
     risk:[['期间','自首次买入起，按月末净值；小字为同期标普。'],['跟跌比例','标普下跌的月份里，基金跟着跌了多少。100% 是跌得一样多，50% 是只跌一半，负数是反而上涨。'],['-','最差单月、年化波动要满 12 个月；跟跌比例还要标普至少跌过 4 个月。'],['注意','基金管理人估值，波动偏小。不是投资建议。']],
-    returns:[['目标','门槛＝参照资产的长期假设年化＋流动性补偿，是你自己的假设，可在「业绩对照」的「回报门槛对照」里改。“宣传”是基金资料写的目标收益。'],['金额','基金名下面是当前市值，美元。'],['全部','自首次买入起的年化，取自 Sharesight，算到今天，与「资产配置」里同一个数。绿色为不低于门槛。'],['近一年','标「净值至某日」的：基金净值从该日往回数满 12 个月的涨幅。净值常晚一两个月才出，从今天往回数会少算，例如只算到 11 个月。没有这个数的基金仍取 Sharesight 的近一年，算到今天。'],['估值','基金最近一次净值的日期。之后到今天没有新净值，收益按天摊薄，估值越旧摊得越多。'],['多笔合并','分几次买入的基金没有单一读数，改用按金额加权的年化，算到估值日，所以和各笔的数字不同。'],['满一年的一笔','多笔买入的基金，近一年取最早一笔已满一年的那次买入：这一笔一年里没有进出，就是基金自己这一年的涨幅。各笔都未满一年则为「-」。'],['底层历史','基金或其底层策略公布的长期年化，可能含模拟期或其他份额类别，出处见该基金的「概况」。'],['注意','不构成投资建议。']]}[shown];
+    returns:[['目标','门槛＝参照资产的长期假设年化＋流动性补偿，是你自己的假设，可在「业绩对照」的「回报门槛对照」里改。“宣传”是基金资料写的目标收益。'],['金额','基金名下面是当前市值，美元。'],...(leaving('redeeming')?[['赎回中','已申请、钱还没到。数字是占目前市值的比例，例如「60%」是退六成，其余继续持有。']]:[]),...(leaving('prepare')?[['计划','还没申请（虚线框）。']]:[]),['全部','自首次买入起的年化，取自 Sharesight，算到今天，与「资产配置」里同一个数。绿色为不低于门槛。'],['近一年','标「净值至某日」的：基金净值从该日往回数满 12 个月的涨幅。净值常晚一两个月才出，从今天往回数会少算，例如只算到 11 个月。没有这个数的基金仍取 Sharesight 的近一年，算到今天。'],['估值','基金最近一次净值的日期。之后到今天没有新净值，收益按天摊薄，估值越旧摊得越多。'],['多笔合并','分几次买入的基金没有单一读数，改用按金额加权的年化，算到估值日，所以和各笔的数字不同。'],['满一年的一笔','多笔买入的基金，近一年取最早一笔已满一年的那次买入：这一笔一年里没有进出，就是基金自己这一年的涨幅。各笔都未满一年则为「-」。'],['底层历史','基金或其底层策略公布的长期年化，可能含模拟期或其他份额类别，出处见该基金的「概况」。'],['注意','不构成投资建议。']]}[shown];
   return '<details class="fund-actual-list evergreen-compare-notes evergreen-overview"'+(open?' open':'')+'><summary>基金一览 · '+list.length+' 只</summary><div class="evergreen-filter" role="group" aria-label="看哪一组">'+TABS.map(t=>'<button type="button" data-evergreen-overview="'+t[0]+'" aria-pressed="'+String(t[0]===shown)+'">'+t[1]+'</button>').join('')+'</div>'
     +'<table class="evergreen-compare-risk evergreen-overview-table evergreen-overview-'+shown+'"><thead><tr><th>基金</th>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table><ul class="evergreen-notes">'+note.map(n=>'<li><b>'+e(n[0])+'</b><span>'+e(n[1])+'</span></li>').join('')+'</ul></details>';
 }
@@ -5882,7 +5920,7 @@ function renderEvergreenDesk(root){
   for(const row of rows){const p=evergreenPending(row,terms[row.key],today);if(p)due[row.key]=p;}
   // redeem-paid:v1 — fill in what Sharesight shows has arrived before anything is drawn from the requests.
   {const sales=evergreenPaidSales(report),stored=evergreenRedeems();if(sales.size)for(const row of rows){const list=stored[row.key];if(!list?.length||!row.code)continue;const auto=evergreenRedeemAuto(list,sales.get(row.platform+'|'+row.code));if(auto.changed)evergreenRedeemSave(row.key,auto.list);}}
-  const redeems=evergreenRedeems(),labels=evergreenLabels();
+  const redeems=evergreenSoldMarks(report,rows,evergreenRedeems()),labels=evergreenLabels();
   // settled-week:v1 — a deadline that asks nothing more of the owner is not put before them.
   for(const key of Object.keys(due))if(evergreenSettled(evergreenLabelClean(labels[key]).state,redeems[key],terms[key],due[key],today))delete due[key];
   const model=evergreenDeskModel(rows,labels,today,evergreenWeek(today),due),profiles=evergreenProfiles(),shares=evergreenShares(rows);
@@ -5893,7 +5931,8 @@ function renderEvergreenDesk(root){
     fund.apply=evergreenApplyDue(redeems[fund.key],terms[fund.key],evergreenCents(fund.amount),fund.kind,today,{planned:fund.label?.state==='prepare',lots:fund.lotList});
     fund.ahead=evergreenApplyAhead(redeems[fund.key],terms[fund.key],evergreenCents(fund.amount),fund.kind,today,{planned:fund.label?.state==='prepare',lots:fund.lotList});}
   model.funds.sort((a,b)=>(b.apply?1:0)-(a.apply?1:0));
-  const cashHtml=evergreenCashView(evergreenCashModel(model.funds,redeems,terms,today),today,_evergreenCashBy,{open:true,tab:_evergreenCashTab,month:_evergreenCashMonth});
+  const cash=evergreenCashModel(model.funds,redeems,terms,today),exits=evergreenExits(model.funds,redeems,cash);for(const fund of model.funds)fund.exit=exits[fund.key]||[];
+  const cashHtml=evergreenCashView(cash,today,_evergreenCashBy,{open:true,tab:_evergreenCashTab,month:_evergreenCashMonth});
   if(typeof cashArrivalMount==='function')try{cashArrivalMount(report,rows);}catch{}
   const aheadPool=model.funds.filter(f=>f.label?.state!=='redeeming'),aheadBy={prepare:aheadPool.filter(f=>f.label?.state==='prepare'),partial:aheadPool.filter(f=>f.label?.state==='partial')},aheadAll=evergreenAhead(aheadPool,terms,today,12);
   // ahead-states:v1 — the schedule names each fund's own label, can be narrowed to one label, and lists the funds left out because they are already being redeemed.
@@ -5901,7 +5940,7 @@ function renderEvergreenDesk(root){
   const aheadMarks=Object.fromEntries(aheadPool.filter(f=>f.label?.state==='prepare'||f.label?.state==='partial').map(f=>[f.name,f.label.state==='prepare'?'准备赎回':'部分赎回'])),aheadOut=model.funds.filter(f=>f.label?.state==='redeeming').map(f=>f.name);
   const flowHtml=evergreenFlowView(_evergreenFlow,evergreenAheadView(aheadPick?evergreenAhead(aheadBy[aheadPick],terms,today,12):aheadAll,{open:true,month:_evergreenAheadMonth,only:aheadPick,picks:aheadPicks,marks:aheadMarks,out:aheadOut}),cashHtml,_evergreenFlow==='pevc'&&typeof pevcDesk==='function'?pevcDesk(today):'');
   // brief-top:v1 (owner request 2026-12-19) — 今日要点 sits above the section switch and shows on every part of the page.
-  const brief=evergreenBriefView(evergreenBriefItems({funds:model.funds,cash:evergreenCashModel(model.funds,redeems,terms,today),soon:aheadAll.soon,today}),today);
+  const brief=evergreenBriefView(evergreenBriefItems({funds:model.funds,cash,soon:aheadAll.soon,today}),today);
   const head=evergreenSectionView(_evergreenSection,flowHtml,aheadAll.soon);desk.setAttribute('data-evergreen-part',head.section);
   if(head.section==='cash'){desk.innerHTML=brief+head.html+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
   if(head.section==='overview'){desk.innerHTML=brief+head.html+(evergreenOverviewDesk(model.funds,sources,_evergreenCompareKind,_evergreenOverviewTab)||'<p class="evergreen-meta">还没有基金。</p>')+hold;evergreenHurdlePlace(report,desk,hurdles);_evergreenRows=rows;return;}
@@ -8470,32 +8509,55 @@ function peExitMount(root){
 /* cash-arrival:start */
 // cash-arrival:v1 (owner request 2026-12-01) — what the redemptions recorded on the fund page would do to the six classes
 // once their money arrives: the amount leaves the hedge or evergreen class and joins the cash class; the total does not
-// change. The payments, their dates and what each rests on are the fund page's own forecast, read again and not redone.
-// A payment on hold or already received is not in it. Display only: nothing is stored, sent or asked for.
+// change, but for the money of a sale already recorded, which is in no class until it arrives. The payments, their dates
+// and what each rests on are the fund page's own forecast, read again and not redone. A payment on hold or already
+// received is not in it. Display only: nothing is stored, sent or asked for.
 const CASH_ARRIVAL_DAYS=[30,90,180,0];let _cashArrivalDays=180,_cashArrivalPlans=true,_cashArrivalOpen=false,_cashArrivalList=false;
+// The payments still to come, each no more than what is left of its fund: the one reading behind the six classes, the
+// strategies of each fund class and the labels beside the funds.
+function cashArrivalParts(forecast,funds,opts){
+  const by=opts?.by||"",all=[...(forecast?.items||[]),...(forecast?.undated||[])],used=all.filter(x=>(opts?.plans||!x.planned)&&(!by||x.date&&x.date<=by));
+  const own=new Map((Array.isArray(funds)?funds:[]).map(f=>[f.key,f])),taken=new Map(),parts=[],capped=new Set();
+  for(const x of used){
+    const f=own.get(x.key);if(!f||!["hedge","evergreen"].includes(f.kind))continue;
+    const part={...x,kind:f.kind,strategy:f.strategy||""};
+    // sold-waiting:v1 — a sale already recorded has left the fund, so it takes no more of it.
+    if(x.sold||!Number.isSafeInteger(x.cents)){parts.push(part);continue;}
+    // A fund cannot pay out more than it is now worth here: what was already taken off its holding is not taken off twice.
+    const room=Math.max(0,(Number.isSafeInteger(f.cents)?f.cents:0)-(taken.get(x.key)||0)),cents=Math.min(x.cents,room);if(cents<x.cents)capped.add(f.name);
+    taken.set(x.key,(taken.get(x.key)||0)+cents);parts.push({...part,cents});
+  }
+  return {parts,left:all.length-used.length,capped:[...capped]};
+}
+// exit-tags:v1 — of each fund, what is asked for and what is only planned, in whole cents; null where an amount is not known.
+function cashArrivalExits(forecast,funds){
+  const out={};
+  for(const p of cashArrivalParts(forecast,funds,{plans:true}).parts){
+    const known=Number.isSafeInteger(p.cents),kind=p.planned?"planned":"filed";if(p.sold||known&&p.cents<=0)continue;
+    const mine=out[p.key]=out[p.key]||{};mine[kind]=!known||mine[kind]===null?null:(mine[kind]||0)+p.cents;
+  }
+  return out;
+}
 function cashArrivalPlan(rows,forecast,funds,opts){
   const list=Array.isArray(rows)?rows.map(r=>({label:String(Array.isArray(r)?r[0]??"":""),value:Array.isArray(r)?r[1]:NaN,target:Array.isArray(r)?r[2]:NaN})):[],at=name=>list.findIndex(r=>r.label.startsWith(name));
   const to=at("现金"),from={hedge:at("对冲基金"),evergreen:at("常青基金")};
   if(to<0||from.hedge<0||from.evergreen<0||list.some(r=>!Number.isSafeInteger(r.value)||!Number.isSafeInteger(r.target)))return null;
   const total=list.reduce((n,r)=>n+r.value,0);if(!Number.isSafeInteger(total)||total<=0)return null;
-  const by=opts?.by||"",all=[...(forecast?.items||[]),...(forecast?.undated||[])],used=all.filter(x=>(opts?.plans||!x.planned)&&(!by||x.date&&x.date<=by)),left=all.length-used.length;
-  const own=new Map((Array.isArray(funds)?funds:[]).map(f=>[f.key,f])),taken=new Map(),moved=list.map(()=>0),parts=[],capped=new Set();
-  let blank=0,safe=0;
-  for(const x of used){
-    const f=own.get(x.key);if(!f||!Object.hasOwn(from,f.kind))continue;
-    if(!Number.isSafeInteger(x.cents)){blank++;parts.push({...x,kind:f.kind});continue;}
-    // A fund cannot pay out more than it is now worth here: what was already taken off its holding is not taken off twice.
-    const room=Math.max(0,(Number.isSafeInteger(f.cents)?f.cents:0)-(taken.get(x.key)||0)),cents=Math.min(x.cents,room);if(cents<x.cents)capped.add(f.name);
-    taken.set(x.key,(taken.get(x.key)||0)+cents);moved[from[f.kind]]-=cents;moved[to]+=cents;if(!by||x.late&&x.late<=by)safe+=cents;
-    parts.push({...x,kind:f.kind,cents});
+  const by=opts?.by||"",{parts,left,capped}=cashArrivalParts(forecast,funds,opts),moved=list.map(()=>0);
+  let safe=0,more=0;
+  for(const p of parts){
+    if(!Number.isSafeInteger(p.cents))continue;
+    // Money of a sale already recorded is in no class until it arrives: it joins cash, and the total grows by it.
+    if(p.sold)more+=p.cents;else moved[from[p.kind]]-=p.cents;
+    moved[to]+=p.cents;if(!by||p.late&&p.late<=by)safe+=p.cents;
   }
-  const pct=v=>v/total*100,line=i=>({label:list[i].label,index:i,target:list[i].target,move:moved[i],after:list[i].value+moved[i],beforePct:pct(list[i].value),afterPct:pct(list[i].value+moved[i])});
-  return {by,total,moved:moved[to],safe,lines:[from.hedge,from.evergreen,to].map(line),parts,blank,left,est:parts.filter(p=>p.est).length,planned:parts.filter(p=>p.planned).length,capped:[...capped]};
+  const line=i=>({label:list[i].label,index:i,target:list[i].target,move:moved[i],after:list[i].value+moved[i],beforePct:list[i].value/total*100,afterPct:(list[i].value+moved[i])/(total+more)*100});
+  return {by,total,moved:moved[to],safe,lines:[from.hedge,from.evergreen,to].map(line),parts,blank:parts.filter(p=>!Number.isSafeInteger(p.cents)).length,left,est:parts.filter(p=>p.est).length,planned:parts.filter(p=>p.planned).length,capped};
 }
 function cashArrivalView(plan,held,state){
   const p1=v=>(v<0&&Math.abs(v)>=.05?"−":"")+Math.abs(v).toFixed(1)+"%",money=c=>usd(c/100,0),cash=plan.lines[2];
   const lines=plan.lines.map(l=>`<div class="line pe-exit-line"><span><i class="ratio-alloc-dot ratio-alloc-c${l.index}"></i>${esc(l.label)}<small>${p1(l.beforePct)} → ${p1(l.afterPct)}／目标 ${l.target}%</small></span><span>${l.move===0?"不变":(l.move>0?"+":"−")+money(Math.abs(l.move))}</span></div>`).join("");
-  const rows=plan.parts.map(x=>`<li><span>${x.date?esc(x.date.slice(2)):"待定"}</span><span><b>${esc(x.name)}</b> · ${esc(x.label)}<small>${x.kind==="hedge"?"对冲":"常青"}${x.planned?" · 计划，尚未申请":""}${x.overdue?" · 已过最晚日期，请核对":""}</small></span><span>${Number.isSafeInteger(x.cents)?money(x.cents)+(x.est?"<small>估</small>":""):"金额未填"}</span></li>`).join("");
+  const rows=plan.parts.map(x=>`<li><span>${x.date?esc(x.date.slice(2)):"待定"}</span><span><b>${esc(x.name)}</b> · ${esc(x.label)}<small>${x.kind==="hedge"?"对冲":"常青"}${x.planned?" · 计划，尚未申请":""}${x.sold?" · 已卖出，等到账":""}${x.overdue?" · 已过最晚日期，请核对":""}</small></span><span>${Number.isSafeInteger(x.cents)?money(x.cents)+(x.est?"<small>估</small>":""):"金额未填"}</span></li>`).join("");
   const notes=[plan.planned?`${plan.planned} 笔为计划（尚未申请）`:"",plan.est?`${plan.est} 笔为参考估算`:"",plan.blank?`${plan.blank} 笔金额未知，未计入`:"",plan.left?`之后或未计入还有 ${plan.left} 笔`:""].filter(Boolean).join("，");
   const holds=held.filter(h=>Number.isSafeInteger(h.cents));
   return `<details class="cash-arrival"${state.open?" open":""}><summary><span>赎回到账后的变化</span><b>现金 ${p1(cash.beforePct)} → ${p1(cash.afterPct)}</b></summary>
@@ -8504,14 +8566,42 @@ function cashArrivalView(plan,held,state){
 <div class="res" aria-live="polite">${lines}<div class="line tot"><span>${plan.by?"到 "+esc(plan.by)+" 预计到账":"全部预计到账"}</span><span>${money(plan.moved)}</span></div></div>
 <p class="hint">${state.asOf?`以 ${esc(state.asOf)} 市值为基数。`:""}${plan.by&&plan.safe!==plan.moved?`每笔都拖到最晚日期：${money(plan.safe)}。`:""}${notes?notes+"。":""}${holds.length?`另有 ${holds.length} 笔待处理（${money(holds.reduce((n,h)=>n+h.cents,0))}）未排期，未计入。`:""}${plan.capped.length?`${plan.capped.map(n=>esc(n)).join("、")} 登记的金额超过现有市值，按市值计。`:""}</p>
 ${plan.parts.length?`<details class="cash-arrival-list"${state.list?" open":""}><summary>每笔（${plan.parts.length}）</summary><ul>${rows}</ul></details>`:""}
-<details class="fold-note"><summary>怎么算（4 条）</summary><ol><li>取自“基金”页的赎回到账预测，同一套日期和金额，以最新一期市值为基数。</li><li>到账只是从对冲或常青移到现金防御类，总资产不变；未计期间涨跌、费用、新申购和 PE/VC 出资。</li><li>已到账和待处理的不计入。Sharesight 若已先记卖出、现金还没到，这里会略微多减一次，最多减到该基金的现有市值为止。</li><li>方向性估计，以平台通知为准，不构成买卖建议。</li></ol></details></details>`;
+<details class="fold-note"><summary>怎么算（4 条）</summary><ol><li>取自“基金”页的赎回到账预测，同一套日期和金额，以最新一期市值为基数。</li><li>到账只是从对冲或常青移到现金防御类，总资产不变；未计期间涨跌、费用、新申购和 PE/VC 出资。</li><li>已到账和待处理的不计入。Sharesight 已记卖出、现金还没到的，不再从基金里减，只把钱加进现金和总资产。</li><li>方向性估计，以平台通知为准，不构成买卖建议。</li></ol></details></details>`;
 }
 // arrival-rows:v1 (owner request 2026-12-02) — the same reading, every recorded payment counted, as one line under each of
 // the three classes in the six-class table itself, so what the table will look like is seen without opening anything.
+function cashArrivalLine(plan,pct,cents){
+  return `<span class="ratio-adjust"><span>赎回全部到账后${plan.planned?"（含计划）":""}</span><b>${(pct<0&&Math.abs(pct)>=.005?"−":"")+Math.abs(pct).toFixed(2)}%</b><b>${(cents<0?"−":"")+(Math.abs(cents)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</b></span>`;
+}
 function cashArrivalRows(plan){
   if(!plan||plan.moved<=0)return [];
-  const label="赎回全部到账后"+(plan.planned?"（含计划）":"");
-  return plan.lines.filter(l=>l.move!==0).map(l=>({name:l.label,html:`<td colspan="3"><span class="ratio-adjust"><span>${label}</span><b>${(l.afterPct<0&&Math.abs(l.afterPct)>=.005?"−":"")+Math.abs(l.afterPct).toFixed(2)}%</b><b>${(l.after<0?"−":"")+(Math.abs(l.after)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}</b></span></td>`}));
+  return plan.lines.filter(l=>l.move!==0).map(l=>({name:l.label,html:`<td colspan="3">${cashArrivalLine(plan,l.afterPct,l.after)}</td>`}));
+}
+// exit-tabs:v1 (owner request 2026-12-30) — the same line inside a fund class: what each strategy would stand at and its share
+// of what is left of the class, so the strategies add up to the class's own line. Pure: the whole plan, the class and its
+// strategies with their printed values in whole cents; one line for each, or none where nothing leaves or a name is not found.
+function cashArrivalStrategies(plan,kind,groups){
+  const list=Array.isArray(groups)?groups:[],leave=new Map();let gone=0;
+  for(const p of plan?.parts||[])if(p.kind===kind&&!p.sold&&Number.isSafeInteger(p.cents)){leave.set(p.strategy,(leave.get(p.strategy)||0)+p.cents);gone+=p.cents;}
+  if(!(gone>0)||list.some(g=>!Number.isSafeInteger(g?.cents))||[...leave.keys()].some(name=>list.filter(g=>g.name===name).length!==1))return [];
+  const rest=list.reduce((n,g)=>n+g.cents,0)-gone;
+  return list.map(g=>{const cents=g.cents-(leave.get(g.name)||0);return cashArrivalLine(plan,rest>0?cents/rest*100:0,cents);});
+}
+// In the two fund tabs: that line under each strategy's bar, and in 持仓明细 each fund's labels after its name. The name keeps
+// an element of its own and the amount its place, because other readings of this page take both from there.
+function cashArrivalTabsMount(report,plan,tags){
+  for(const section of Array.from(report.querySelectorAll(".ratio-fund-distribution"))){
+    const title=String(section.querySelector("h2")?.textContent||""),kind=title.startsWith("常青基金")?"evergreen":title.startsWith("对冲基金")?"hedge":"";if(!kind)continue;
+    for(const old of Array.from(section.querySelectorAll(".ratio-exit-after,.ratio-fund-holding .exit-tag")))old.remove();
+    const rows=Array.from(section.children).filter(n=>n.classList.contains("ratio-distribution-row"));
+    const lines=cashArrivalStrategies(plan,kind,rows.map(r=>({name:r.querySelector(".ratio-distribution-name")?.textContent||"",cents:evergreenCents("USD "+String(r.querySelector(".ratio-distribution-amount")?.textContent||"").trim())})));
+    for(const [i,html] of lines.entries()){const line=document.createElement("div");line.className="ratio-exit-after";line.innerHTML=html;rows[i].querySelector(".ratio-distribution-track")?.after(line);}
+    for(const account of section.querySelectorAll(".ratio-distribution-account"))for(const li of account.querySelectorAll("li.ratio-fund-holding")){
+      const name=li.querySelector(".ratio-fund-holding-name"),own=tags?.[(account.querySelector("h4 span")?.textContent||"")+"|"+(name?.textContent||"")];if(!name||!own?.length)continue;
+      let label=name.parentElement;if(!label.classList.contains("ratio-fund-holding-label")){label=document.createElement("span");label.className="ratio-fund-holding-label";name.before(label);label.append(name);}
+      label.insertAdjacentHTML("beforeend",own.join(""));
+    }
+  }
 }
 function cashArrivalRowsMount(report,lines){
   const body=report?.querySelector?.(".ratio-overview-table")?.tBodies?.[0];if(!body)return;
@@ -8526,11 +8616,11 @@ function cashArrivalRowsMount(report,lines){
 function cashArrivalMount(report,rows){
   const source=report?.querySelector?.(".ratio-exit-plan[data-exit-rows]");if(!source||!report.classList.contains("ratio-styled"))return;
   let data=null;try{data=JSON.parse(source.getAttribute("data-exit-rows")||"null");}catch{}
-  const today=todayStr(),list=Array.isArray(rows)?rows:[],model=evergreenCashModel(evergreenDeskModel(list,evergreenLabels(),today).funds,evergreenRedeems(),evergreenTerms(),today),funds=list.map(r=>({key:r.key,name:r.name,kind:r.kind,cents:evergreenCents(r.amount)}));
+  const today=todayStr(),list=Array.isArray(rows)?rows:[],redeems=evergreenSoldMarks(report,list,evergreenRedeems()),desk=evergreenDeskModel(list,evergreenLabels(),today).funds,model=evergreenCashModel(desk,redeems,evergreenTerms(),today),funds=list.map(r=>({key:r.key,name:r.name,kind:r.kind,strategy:r.strategy,cents:evergreenCents(r.amount)})),tags=evergreenExits(desk,redeems,model);
   let box=report.querySelector(".ratio-arrival");
   const plan=model.items.length||model.undated.length?cashArrivalPlan(data,model,funds,{by:_cashArrivalDays?evergreenAddDays(today,_cashArrivalDays):"",plans:_cashArrivalPlans}):null;
-  if(!plan){box?.remove();cashArrivalRowsMount(report,[]);return;}
-  cashArrivalRowsMount(report,cashArrivalRows(cashArrivalPlan(data,model,funds,{by:"",plans:true})));
+  if(!plan){box?.remove();cashArrivalRowsMount(report,[]);cashArrivalTabsMount(report,null,tags);return;}
+  const whole=cashArrivalPlan(data,model,funds,{by:"",plans:true});cashArrivalRowsMount(report,cashArrivalRows(whole));cashArrivalTabsMount(report,whole,tags);
   if(!box){box=document.createElement("div");box.className="ratio-arrival";source.before(box);}
   box.innerHTML=cashArrivalView(plan,model.held||[],{days:_cashArrivalDays,plans:_cashArrivalPlans,open:_cashArrivalOpen,list:_cashArrivalList,asOf:String(report.querySelector('.ratio-month-switch [data-ratio-month="0"]')?.textContent||"").match(/\d{4}-\d{2}-\d{2}/)?.[0]||""});
 }

@@ -974,6 +974,45 @@ test('every hedge and evergreen fund, sold ones included, is set beside the same
     assert.ok(before.every(v=>Math.abs(v-10)<0.12),'before the sale '+Math.min(...before));assert.ok(after.every(v=>Math.abs(v-1)<0.02),'after it '+Math.max(...after));}
 });
 
+// month-worth:v1 (owner request 2026-12-30). Synthetic figures only.
+test('a fund kept in another currency stands at each past month end at what it was worth in dollars that day, and nothing more is asked for',async()=>{
+  const {map,close,shift,url,answer,codes,ib}=accountFixture(),E='2026-11-01',days=[];for(let x='2020-01-01';x<=E;x=shift(x,1))days.push(x);
+  const library={through:E,calendars:{ALL:days},lines:Object.fromEntries(codes.map(code=>[code,{calendar:'ALL',price:days.map(x=>Math.round(close(code,E)/close(code,x)*1000000)),cash:null}]))};
+  const months=[];for(let y=2020,m=3;;m===12?(m=1,y++):m++){const end=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);if(end>=D)break;months.push(end);}
+  const price=iid=>`${API}/api/v3/custom_investment/${iid}/prices?end_date=${D}&per_page=100`,monthUrl=end=>route('asset',end,false).replace('&end_date='+D+'&','&end_date='+end+'&'),funds=b=>b.report.holdings.filter(h=>['对冲基金','常青基金'].includes(h.group_name));
+  // Every fund was bought for what it is worth now and its own value has never moved. One is kept in another currency, whose dollars have.
+  const moved=end=>Number(end.slice(5,7))%2?1.1:0.9;let id;
+  const build=(currency,more=()=>{})=>map((r,b)=>{
+    for(const code of codes)for(const from of [shift(E,1),'2026-11-05','2026-11-03'])r.set(url(code,from,D),answer(code,from,D));
+    funds(b).forEach((h,i)=>{h.instrument.id=880000+i;h.instrument.currency_code=i?'USD':currency;r.set(price(880000+i),{id:880000+i,prices:[...months].reverse().map((on,k)=>({id:k+1,last_traded_price:100,last_traded_on:on}))});});id=funds(b)[0].id;
+    for(const h of r.get(route('asset','2019-05-06',true)).report.holdings){h.payout_gain=0;const own=b.report.holdings.find(x=>x.id===h.id);if(own)h.instrument={...own.instrument};}
+    for(const a of accounts)for(const t of r.get(`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`).trades){const h=funds(b).find(x=>x.id===t.holding_id);if(h)t.value=h.value;}
+    for(const end of months){const rep=structuredClone(b.report);let first=true;for(const h of rep.holdings){if(String(h.portfolio.id)===String(ib.id)){h.value=first?100*close('SPY.NYSE',end):0;first=false;}else if(h.id===id)h.value=Math.round(h.value*100*moved(end))/100;}r.set(monthUrl(end),{report:rep});}
+    more(r,b);});
+  const home=await run(build('USD'),{benchmarkLines:library}),away=await run(build('EUR'),{benchmarkLines:library});
+  const raw=s=>JSON.parse(s.objects.get(s.result.original.name)),input=s=>JSON.parse(s.objects.get(s.result.input.name)),items=s=>raw(s).allocation.fundCompare.items,classes=s=>input(s).classification.assetAllocation.fundCompare.classes;
+  for(const s of [home,away])assert.deepEqual([s.result.status,s.result.code,s.shadow.compare],['CAPTURED',null,'KEPT']);
+  // The reports were being read already, one a month end: the same requests either way.
+  const asked=s=>s.calls.map(c=>c.url).filter(u=>u.startsWith(API)).sort();assert.deepEqual(asked(away),asked(home));assert.equal(away.result.requests,home.result.requests);assert.ok(months.every(end=>asked(away).includes(monthUrl(end))));
+  // Kept for that one fund only: every month end since it was bought and before the report date, in whole cents.
+  assert.equal(items(home).some(i=>Object.hasOwn(i,'monthEnds')),false);const own=items(away).filter(i=>Object.hasOwn(i,'monthEnds')),book=own[0].flows[0].cents;assert.equal(own.length,1);
+  assert.deepEqual(own[0].monthEnds,months.map(end=>[end,Math.round(book*moved(end))]));
+  // The class's line moves by exactly what the currency did, month by month; the latest point, the money put in, every other
+  // figure of the class and the other class are what they were.
+  const k=classes(away).findIndex(c=>c.name===own[0].category),was=classes(home)[k],now=classes(away)[k];
+  assert.deepEqual([now.trend.days,now.trend.netCents],[was.trend.days,was.trend.netCents]);assert.ok(now.trend.days.length>=months.length);assert.equal(now.trend.gapCents.at(-1),was.trend.gapCents.at(-1));
+  now.trend.days.forEach((day,i)=>assert.ok(Math.abs(now.trend.gapCents[i]-was.trend.gapCents[i]-(day<D?Math.round(book*moved(day))-book:0))<=1,day));
+  assert.deepEqual({...now,trend:null},{...was,trend:null});assert.deepEqual(classes(away).filter((_,i)=>i!==k),classes(home).filter((_,i)=>i!==k));
+  // The page works it out again from the same evidence.
+  createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw(away),input(away),{scopeHash:scopeSha,now:NOW});
+  // One month's report missing: none of them is used, and the line is the one the fund's own values give.
+  {const s=await run(build('EUR',r=>r.delete(monthUrl('2024-02-29'))),{benchmarkLines:library});assert.deepEqual([s.result.code,s.shadow.compare],[null,'KEPT']);assert.equal(items(s).some(i=>Object.hasOwn(i,'monthEnds')),false);assert.deepEqual(classes(s),classes(home));}
+  // The builder takes whole amounts on days in order before the report date, and refuses anything else; nothing at all is a value.
+  const at=items(away).findIndex(i=>Object.hasOwn(i,'monthEnds')),rebuild=edit=>{const a=structuredClone(raw(away).allocation);edit(a.fundCompare.items[at]);return ()=>createOfficialRatioSourceCore().build(a,{sourceSha256:'0'.repeat(64),sourceBytes:1});};
+  for(const edit of [()=>{},x=>{x.monthEnds[3][1]=0;},x=>{x.monthEnds.splice(5,7);},x=>{delete x.monthEnds;}])assert.doesNotThrow(rebuild(edit));
+  for(const edit of [x=>{x.monthEnds=[];},x=>{x.monthEnds={};},x=>{x.monthEnds=null;},x=>{x.monthEnds.reverse();},x=>{x.monthEnds.push([D,1]);},x=>{x.monthEnds[2]=[...x.monthEnds[1]];},x=>{x.monthEnds[2][1]=1.5;},x=>{x.monthEnds[2][1]=-1;},x=>{x.monthEnds[2][1]=1e15;},x=>{x.monthEnds[2].push(1);},x=>{x.monthEnds[2][0]='2020-13-01';},x=>{x.monthEnd=x.monthEnds;}])assert.throws(rebuild(edit));
+});
+
 // account-shadow-apart:v1 (owner request 2026-11-30). Synthetic figures only.
 test('accounts shown apart are read from the library alone, stay out of the sum and the measures, and never cost a window',async()=>{
   const {map,close,shift,url,answer,codes}=accountFixture(),E='2026-11-01',days=[];for(let x='2017-01-01';x<=E;x=shift(x,1))days.push(x);

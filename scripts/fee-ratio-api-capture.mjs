@@ -594,6 +594,10 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       if(state.deadlineExceeded||state.budgetExceeded||deadlineSignal.aborted)throw error;
       if(error instanceof BoundedJsonError&&shadowNote.rebalance==='BENCHMARK')shadowNote.rebalance=['HTTP','TYPE','SIZE','BODY','JSON','TIMEOUT','ABORTED','CONFIG'].includes(error.code)?error.code:'OTHER';
     }
+    // month-worth:v1 (owner request 2026-12-30) — from those same month-end reports, what each hedge or evergreen fund kept in
+    // another currency was worth in dollars that day, for the comparison further down: every month read, or none of them.
+    // Nothing more is asked for.
+    let monthWorth=new Map();
     // risk-monthly:v1 (owner request 2026-11-30) — the same report as the month-end reading, once per month end since the
     // first flow, kept only as each tracked account's own total; and from the library, what each benchmark has grown by
     // since each of those days. It only ever adds, and without the library it is not read at all.
@@ -604,16 +608,18 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         for(let y=Number(first.slice(0,4)),m=Number(first.slice(5,7));;m===12?(m=1,y++):m++){const end=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);if(end>=d)break;months.push(end);}
         if(months.length>=RATIO_RISK_BUDGET.minMonths&&months.length<=RATIO_RISK_BUDGET.maxMonths){
           shadowNote.risk='REPORT';
-          const ids=new Map(tracked.map(a=>[accounts.find(x=>x.name===a.account)?.id,a.account])),cents=new Map(tracked.map(a=>[a.account,[]]));
+          const ids=new Map(tracked.map(a=>[accounts.find(x=>x.name===a.account)?.id,a.account])),cents=new Map(tracked.map(a=>[a.account,[]])),abroad=new Map();
           if(ids.has(undefined))fail('SHAPE');
           for(let i=0;i<months.length;i+=RATIO_RISK_BUDGET.parallel){
             const batch=months.slice(i,i+RATIO_RISK_BUDGET.parallel);
             if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){shadowNote.risk='TIME';fail('SHAPE');}
             if(result.requests+batch.length>RATIO_CAPTURE_BUDGET.requests-4){shadowNote.risk='BUDGET';fail('SHAPE');}
-            for(const got of await Promise.all(batch.map(end=>get(performanceRoute('asset',end,false).replace('&end_date='+d+'&','&end_date='+end+'&'),RATIO_CAPTURE_BUDGET.reportBytes)))){
+            for(const [k,got]of (await Promise.all(batch.map(end=>get(performanceRoute('asset',end,false).replace('&end_date='+d+'&','&end_date='+end+'&'),RATIO_CAPTURE_BUDGET.reportBytes)))).entries()){
               const r=got?.report,sum=new Map([...cents.keys()].map(k=>[k,0]));
               if(!object(r)||!Array.isArray(r.holdings))fail('SHAPE');
               for(const h of r.holdings){
+                const hid=id(h?.id),own=typeof h?.value==='number'&&Number.isFinite(h.value)&&h.value>=0?Math.round(h.value*100):null,currency=h?.instrument?.currency_code;
+                if(hid&&own!==null&&own<=1e14&&['对冲基金','常青基金'].includes(h.group_name)&&typeof currency==='string'&&/^[A-Z]{3}$/.test(currency)&&currency!=='USD')abroad.set(hid,[...(abroad.get(hid)||[]),[batch[k],own]]);
                 const name=ids.get(object(h?.portfolio)?id(h.portfolio.id):null);if(!name)continue;
                 if(typeof h.value!=='number'||!Number.isFinite(h.value))fail('SHAPE');
                 sum.set(name,sum.get(name)+Math.round(h.value*100));
@@ -621,7 +627,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
               for(const [name,v]of sum){if(!Number.isSafeInteger(v))fail('SHAPE');cents.get(name).push(v);}
             }
           }
-          shadowNote.risk='LIBRARY';
+          monthWorth=abroad;shadowNote.risk='LIBRARY';
           const growth=[];
           for(const code of SHADOW_CODES){
             const ppm=[];
@@ -788,7 +794,8 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
           if(!flows.length)continue;
           flows.sort((a,b)=>a.date.localeCompare(b.date)||b.cents-a.cents);
           if(flows[0].cents<0)continue;
-          wanted.push({iid,held,flows,item:{sourceRow:held?held.sourceRow:null,category:h.group_name,account:account.name,name:held?held.name:h.instrument.name,securityCode:held?held.securityCode:h.instrument.code,to:null,payoutCents:Math.round(h.payout_gain*100),flows,prices:[]}});
+          const monthEnds=(monthWorth.get(hid)||[]).filter(x=>x[0]>=flows[0].date&&x[0]<d);
+          wanted.push({iid,held,flows,item:{sourceRow:held?held.sourceRow:null,category:h.group_name,account:account.name,name:held?held.name:h.instrument.name,securityCode:held?held.securityCode:h.instrument.code,to:null,payoutCents:Math.round(h.payout_gain*100),flows,prices:[],...(monthEnds.length?{monthEnds}:{})}});
         }
         const missing=wanted.filter(w=>!w.held&&!fundPrices.has(w.iid));
         for(let i=0;i<missing.length;i+=RATIO_SHADOW_BUDGET.parallel){

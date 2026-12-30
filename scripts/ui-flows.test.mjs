@@ -1652,12 +1652,13 @@ test("the verified manager lands on 资产配置 once, and only the manager sees
 // evergreen-redeem:v1 (owner request 2026-11-24): the owner's filed redemption requests, and from them a forecast of
 // when the cash arrives. Requests and amounts stay on the device.
 const redeemBlock = html.slice(html.indexOf("/* evergreen-redeem:v1:start */"), html.indexOf("/* evergreen-redeem:v1:end */"));
-async function redeemBox(saved = {}) {
+const arrivalBlock = html.slice(html.indexOf("/* cash-arrival:start */"), html.indexOf("/* cash-arrival:end */"));
+async function redeemBox(saved = {}, more = "") {
   const vm = await import("node:vm");
   const memory = new Map(Object.entries(saved).map(([k, v]) => [k, JSON.stringify(v)]));
   const box = { store: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } }, todayStr: () => "2026-11-24", URL };
   vm.createContext(box);
-  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + redeemBlock + "\n" + evergreenBlock + ";globalThis.r={evergreenRedeemClean,evergreenRedeems,evergreenWorkday,evergreenRedeemPlan,evergreenCashModel,evergreenCashBy,evergreenCashText,evergreenCashView,evergreenRedeemView,evergreenRedeemSave,evergreenRedeemEdit,evergreenRedeemWindow,evergreenApplyDue,evergreenApplyAhead,evergreenSettled,evergreenDeskModel,evergreenDeskView,evergreenPackBuild,evergreenLabels,evergreenTerms,evergreenRedeemAuto,evergreenPaidSales,evergreenBriefItems,evergreenBriefView};", box);
+  vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + redeemBlock + "\n" + evergreenBlock + "\n" + more + ";globalThis.r={evergreenRedeemClean,evergreenRedeems,evergreenWorkday,evergreenRedeemPlan,evergreenCashModel,evergreenCashBy,evergreenCashText,evergreenCashView,evergreenRedeemView,evergreenRedeemSave,evergreenRedeemEdit,evergreenRedeemWindow,evergreenApplyDue,evergreenApplyAhead,evergreenSettled,evergreenDeskModel,evergreenDeskView,evergreenPackBuild,evergreenLabels,evergreenTerms,evergreenRedeemAuto,evergreenPaidSales,evergreenSoldMarks,evergreenExitTags,evergreenExits,evergreenOverviewView,evergreenBriefItems,evergreenBriefView};", box);
   return { r: box.r, memory };
 }
 // fund-brief:v1 (owner request 2026-12-18): 今日要点 at the top of 基金管理, each line read off a model the page builds.
@@ -1757,6 +1758,56 @@ test("redeem-paid:v1 — a filed request is filled in as paid once a later sale 
   assert.match(view, /按 Sharesight 自动回填/); assert.match(view, /100,307|100,306/);
   // The forecast leaves it out.
   assert.equal(r.evergreenCashModel([{ key: "UBS|Fund", name: "Fund", kind: "evergreen", amount: "USD 500,000.00", label: { state: "partial" } }], { "UBS|Fund": one.list }, {}, "2026-12-16").items.length, 0);
+});
+// sold-waiting:v1 (owner request 2026-12-30): a sale Sharesight shows before its money arrived. Synthetic figures only.
+test("sold-waiting:v1 — a request whose sale is recorded and whose cash is not is marked for reading and never saved", async () => {
+  const { r } = await redeemBox(), sales = [{ trade: "2026-11-30", cents: 9800000, paid: "" }, { trade: "2026-12-31", cents: 40000, paid: "" }];
+  const auto = plain(r.evergreenRedeemAuto([{ id: "a", requested: "2026-11-01", estCents: 10000000 }, { id: "b", requested: "2026-12-01", estCents: 5000000 }, { id: "c", requested: "2027-01-05" }], sales));
+  assert.deepEqual([auto.changed, auto.sold], [false, { a: 9800000, b: 40000 }]); assert.ok(auto.list.every(x => !x.receivedOn && !Object.hasOwn(x, "sold")), "the requests themselves are as they were");
+  assert.deepEqual(plain(r.evergreenRedeemAuto([{ id: "a", requested: "2026-11-01", receivedOn: "2026-12-14" }], sales).sold), {}, "one already received waits for nothing");
+  // On the page: read off its own hidden list by account and code, set on a copy.
+  const li = (code, trade, cents) => ({ getAttribute: k => ({ "data-account": "P", "data-code": code, "data-trade": trade, "data-cents": String(cents) })[k] ?? null }), report = { querySelectorAll: () => [li("X-1", "2026-11-30", 9800000), li("X-1", "2026-12-31", 40000)] };
+  const kept = { "P|A": [{ id: "a", requested: "2026-11-01", estCents: 10000000, tailPct: 10 }, { id: "b", requested: "2026-12-01", estCents: 5000000 }], "P|B": [{ id: "z", requested: "2026-11-01" }] }, was = JSON.stringify(kept), rows = [{ key: "P|A", platform: "P", code: "X-1" }, { key: "P|B", platform: "P" }];
+  const marked = plain(r.evergreenSoldMarks(report, rows, kept)); assert.equal(JSON.stringify(kept), was, "what was handed in is not changed");
+  assert.deepEqual([marked["P|A"].map(x => x.sold), marked["P|B"]], [[9800000, 40000], kept["P|B"]]); assert.deepEqual(plain(r.evergreenSoldMarks({ querySelectorAll: () => [] }, rows, kept)), kept);
+  assert.deepEqual(plain(r.evergreenRedeemClean(marked["P|A"][0])), { id: "a", requested: "2026-11-01", estCents: 10000000, tailPct: 10 }, "saving a request drops the mark");
+  // In the forecast the first payment is sold and waiting, the holdback is not; a sale far smaller than the request is not that request's.
+  const fund = { key: "P|A", name: "A", kind: "hedge", amount: "USD 300,000.00", label: { state: "partial" }, lotList: [] }, model = plain(r.evergreenCashModel([fund], marked, { "P|A": { frequency: "monthly", noticeDays: 30, settlementDays: 30 } }, "2027-01-04"));
+  assert.deepEqual([...model.items, ...model.undated].filter(x => x.sold).map(x => [x.cents, x.est]), [[9000000, true]]); assert.equal([...model.items, ...model.undated].length, 3);
+  for (const [est, sold] of [[10000000, true], [19600000, true], [19600001, false], [4900000, true], [4899999, false]]) { const one = plain(r.evergreenCashModel([fund], { "P|A": [{ id: "a", requested: "2026-11-01", estCents: est, sold: 9800000 }] }, {}, "2027-01-04")); assert.equal(Boolean([...one.items, ...one.undated][0].sold), sold, String(est)); }
+  assert.ok(r.evergreenCashView(model, "2027-01-04", "", { open: true }).includes(" · 已卖出，等到账")); assert.ok(html.includes("const redeems=evergreenSoldMarks(report,rows,evergreenRedeems()),labels=evergreenLabels();"));
+});
+// exit-tags:v1 (owner request 2026-12-30): how much of a fund is on its way out, beside its name. Synthetic figures only.
+test("exit-tags:v1 — a fund on its way out carries one or two small labels, the asked-for part filled and the planned part dashed", async () => {
+  const { r } = await redeemBox({}, "const esc=v=>String(v??''),usd=v=>String(v);" + arrivalBlock), words = (...a) => plain(r.evergreenExitTags(...a)).map(t => (t.includes('data-state="prepare"') ? "~" : "") + t.replace(/<[^>]+>/g, ""));
+  assert.deepEqual(plain(r.evergreenExitTags({ filed: 6000 }, 10000, "partial", true)), ['<span class="exit-tag" data-state="redeeming">赎回中 60%</span>']);
+  assert.deepEqual(words({ planned: 4800 }, 10000, "prepare", true), ["~计划 48%"]);
+  assert.deepEqual(words({ filed: 1300, planned: 8700 }, 10000, "prepare", true), ["赎回中 13%", "~计划 其余"], "together all of it: the second is the rest");
+  assert.deepEqual(words({ filed: 1000, planned: 2000 }, 10000, "prepare", true), ["赎回中 10%", "~计划 20%"]);
+  assert.deepEqual([words({ filed: 9950 }, 10000, "redeeming", true), words({ planned: 10000 }, 10000, "prepare", true)], [["赎回中 全部"], ["~计划 全部"]]);
+  // Never 0% or 100% beside a part: at least 1, at most 99.
+  assert.deepEqual([words({ filed: 1 }, 100000, "partial", true), words({ filed: 9895 }, 10000, "partial", true)], [["赎回中 1%"], ["赎回中 99%"]]);
+  // An amount not known gives the word alone, and nothing is then called the rest or all.
+  assert.deepEqual([words({ filed: null }, 10000, "redeeming", true), words({ filed: null, planned: 9900 }, 10000, "prepare", true), words({ filed: 5000 }, null, "partial", true)], [["赎回中"], ["赎回中", "~计划 99%"], ["赎回中"]]);
+  // No request entered: the owner's own status says it; requests all paid or on hold: no label.
+  assert.deepEqual(["redeeming", "partial", "prepare", "hold", "watch", ""].map(s => words(undefined, 10000, s, false).join()), ["赎回中", "赎回中", "~计划", "", "", ""]); assert.deepEqual(words(undefined, 10000, "partial", true), []);
+  // From the requests to the labels: the same payments the forecast lists, a fund with nothing to say left out.
+  const fund = (name, state, amount) => ({ key: "P|" + name, name, kind: "evergreen", strategy: "基建", amount, label: { state }, lotList: [] });
+  const funds = [fund("A", "prepare", "USD 1,000.00"), fund("B", "partial", "USD 500.00"), fund("C", "hold", "USD 700.00"), fund("D", "redeeming", "USD 900.00"), fund("E", "partial", "USD 800.00")];
+  const redeems = { "P|A": [{ id: "1", requested: "2026-11-01", estCents: 13000 }, { id: "2", estCents: 87000 }], "P|B": [{ id: "3", requested: "2026-11-01", estCents: 30000 }], "P|E": [{ id: "4", requested: "2026-10-01", estCents: 30000, receivedOn: "2026-11-20" }] };
+  const exits = () => r.evergreenExits(funds, redeems, r.evergreenCashModel(funds, redeems, {}, "2026-11-24")), tags = plain(exits());
+  assert.deepEqual(Object.fromEntries(Object.entries(tags).map(([k, v]) => [k, v.map(t => t.replace(/<[^>]+>/g, ""))])), { "P|A": ["赎回中 13%", "计划 其余"], "P|B": ["赎回中 60%"], "P|D": ["赎回中"] });
+  redeems["P|A"].pop(); assert.deepEqual(plain(exits())["P|A"].map(t => t.replace(/<[^>]+>/g, "")), ["赎回中 13%"], "a request taken away takes its label with it");
+  assert.deepEqual(plain((await redeemBox()).r.evergreenExits(funds, redeems, { items: [] })), {}, "without the arrival block there are none");
+  // In 基金一览 · 收益 they stand under the fund's name and value, and the notes say what they mean only where one is shown.
+  const table = list => r.evergreenOverviewView(list, [], "常青基金", "returns", true, []), bare = table(funds), shown = table(funds.map(f => ({ ...f, exit: tags[f.key] || [] })));
+  assert.ok(shown.includes('<th scope="row">A<br><small>1,000.00</small><br><span class="exit-tag" data-state="redeeming">赎回中 13%</span><br><span class="exit-tag" data-state="prepare">计划 其余</span></th>') && shown.includes('<th scope="row">C<br><small>700.00</small></th>'));
+  assert.ok(shown.includes("<li><b>金额</b><span>基金名下面是当前市值，美元。</span></li><li><b>赎回中</b><span>已申请、钱还没到。数字是占目前市值的比例，例如「60%」是退六成，其余继续持有。</span></li><li><b>计划</b><span>还没申请（虚线框）。</span></li><li><b>全部</b>"));
+  assert.ok(!bare.includes("exit-tag") && !bare.includes("<b>赎回中</b>") && !bare.includes("<b>计划</b>") && shown.replace(/<br><span class="exit-tag"[^>]*>[^<]*<\/span>/g, "").replace(/<li><b>(赎回中|计划)<\/b><span>[^<]*<\/span><\/li>/g, "") === bare, "nothing else in the table changes");
+  const planOnly = table([{ ...funds[0], exit: ['<span class="exit-tag" data-state="prepare">计划 全部</span>'] }]); assert.ok(planOnly.includes("<b>计划</b>") && !planOnly.includes("<b>赎回中</b>"));
+  for (const tab of ["terms", "profile", "strategy", "risk"]) assert.ok(!r.evergreenOverviewView(funds.map(f => ({ ...f, exit: tags[f.key] || [] })), [], "常青基金", tab, true, []).includes("exit-tag"), tab);
+  // The dashed one is a plan and the filled one a request, in both places from one rule.
+  assert.match(html, /\.exit-tag\[data-state="prepare"\]\{background:transparent;border:1px dashed/); assert.match(html, /tags=evergreenExits\(desk,redeems,model\);/);
 });
 test("a redemption request keeps only well-formed values and stays outside the terms pack", async () => {
   const { r, memory } = await redeemBox();
@@ -2000,7 +2051,8 @@ test("a fund marked 赎回中 or 部分赎回 gets the request form in its 状�
   assert.equal(r.evergreenRedeemView(fund("redeeming"), Array.from({ length: 6 }, (_, i) => ({ id: "x" + i, requested: "2026-11-10" })), q, today).includes("data-evergreen-redeem-add"), false, "six requests a fund at most");
   // Wiring: the desk hands each fund its form and puts the forecast above the list; fields are 16px so an iPhone does not zoom.
   assert.match(html, /fund\.redeemHtml=evergreenRedeemView\(fund,redeems\[fund\.key\],terms\[fund\.key\],today,\{open:_evergreenRedeemOpen,edit:_evergreenRedeemEdit,ask:_evergreenRedeemAsk,more:_evergreenRedeemMore,filed:_evergreenRedeemFiled\}\);/);
-  assert.match(html, /const cashHtml=evergreenCashView\(evergreenCashModel\(model\.funds,redeems,terms,today\),today,_evergreenCashBy,\{open:true,tab:_evergreenCashTab,month:_evergreenCashMonth\}\);/);
+  assert.match(html, /const cash=evergreenCashModel\(model\.funds,redeems,terms,today\),exits=evergreenExits\(model\.funds,redeems,cash\);for\(const fund of model\.funds\)fund\.exit=exits\[fund\.key\]\|\|\[\];/);
+  assert.match(html, /const cashHtml=evergreenCashView\(cash,today,_evergreenCashBy,\{open:true,tab:_evergreenCashTab,month:_evergreenCashMonth\}\);/);
   // cash-section:v1 — the forecast is its own section beside the fund list; one is shown at a time and the fund list no longer carries the card.
   {const view=new Function(html.match(/const EVERGREEN_SECTIONS=[^\n]+\nfunction evergreenSectionView[\s\S]*?\n}\n/)[0]+';return evergreenSectionView')();
     const funds=view('funds','<details class="evergreen-cash" open></details>'),cash=view('cash','<details class="evergreen-cash" open></details>'),empty=view('cash',''),odd=view('zzz','x');
