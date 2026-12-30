@@ -291,6 +291,33 @@ test('the combined reports fill the return of a security held in several account
       assert.equal(JSON.stringify(p.reports[n]).includes('topCombined'),false);}
   }
 });
+test('same-code:v1 — two sold positions the provider now lists under one code no longer cost the day\'s reading',async()=>{
+  // The older one left before the trailing year began, so only the all-time reports list it.
+  const OLD=990001,NEW=990002,seen=[];
+  const twins=both=>routes((m,b)=>{
+    const host=b.report.holdings.find(h=>!FUNDS.includes(h.group_name)&&!STOCK.includes(h.group_name)),at=host.portfolio.id;
+    for(const [url,v] of m)if(url.includes('/performance?')&&url.includes('include_sales=true')){
+      const own=v.report.holdings.find(h=>h.id===host.id),sold=id=>({...structuredClone(own),id,quantity:both?1:0,value:0,total_gain:1,total_gain_percent:2.5,instrument:{...own.instrument,id,code:'TWIN',market_code:'SWX',name:'Invented twin'}});
+      v.report.holdings.push(...(url.endsWith('start_date=2019-05-06')||both?[sold(OLD),sold(NEW)]:[sold(NEW)]));seen.push(url);
+    }
+    for(const [id,day] of [[OLD,'2020-05-06'],[NEW,'2020-06-07']]){
+      m.get(`${API}/api/v3/portfolios/${at}/holdings?consolidated=false`).holdings.push({id,inception_date:day});
+      m.get(`${API}/api/v3/portfolios/${at}/trades.json?consolidated=false&end_date=${D}`).trades.push({id:id*10,holding_id:id,transaction_date:day,description_code:'BUY',state:'confirmed'});
+    }
+  });
+  const got=await run(twins(false));assert.ok(seen.length>=10);
+  assert.deepEqual([got.result.status,got.result.stage,got.result.code],['CAPTURED','COMPLETE',null]);
+  const raw=JSON.parse(got.objects.get(got.result.original.name)),prepared=JSON.parse(got.objects.get(got.result.input.name)),plain=await run(),before=JSON.parse(plain.objects.get(plain.result.original.name));
+  assert.deepEqual(Object.fromEntries(raw.performance.inceptionEvidence.members.filter(x=>x.market==='SWX').map(x=>[x.securityCode,x.startDate])),{TWIN:'2020-06-07',['TWIN ['+OLD+']']:'2020-05-06'});
+  // The publication step's own check takes it; what is held and the ranking are what they were without the two.
+  createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw,prepared,{scopeHash:scopeSha,now:NOW});
+  assert.deepEqual(raw.allocation.classification.positions,before.allocation.classification.positions);
+  assert.deepEqual(raw.performance.topHoldings.reports.map(r=>r.rows.map(x=>[x.target,x.returnPct])),before.performance.topHoldings.reports.map(r=>r.rows.map(x=>[x.target,x.returnPct])));
+  leakFree(got.result);
+  // Two still held under one code cannot be told apart: refused with the fixed code, and nothing is uploaded.
+  const refused=await run(twins(true));assert.deepEqual([refused.result.status,refused.result.stage,refused.result.code,refused.objects.size],['REFUSED','BUILD','RATIO_API_PERFORMANCE_MEMBER',0]);
+});
+
 test('a scheduled capture needs no operator plan and binds its result to the derived plan of that run',async()=>{
   const at=new Date('2026-11-11T01:00:05.000Z'),s=stub(routes()),d=dispatch();
   const env={...d.env,GITHUB_EVENT_NAME:'schedule',RATIO_PLAN:'',FEE_RATIO_AUTO_ENABLED:'true',RATIO_SCHEDULE:RATIO_SCHEDULE_CRON,FEE_REPORT_MARKETS:'NYSE,NASDAQ,LSE'};delete env.GITHUB_ACTOR_ID;
