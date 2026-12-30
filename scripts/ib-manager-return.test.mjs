@@ -530,7 +530,7 @@ test('the six classes show what the recorded redemptions would do once their mon
   assert.match(t,/到 2027-03-31 预计到账 \$250/);assert.match(t,/每笔都拖到最晚日期：\$150。/);assert.match(t,/1 笔为参考估算，之后或未计入还有 2 笔。/);assert.match(t,/另有 1 笔待处理（\$7）未排期，未计入。/);assert.match(t,/不构成买卖建议/);
   assert.match(view,/data-cash-arrival-days="90" aria-pressed="true"/);assert.doesNotMatch(view,/NaN|undefined|null|<details[^>]* open/);assert.match(box.V(box.P(rows,{items:[item('A|E1',1000,'2026-12-14',{name:'E <x>'})],undated:[]},funds,{by:'',plans:true}),[],{days:0,plans:false,open:true,list:true}),/E &lt;x>/);
   // It reads the fund page's own forecast and stores, sends and asks for nothing.
-  assert.match(block,/evergreenCashModel\(evergreenDeskModel\(list,evergreenLabels\(\),today\)\.funds,evergreenRedeems\(\),evergreenTerms\(\),today\)/);assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|setItem|XMLHttpRequest|sendBeacon/);
+  assert.match(block,/redeems=evergreenSoldMarks\(report,list,evergreenRedeems\(\)\),desk=evergreenDeskModel\(list,evergreenLabels\(\),today\)\.funds,model=evergreenCashModel\(desk,redeems,evergreenTerms\(\),today\)/);assert.doesNotMatch(block,/changeDraft|EDIT\.|saveLedger|fetch\(|ghApi|ratioCore|setItem|XMLHttpRequest|sendBeacon/);
   // Mounted only once the report is in its final form, so the card never disturbs what reads the report's own rows.
   assert.equal(box.M({querySelector:()=>({}),classList:{contains:()=>false}},[]),undefined);assert.match(html,/if\(typeof cashArrivalMount==='function'\)try\{cashArrivalMount\(report,rows\);\}catch\{\}/);
 });
@@ -553,8 +553,83 @@ test('the six-class table itself carries one line per class for every recorded p
   // Nothing recorded, or nothing with an amount: no line at all.
   assert.deepEqual(plain(box.R(box.P(rows,{items:[item('A|H1',null,'2026-12-14')],undated:[]},funds,{by:'',plans:true}))),[]);assert.deepEqual(plain(box.R(null)),[]);
   // The lines go into the latest body only, after the class's own adjusted lines, and are taken out before being put again.
-  assert.match(block,/cashArrivalRowsMount\(report,cashArrivalRows\(cashArrivalPlan\(data,model,funds,\{by:"",plans:true\}\)\)\);/);assert.match(block,/report\?\.querySelector\?\.\("\.ratio-overview-table"\)\?\.tBodies\?\.\[0\]/);
-  assert.match(block,/for\(const old of Array\.from\(body\.querySelectorAll\("tr\.ratio-arrival-row"\)\)\)old\.remove\(\);/);assert.match(block,/if\(!plan\)\{box\?\.remove\(\);cashArrivalRowsMount\(report,\[\]\);return;\}/);
+  assert.match(block,/const whole=cashArrivalPlan\(data,model,funds,\{by:"",plans:true\}\);cashArrivalRowsMount\(report,cashArrivalRows\(whole\)\);cashArrivalTabsMount\(report,whole,tags\);/);assert.match(block,/report\?\.querySelector\?\.\("\.ratio-overview-table"\)\?\.tBodies\?\.\[0\]/);
+  assert.match(block,/for\(const old of Array\.from\(body\.querySelectorAll\("tr\.ratio-arrival-row"\)\)\)old\.remove\(\);/);assert.match(block,/if\(!plan\)\{box\?\.remove\(\);cashArrivalRowsMount\(report,\[\]\);cashArrivalTabsMount\(report,null,tags\);return;\}/);
+});
+
+// exit-tabs:v1, exit-tags:v1, sold-waiting:v1 (owner request 2026-12-30). Synthetic figures only.
+const exitBox=()=>{
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),block=html.slice(html.indexOf('/* cash-arrival:start */'),html.indexOf('/* cash-arrival:end */')),box={};vm.createContext(box);
+  vm.runInContext("const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;'),usd=(v,n)=>'$'+Number(v).toFixed(n??2),evergreenCents=t=>{const m=/^USD ([\\d,]+)\\.(\\d{2})$/.exec(t);return m?Number(m[1].replaceAll(',',''))*100+Number(m[2]):null;};"+block+';globalThis.P=cashArrivalPlan;globalThis.R=cashArrivalRows;globalThis.V=cashArrivalView;globalThis.S=cashArrivalStrategies;globalThis.X=cashArrivalExits;globalThis.T=cashArrivalTabsMount;',box);
+  const rows=[['PE/VC',500000,0],['对冲基金',150000,15],['常青基金',160000,15],['股票市场',190000,60],['现金防御类',-10000,10],['主题投资',10000,0]];
+  const fund=(key,kind,strategy,cents)=>({key,name:key.slice(2),kind,strategy,cents}),funds=[fund('A|H1','hedge','多策略',20000),fund('A|H2','hedge','多策略',30000),fund('B|H3','hedge','量化',100000),fund('A|E1','evergreen','基建',60000),fund('A|E2','evergreen','地产',100000)];
+  const item=(key,cents,date,extra={})=>({key,name:key.slice(2),label:'首笔',cents,date,late:date,...extra});
+  // H1 asks for more than it is worth in two payments, one of them only planned; E1's amount is not known.
+  const forecast={items:[item('A|H1',15000,'2026-12-14'),item('A|H1',9000,'2027-02-04',{planned:true}),item('B|H3',33333,'2027-02-04'),item('A|E2',100000,'2027-03-31')],undated:[item('A|E1',null,'')]};
+  return {box,rows,funds,item,forecast,plain:v=>JSON.parse(JSON.stringify(v)),text:v=>v.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(),
+    hedge:[{name:'多策略',cents:50000},{name:'量化',cents:100000}],evergreen:[{name:'基建',cents:60000},{name:'地产',cents:100000}]};
+};
+test('each strategy of a fund class carries the line of the six-class table, and together they are that line to the cent',()=>{
+  const {box,rows,funds,item,forecast,plain,text,hedge,evergreen}=exitBox(),whole=box.P(rows,forecast,funds,{by:'',plans:true}),after=label=>whole.lines.find(l=>l.label===label).after;
+  const cents=list=>list.reduce((n,l)=>n+Math.round(Number(l.split(' ').at(-1).replaceAll(',',''))*100),0),h=plain(box.S(whole,'hedge',hedge)).map(text),e=plain(box.S(whole,'evergreen',evergreen)).map(text);
+  // The amount left in each strategy and its share of what is left of the class, in the words of the class's own line.
+  assert.deepEqual(h,['赎回全部到账后（含计划） 31.03% 300.00','赎回全部到账后（含计划） 68.97% 666.67']);assert.equal(cents(h),after('对冲基金'));
+  // A strategy nothing leaves has its line too, because its share changes; an emptied one stands at nothing; an unknown amount is not taken off.
+  assert.deepEqual(e,['赎回全部到账后（含计划） 100.00% 600.00','赎回全部到账后（含计划） 0.00% 0.00']);assert.equal(cents(e),after('常青基金'));
+  assert.ok(plain(box.R(whole)).every(l=>l.html==='<td colspan="3">'+/<span class="ratio-adjust">.*<\/span>/.exec(l.html)[0]+'</td>'));assert.match(plain(box.S(whole,'hedge',hedge))[0],/^<span class="ratio-adjust"><span>[^<]+<\/span><b>31\.03%<\/b><b>300\.00<\/b><\/span>$/);
+  // No line at all where nothing leaves the class, a strategy that pays is not on the page, or a printed amount is not read.
+  const only=box.P(rows,{items:[item('A|H1',5000,'2026-12-14')],undated:[]},funds,{by:'',plans:true});
+  for(const [plan,kind,groups]of [[only,'evergreen',evergreen],[whole,'hedge',hedge.slice(1)],[whole,'hedge',[...hedge,hedge[0]]],[whole,'hedge',[{name:'多策略',cents:null},hedge[1]]],[null,'hedge',hedge],[whole,'hedge',null]])assert.deepEqual(plain(box.S(plan,kind,groups)),[]);
+  assert.deepEqual(plain(box.S(only,'hedge',hedge)).map(text),['赎回全部到账后 31.03% 450.00','赎回全部到账后 68.97% 1,000.00']);
+  // Of each fund: what is asked for and what is only planned, never more than it is worth; not known stays not known.
+  assert.deepEqual(plain(box.X(forecast,funds)),{'A|H1':{filed:15000,planned:5000},'B|H3':{filed:33333},'A|E2':{filed:100000},'A|E1':{filed:null}});
+  assert.deepEqual(plain(box.X({items:[item('A|H1',100,'2026-12-14'),item('A|H1',null,''),item('A|Gone',5,'2026-12-14')]},funds)),{'A|H1':{filed:null}});assert.deepEqual(plain(box.X(null,funds)),{});
+});
+test('a sale already recorded has left its fund: its money joins cash and the total, and is not taken off the fund again',()=>{
+  const {box,rows,funds,item,plain,text,hedge}=exitBox(),gone={items:[item('A|H1',25000,'2026-12-14',{sold:true}),item('B|H3',10000,'2027-01-04')],undated:[]},plan=box.P(rows,gone,funds,{by:'',plans:true}),p=plain(plan);
+  // 25,000 is more than H1 is now worth, and all of it is still to come: nothing of it is taken off, and it is not held to the fund's value.
+  assert.deepEqual(p.lines.map(l=>[l.label,l.move,l.after]),[['对冲基金',-10000,140000],['常青基金',0,160000],['现金防御类',35000,25000]]);assert.deepEqual([p.moved,p.safe,p.total,p.capped],[35000,35000,1000000,[]]);
+  assert.ok(Math.abs(p.lines[0].afterPct-140000/1025000*100)<1e-9&&Math.abs(p.lines[2].afterPct-25000/1025000*100)<1e-9&&Math.abs(p.lines[0].beforePct-15)<1e-9);
+  assert.deepEqual(plain(box.S(plan,'hedge',hedge)).map(text),['赎回全部到账后 35.71% 500.00','赎回全部到账后 64.29% 900.00']);assert.deepEqual(plain(box.X(gone,funds)),{'B|H3':{filed:10000}});
+  const view=text(box.V(plan,[],{days:0,plans:true,open:true,list:true}));assert.match(view,/H1 · 首笔 对冲[^H]*· 已卖出，等到账/);assert.match(view,/已记卖出、现金还没到的，不再从基金里减，只把钱加进现金和总资产。/);assert.doesNotMatch(view,/会略微多减一次/);
+});
+test('the lines and labels go into the two fund tabs only, once however often it is redrawn, and leave names and amounts where they were',()=>{
+  const {box,rows,funds,forecast}=exitBox();
+  // A page of just the parts that are read: classes, order, text.
+  class N{
+    constructor(tag,cls='',text=''){Object.assign(this,{tagName:tag.toUpperCase(),className:cls,children:[],parentElement:null,own:text});}
+    get classList(){return {contains:c=>this.className.split(' ').includes(c)};}
+    get textContent(){return this.children.length?this.children.map(c=>c.textContent).join(''):this.own;}
+    set innerHTML(v){this.own=v.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();}
+    append(...nodes){for(const n of nodes){n.remove();n.parentElement=this;this.children.push(n);}return this;}
+    put(n,shift){n.remove();const p=this.parentElement;p.children.splice(p.children.indexOf(this)+shift,0,n);n.parentElement=p;}
+    before(n){this.put(n,0);}
+    after(n){this.put(n,1);}
+    remove(){const p=this.parentElement;if(p)p.children=p.children.filter(c=>c!==this);this.parentElement=null;}
+    insertAdjacentHTML(where,v){assert.equal(where,'beforeend');for(const m of v.matchAll(/<span class="([^"]+)"[^>]*>([^<]*)<\/span>/g))this.append(new N('span',m[1],m[2]));}
+    is(token){const [tag,...cls]=token.split('.');return (!tag||this.tagName===tag.toUpperCase())&&cls.every(c=>this.classList.contains(c));}
+    all(){return this.children.flatMap(c=>[c,...c.all()]);}
+    querySelectorAll(list){return this.all().filter(n=>list.split(',').some(one=>{const t=one.trim().split(' ');if(!n.is(t.at(-1)))return false;let up=n.parentElement;for(const x of t.slice(0,-1).reverse()){while(up&&!up.is(x))up=up.parentElement;if(!up)return false;up=up.parentElement;}return true;}));}
+    querySelector(one){return this.querySelectorAll(one)[0]||null;}
+  }
+  const li=(name,amount)=>new N('li','ratio-fund-holding').append(new N('span','ratio-fund-holding-name',name),new N('span','',amount));
+  const row=(name,amount,accounts)=>new N('div','ratio-distribution-row').append(new N('span','ratio-distribution-name',name),new N('span','ratio-distribution-amount',amount),new N('div','ratio-distribution-track'),new N('div','ratio-returns-inline','收益率'),
+    ...accounts.map(([account,...list])=>new N('section','ratio-distribution-account').append(new N('h4').append(new N('span','',account)),new N('ul').append(...list.map(x=>li(...x))))));
+  const tab=(title,...list)=>new N('section','card ratio-fund-distribution').append(new N('h2','',title),...list);
+  const hedge=tab('对冲基金',row('多策略','500.00',[['A',['H1','USD 200.00'],['H2','USD 300.00']]]),row('量化','1,000.00',[['B',['H3','USD 1,000.00']],['A',['H3','USD 1.00']]])),evergreen=tab('常青基金分布',row('基建','600.00',[['A',['E1','USD 600.00']]]),row('地产','1,000.00',[['A',['E2','USD 1,000.00']]])),other=tab('四类前五',row('多策略','500.00',[['A',['H1','USD 200.00']]]));
+  const report=new N('div','ratio-report').append(hedge,evergreen,other),before=other.textContent,mark=(state,words)=>'<span class="exit-tag" data-state="'+state+'">'+words+'</span>';
+  const tags={'A|H1':[mark('redeeming','赎回中 75%'),mark('prepare','计划 其余')],'B|H3':[mark('redeeming','赎回中 33%')],'A|E1':[mark('redeeming','赎回中')]};
+  vm.runInContext('globalThis.document={createElement:t=>make(t)};',Object.assign(box,{make:t=>new N(t)}));
+  const lines=section=>section.querySelectorAll('.ratio-exit-after').map(x=>x.textContent),labels=()=>report.querySelectorAll('.exit-tag').map(x=>x.parentElement.querySelector('.ratio-fund-holding-name').textContent+' '+x.textContent),whole=box.P(rows,forecast,funds,{by:'',plans:true});
+  for(let i=0;i<3;i++)box.T(report,whole,tags);
+  assert.deepEqual(lines(hedge),['赎回全部到账后（含计划） 31.03% 300.00','赎回全部到账后（含计划） 68.97% 666.67']);assert.deepEqual(lines(evergreen),['赎回全部到账后（含计划） 100.00% 600.00','赎回全部到账后（含计划） 0.00% 0.00']);
+  assert.ok(report.querySelectorAll('.ratio-exit-after').every(x=>{const at=x.parentElement.children;return at[at.indexOf(x)-1].classList.contains('ratio-distribution-track')&&at[at.indexOf(x)+1].classList.contains('ratio-returns-inline');}));
+  // By account and name: the fund of the same name in another account has none.
+  assert.deepEqual(labels(),['H1 赎回中 75%','H1 计划 其余','H3 赎回中 33%','E1 赎回中']);assert.equal(report.querySelectorAll('.ratio-fund-holding-label').length,3);
+  // The name's own element still says only the name, and the amount is still the second thing in the line.
+  assert.deepEqual(hedge.querySelectorAll('.ratio-fund-holding-name').map(x=>x.textContent),['H1','H2','H3','H3']);assert.deepEqual(hedge.querySelectorAll('li.ratio-fund-holding').map(x=>x.children[1].textContent),['USD 200.00','USD 300.00','USD 1,000.00','USD 1.00']);
+  // With the requests gone the lines and labels go; the third card is never touched.
+  box.T(report,null,{});assert.deepEqual([report.querySelectorAll('.ratio-exit-after').length,labels().length],[0,0]);assert.equal(other.textContent,before);box.T(report,whole,tags);assert.equal(labels().length,4);
 });
 
 test('a class below zero is left out of the bar and named, and the month-end reading has its own pair of bars',()=>{

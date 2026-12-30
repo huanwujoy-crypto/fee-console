@@ -475,13 +475,14 @@ export function createOfficialRatioSourceCore(){
       const rowOf=new Map(positions.map(r=>[r.sourceRow,r])),used=new Set(),built=[];
       for(const it of F.items){
         const held=it?.sourceRow!==null;
-        if(!exact(it,['sourceRow','category','account','name','securityCode','to','payoutCents','flows','prices'])||!CLASSES.includes(it.category)||!raw.accounts.includes(it.account)||!text(it.name)||it.name.length>300||!text(it.securityCode)||it.securityCode.length>300||!date(it.to)||it.to>c.asOf
+        if(!exact(it,['sourceRow','category','account','name','securityCode','to','payoutCents','flows','prices',...(Object.hasOwn(it||{},'monthEnds')?['monthEnds']:[])])||!CLASSES.includes(it.category)||!raw.accounts.includes(it.account)||!text(it.name)||it.name.length>300||!text(it.securityCode)||it.securityCode.length>300||!date(it.to)||it.to>c.asOf
           ||!Number.isSafeInteger(it.payoutCents)||Math.abs(it.payoutCents)>1e14||!Array.isArray(it.flows)||it.flows.length<1||it.flows.length>500||!Array.isArray(it.prices)||it.prices.length>400)fail();
         if(held){const r=rowOf.get(it.sourceRow);if(!r||used.has(it.sourceRow)||r.sharesightCategory!==it.category||r.account!==it.account)fail();used.add(it.sourceRow);}
         for(const [i,f]of it.flows.entries())if(!exact(f,['date','cents'])||!date(f.date)||f.date>it.to||i>0&&f.date<it.flows[i-1].date||!Number.isSafeInteger(f.cents)||f.cents===0||Math.abs(f.cents)>1e14||!known(f.date))fail();
         if(it.flows[0].cents<0||!known(next(it.to)))fail();
         for(const [i,p]of it.prices.entries())if(!Array.isArray(p)||p.length!==2||!date(p[0])||p[0]>c.asOf||i>0&&p[0]<=it.prices[i-1][0]||typeof p[1]!=='number'||!Number.isFinite(p[1])||p[1]<=0||p[1]>1e12)fail();
-        const x={category:it.category,flows:it.flows,to:it.to,prices:it.prices,payoutCents:it.payoutCents,bookCents:held?cents(rowOf.get(it.sourceRow).valueUSD):0,endCents:(held?cents(rowOf.get(it.sourceRow).valueUSD):0)+it.payoutCents,put:it.flows.reduce((n,f)=>n+Math.max(0,f.cents),0)},r=rates([x]),b=beta(it.prices),k=priceRisk(it.prices,it.flows[0].date);
+        if(Object.hasOwn(it,'monthEnds')&&(!Array.isArray(it.monthEnds)||it.monthEnds.length<1||it.monthEnds.length>400||it.monthEnds.some((p,i,list)=>!Array.isArray(p)||p.length!==2||!date(p[0])||p[0]>=c.asOf||i>0&&p[0]<=list[i-1][0]||!Number.isSafeInteger(p[1])||p[1]<0||p[1]>1e14)))fail();
+        const x={category:it.category,flows:it.flows,to:it.to,prices:it.prices,monthEnds:new Map(it.monthEnds||[]),payoutCents:it.payoutCents,bookCents:held?cents(rowOf.get(it.sourceRow).valueUSD):0,endCents:(held?cents(rowOf.get(it.sourceRow).valueUSD):0)+it.payoutCents,put:it.flows.reduce((n,f)=>n+Math.max(0,f.cents),0)},r=rates([x]),b=beta(it.prices),k=priceRisk(it.prices,it.flows[0].date);
         if(!Number.isSafeInteger(x.endCents))fail();
         // sold-gap:v1 (owner request 2026-12-08) — a sold fund's money beside the same buys and sells of the benchmark, up to
         // the day it was sold: what went in, what came back, and how much more or less that was than the benchmark's side.
@@ -527,7 +528,9 @@ export function createOfficialRatioSourceCore(){
             // little: a fee on the way in, another day's price on the way out. The miss is leaned on every purchase and every
             // sale alike. Put on the history as a whole, what is left after a large sale moved every month before it.
             const side=(day,s)=>x.flows.reduce((n,f)=>f.date<=day&&f.cents*s>0?n+f.cents*s*nav(day)/nav(f.date):n,0),into=x.held?side(x.to,1):0,out=x.held?side(x.to,-1):0,miss=into>0?(into-out-x.bookCents)/(into+out):0,lean=miss>-1&&miss<0.5?miss:0;
-            return {x,worth:day=>side(day,1)*(1-lean)-side(day,-1)*(1+lean)};
+            // month-worth:v1 (owner request 2026-12-30) — a fund kept in another currency also moves with that currency, which its
+            // own values do not show. At a past month end it stands at the amount reported for that very day, where there is one.
+            return {x,worth:day=>x.monthEnds.get(day)??side(day,1)*(1-lean)-side(day,-1)*(1+lean)};
           });
           const first=mine.map(x=>x.flows[0].date).sort()[0],marks=new Map();
           for(const x of mine)for(const [day]of x.prices)if(day>=first&&known(next(day))&&!(marks.get(day.slice(0,7))>=day))marks.set(day.slice(0,7),day);
