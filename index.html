@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.177">
+<meta name="fee-console-build" content="4.10.178">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -260,6 +260,11 @@ label.f{display:block;font-size:12px;color:var(--ink-2);margin-bottom:4px}
 .res .line{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:14px;font-variant-numeric:tabular-nums}
 .res .line.tot{border-top:1px solid var(--axis);margin-top:4px;padding-top:8px;font-weight:600}
 .res .line span:first-child{color:var(--ink-2);text-align:left}
+/* paid-list:v1 (owner request 2026-12-30) — the paid line opens into its payments. It is as tall as its neighbours; only its tap area is larger. */
+.res .bal-paid>summary{cursor:pointer;list-style:none;padding:11px 0;margin:-6px 0}.bal-paid>summary::-webkit-details-marker{display:none}
+.bal-paid>summary em{font-style:normal;color:var(--series-1);margin-left:6px;white-space:nowrap}.bal-paid>summary em::after{content:"›";display:inline-block;margin-left:4px;transition:transform .15s}.bal-paid[open]>summary em::after{transform:rotate(90deg)}
+.bal-paid>ol{list-style:none;margin:2px 0 8px;padding:0 0 0 10px;border-left:2px solid var(--grid)}.bal-paid li{padding:8px 0}.bal-paid li+li{border-top:1px solid var(--grid)}.bal-paid .fee-amt{font-size:14px}.bal-paid .fee-note{font-size:12px;line-height:1.5}
+.bal-wait{margin:4px 0 0;font-size:12px;color:var(--series-2)}
 .badge{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--chip);color:var(--ink-2);border:1px solid var(--border);white-space:nowrap}
 .badge.est{background:rgba(250,178,25,.16);color:var(--ink-1);border-color:rgba(250,178,25,.55)}
 .badge.hwm{background:rgba(235,104,52,.14);border-color:rgba(235,104,52,.45)}
@@ -1230,7 +1235,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.177";
+const UI_VERSION_LABEL=" · v4.10.178";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -7885,7 +7890,7 @@ async function render(){
   // An in-flight read has no trusted fee values, but is not a failed validation.
   if(source.state==="loading"){feeView.state="loading";feeView.message="正在读取并核验…";}
   if(source.state==="verified"&&!sourceMatches(source)){invalidateReceiptSource();return;}
-  const st=receiptState(feeView),B=receiptBalance(feeView),G=health(feeView,st);st.ibManager=ibView;st.ibDrawdown=ibDrawdown;
+  const st=receiptState(feeView),B=receiptBalance(feeView),G=health(feeView,st),paidList=paidListRead(feeView,B,fundProfile?.profile);st.ibManager=ibView;st.ibDrawdown=ibDrawdown;
   document.querySelectorAll(".mgr").forEach(e=>e.style.display=isMgr()?"":"none");
   const fundDocsCard=document.getElementById("fundDocsCard");if(fundDocsCard)fundDocsCard.style.display=documentsAuthorized?"":"none";if(!documentsAuthorized)clearFundDocumentPlaintext();
   syncRatioNavigation();
@@ -7897,7 +7902,7 @@ async function render(){
   {const settling=isMgr()&&!ratioAuthorized()&&(!_navigationReady||source.state==="loading"),appName=ratioAuthorized()?"资产管理":"投资管理费",appTitle=document.getElementById("appTitle");if(!settling){if(appTitle)appTitle.textContent=appName;if(document.title==="资产管理"||document.title==="投资管理费")document.title=appName;}}
   // The report card waits for a verified source: a read in flight is not a report awaiting an update.
   if(source.state==="verified")renderReportPublication(reportView);else{const reportBox=document.getElementById("reportPublicationBox");if(reportBox)reportBox.hidden=true;}
-  renderKPIs(feeView,st,B,G);renderChart1(feeView,st);renderChart2(feeView,st);renderChart3(feeView,st);renderMonths(feeView,st);renderBal(feeView,st,B,G);renderBalForecast(feeView,st,B,G);renderRiskDesk(st,feeView);renderDayBrief();if(isMgr()){renderFees(feeView,st,B,G);renderSettings();renderFlows();}
+  renderKPIs(feeView,st,B,G);renderChart1(feeView,st);renderChart2(feeView,st);renderChart3(feeView,st);renderMonths(feeView,st);renderBal(feeView,st,B,G,paidList);renderBalForecast(feeView,st,B,G,paidList);renderRiskDesk(st,feeView);renderDayBrief();if(isMgr()){renderFees(feeView,st,B,G);renderSettings();renderFlows();}
   renderGiftRegistryStatus(documentsAuthorized,feeView.state==='verified',feeView.asOf);
   renderRatioManagement();renderInvestors(fundProfile,feeView);renderInvestorFundArchive(fundProfile,fundArchive);if(documentsAuthorized)renderFundDocuments(fundDocuments);renderSetup();renderA2hs();renderLedgerControls();renderStyleRegistryDiagnostic(documentsAuthorized);
 }
@@ -8424,13 +8429,46 @@ function renderMonths(feeView,st){
     <div class="month-totals" aria-live="polite"><span>毛收益<b class="${sgn(r.pnl)}">${usd(r.pnl,0)}</b></span><span>费用<b>${usd(r.fees,0)}</b></span><span>净收益<b class="${sgn(net)}">${usd(net,0)}</b></span></div>${feeView.status.provisional?`<div class="small" style="margin:0 0 6px">本回执含暂估数据，费用非最终结算。${feeView.status.provisionalCodes?.includes("owner-estimated-cash-date")?"现金记账日采用用户推定，待正式结单／Fund Records 核对。":""}${feeView.status.provisionalCodes?.includes("owner-notification-cash-date")?"按用户选择的到账通知日记账；券商实际入账日待核。扣减栏含预扣税及代收费，属于投资跟踪口径。":""}</div>`:""}
     ${monthlyReturnsTable(model,st.ibManager)}<details class="month-detail" id="monthCalculation" data-ym="${r.ym}"${open?" open":""}><summary>计算及组成 <span class="month-summary">${r.from} → ${r.to}</span></summary><div class="month-body"><div class="month-grid"><span>期初 <b>${usd(r.openT,0)}</b></span><span>期末 <b>${usd(r.closeT,0)}</b></span><span>外部资金流 <b>${usd(r.flowT,0)}</b></span><span>日均管理费基数 <b>${usd(r.averageFeeBase,0)}</b></span><span>管理费 <b>${usd(r.mgmt)}</b></span><span>Carry <b>${usd(r.carry)}</b></span><span>管理方 TWR <b>${pct(r.rG,1)}</b></span><span>出资方 Dietz <b>${pct(r.rD,1)}</b></span>${st.bench.map(b=>`<span class="wide">${esc(b.name)}（${r.from} → ${r.to}） <b>${pct(r.rB&&r.rB[b.k],1)}</b></span>`).join("")}${monthVerifiedClosures.length?`<span class="wide">基准已核验休市 <b>${monthVerifiedClosures.join("、")}</b></span>`:""}</div></div></details>`;
 }
-function renderBal(feeView,st,B,G){
+/* paid-list:start */
+// paid-list:v1 (owner request 2026-12-30) — the payments behind the one "paid" figure, newest first. Display only: the verified
+// statement stays the only source of that figure, and a payment dated after it is named as waiting. 设置 reads its rows the same way.
+const feePaidLater=(f,asOf)=>String(f?.date||"")>asOf;
+const feePaidUsd=(f,rates)=>{const ccy=String(f?.ccy||"").toUpperCase(),amount=Number(f?.amount),fx=f?.fx!==undefined&&String(f.fx).trim()!==""?Number(f.fx):ccy==="USD"?1:Number(rates?.[ccy]);return Number.isFinite(amount)&&fx>0?amount*fx:null;};
+const feePaidShown=f=>f.amount===undefined||f.amount===null||f.amount===""||!Number.isFinite(Number(f.amount))?"—":String(f.ccy||"USD").toUpperCase()==="USD"?usd(Number(f.amount),2):esc(String(f.ccy))+" "+fmt(Number(f.amount),2);
+function paidListModel(input){
+  const {fees,asOf,rates,investors,transfers}=input||{};
+  if(!Array.isArray(fees)||!fees.length||!/^\d{4}-\d{2}-\d{2}$/.test(String(asOf||"")))return null;
+  const name=id=>(investors||[]).find(i=>i.id===id)?.name||id;
+  const rows=fees.map((f,at)=>{const t=(transfers||[]).find(t=>t.paymentId===f.id);
+    return {at,date:String(f.date||""),shown:feePaidShown(f),usd:feePaidUsd(f,rates),wait:feePaidLater(f,asOf),note:String(f.note||""),shares:t?{from:name(t.fromInvestorId),to:name(t.toInvestorId),count:t.transferredShares}:null};
+  }).sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at);
+  const waiting=rows.filter(r=>r.wait).map(r=>({date:r.date,usd:r.usd}));
+  return {rows,waiting,waitingUsd:waiting.every(w=>w.usd!==null)?waiting.reduce((n,w)=>n+w.usd,0):null};
+}
+function paidListView(m,paid,open){
+  const line=`<span>减：已付款${m?" <em>明细</em>":""}</span><span>−${usd(paid)}</span>`;
+  if(!m)return `<div class="line">${line}</div>`;
+  return `<details class="bal-paid" id="balPaid"${open?" open":""}><summary class="line">${line}</summary><ol>${m.rows.map(r=>`<li><div class="fee-top"><span class="fee-date">${esc(r.date||"未填日期")}</span><span class="fee-tag${r.wait?" wait":""}">${r.wait?"待计入":"已计入"}</span><b class="fee-amt">${r.shown}</b></div>${r.note?`<div class="fee-note">${esc(r.note)}</div>`:""}${r.shares?`<div class="fee-note">补偿份额：${esc(r.shares.from)} 转 ${fmt(r.shares.count,0)} 股给 ${esc(r.shares.to)}</div>`:""}</li>`).join("")}</ol></details>`;
+}
+function paidWaitView(m){
+  return m?.waiting.length?`<p class="bal-wait">另有 ${m.waiting.length} 笔${m.waitingUsd===null?"":" "+usd(m.waitingUsd)+" "}待计入，下次更新后扣减</p>`:"";
+}
+/* paid-list:end */
+// The names and the shares are the checked fund profile's own, a corrected transfer price included.
+function paidListRead(feeView,B,profile){
+  if(feeView.state!=="verified"||!B)return null;
+  const checked=profile?fundInvestorCore.validateProfile(profile):null;
+  return paidListModel({fees:DB.fees,asOf:feeView.asOf,rates:DB.settings?.fx,investors:profile?.investors,transfers:checked?.ok?checked.effectiveTransfers:[]});
+}
+let _paidOpen=false;
+function renderBal(feeView,st,B,G,paid){
   G=G||{hold:false,holdReasons:[]};
+  const list=document.getElementById("balPaid");if(list)_paidOpen=list.open===true;
   if(feeView.state!=="verified"||!B){document.getElementById("balBox").innerHTML=`<div class="receipt-pending">${feeView.message}</div>`;return;}
   document.getElementById("balBox").innerHTML=`
     <div class="line"><span>累计管理费（${B.n} 个月）</span><span>${usd(B.mgmt)}</span></div>    <div class="line"><span>累计 Carry</span><span>${usd(B.carry)}</span></div>
-    <div class="line"><span>减：已付款</span><span>−${usd(B.paid)}</span></div>
-    <div class="line tot"><span>应付费用</span><span class="${G.hold?'hold':(B.due>0?'':'pos')}">${G.hold?"暂不可用":usd(B.due)}</span></div>`;}
+    ${paidListView(paid,B.paid,_paidOpen)}
+    <div class="line tot"><span>应付费用</span><span class="${G.hold?'hold':(B.due>0?'':'pos')}">${G.hold?"暂不可用":usd(B.due)}</span></div>${paidWaitView(paid)}`;}
 /* pe-exit:start */
 // pe-exit:v1 (owner request 2026-11-27) — where money leaving PE/VC would go under the owner's own reference targets.
 // Rule: every class below its target takes a share in proportion to how far below it is; a class at or above its
@@ -8637,14 +8675,16 @@ if(typeof document!=="undefined"&&typeof document.addEventListener==="function")
 function payableForecastModel(input,move){
   const f=input||{},ok=v=>Number.isFinite(v);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(f.asOf||""))||![f.nav,f.due,f.cum,f.hwm].every(ok)||!(f.nav>0)||!(f.mgmtRate>=0)||!(f.carryRate>=0))return null;
-  const [y,mo,d]=f.asOf.split("-").map(Number),last=new Date(Date.UTC(y,mo,0)).getUTCDate(),days=Math.max(0,last-d);
+  const [y,mo,d]=f.asOf.split("-").map(Number),last=new Date(Date.UTC(y,mo,0)).getUTCDate(),days=Math.max(0,last-d),monthEnd=f.asOf.slice(0,8)+String(last).padStart(2,"0");
   const x=Math.min(.2,Math.max(-.2,ok(move)?move:0)),share=ok(f.baseShare)?Math.min(1,Math.max(0,f.baseShare)):1;
   const pnl=f.nav*x,mgmt=days*f.nav*share*(1+x/2)*f.mgmtRate/365,base=ok(f.hwmBefore)?f.hwmBefore:f.hwm,carry=(Math.max(0,f.cum+pnl-base)-Math.max(0,f.cum-base))*f.carryRate;
-  return {asOf:f.asOf,monthEnd:f.asOf.slice(0,8)+String(last).padStart(2,"0"),days,move:x,pnl,mgmt,carry,carryRate:f.carryRate,short:Math.max(0,base-f.cum-pnl),dueNow:f.due,dueEnd:f.due+mgmt+carry};
+  // paid-list:v1 — a payment already made this month but not yet in the statement is taken off; one of the next month is not.
+  const waiting=(Array.isArray(f.waiting)?f.waiting:[]).filter(w=>w.date<=monthEnd&&ok(w.usd)).reduce((n,w)=>n+w.usd,0);
+  return {asOf:f.asOf,monthEnd,days,move:x,pnl,mgmt,carry,carryRate:f.carryRate,short:Math.max(0,base-f.cum-pnl),waiting,dueNow:f.due,dueEnd:f.due+mgmt+carry-waiting};
 }
 function payableForecastOutput(m){
   const carry=m.carry>0?`<div class="line"><span>新增 Carry（按 ${+(m.carryRate*100).toFixed(2)}%）</span><span>${usd(m.carry,0)}</span></div>`:m.carry<0?`<div class="line"><span>本月 Carry 减少</span><span>−${usd(-m.carry,0)}</span></div>`:`<div class="line"><span>新增 Carry</span><span>无（距起算线还差 ${usd(m.short,0)}）</span></div>`;
-  return `<div class="res"><div class="line"><span>剩余 ${m.days} 天管理费</span><span>${usd(m.mgmt,0)}</span></div>${carry}<div class="line tot"><span>${esc(m.monthEnd)} 应付约</span><span>${usd(m.dueEnd,0)}</span></div></div>`;
+  return `<div class="res"><div class="line"><span>剩余 ${m.days} 天管理费</span><span>${usd(m.mgmt,0)}</span></div>${carry}${m.waiting>0?`<div class="line"><span>减：待计入的付款</span><span>−${usd(m.waiting,0)}</span></div>`:""}<div class="line tot"><span>${esc(m.monthEnd)} 应付约</span><span>${usd(m.dueEnd,0)}</span></div></div>`;
 }
 function payableForecastView(m){
   if(!m)return "";
@@ -8653,14 +8693,14 @@ function payableForecastView(m){
 <div class="risk-ctl"><label for="balMove">到月底组合涨跌</label><output id="balMoveLabel" for="balMove">${pct>0?"+":""}${pct}%</output></div>
 <input class="risk-range" id="balMove" type="range" min="-20" max="20" step="1" value="${pct}" aria-label="到月底组合涨跌（百分比）">
 <div id="balForecastOut" aria-live="polite">${payableForecastOutput(m)}</div>
-<p class="hint">方向性估算：假设从 ${esc(m.asOf)} 到月底净资产匀速变动、期间没有出入金和付款。实际以每日结算为准。</p>`;
+<p class="hint">方向性估算：假设从 ${esc(m.asOf)} 到月底净资产匀速变动、期间没有出入金和${m.waiting>0?"新的":""}付款。实际以每日结算为准。</p>`;
 }
 /* payable-forecast:end */
 let _balForecast=null,_balMove=0;
-function renderBalForecast(feeView,st,B,G){
+function renderBalForecast(feeView,st,B,G,paid){
   const box=document.getElementById("balForecast");if(!box)return;
   const live=st?.live,mid=live?(live.openT+live.closeT)/2:0;
-  _balForecast=feeView?.state==="verified"&&B&&!G?.hold&&st?.hwm!=null?{asOf:feeView.asOf,nav:st.nav,due:B.due,cum:st.cum,hwm:st.hwm,hwmBefore:live?live.hwmBefore:st.hwm,mgmtRate:feeView.managementRatePpm/1000000,carryRate:feeView.carryRatePpm/1000000,baseShare:mid>0?live.averageFeeBase/mid:1}:null;
+  _balForecast=feeView?.state==="verified"&&B&&!G?.hold&&st?.hwm!=null?{asOf:feeView.asOf,nav:st.nav,due:B.due,cum:st.cum,hwm:st.hwm,hwmBefore:live?live.hwmBefore:st.hwm,mgmtRate:feeView.managementRatePpm/1000000,carryRate:feeView.carryRatePpm/1000000,baseShare:mid>0?live.averageFeeBase/mid:1,waiting:paid?.waiting||[]}:null;
   const m=payableForecastModel(_balForecast,_balMove);
   if(!m){box.innerHTML="";return;}
   if(box.dataset.asOf===m.asOf&&box.contains?.(document.activeElement))return;
@@ -8775,10 +8815,8 @@ function renderFees(feeView,st,B,G){
   G=G||{hold:false,holdReasons:[]};
   const t=document.getElementById("tblFee");
   const ordered=[...DB.fees].sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))),latest=ordered.at(-1),
-    verified=feeView.state==="verified"&&!!B,later=f=>verified&&String(f.date||"")>feeView.asOf,waiting=ordered.filter(later),
-    inUsd=f=>{const ccy=String(f.ccy||"").toUpperCase(),amount=Number(f.amount),fx=f.fx!==undefined&&String(f.fx).trim()!==""?Number(f.fx):ccy==="USD"?1:Number(DB.settings?.fx?.[ccy]);return Number.isFinite(amount)&&fx>0?amount*fx:null;},
-    waitingUsd=waiting.map(inUsd),waitingText=waiting.length+" 笔"+(waitingUsd.every(v=>v!==null)?" · "+usd(waitingUsd.reduce((a,b)=>a+b,0),2):""),
-    shown=f=>f.amount===undefined||f.amount===null||f.amount===""||!Number.isFinite(Number(f.amount))?"—":String(f.ccy||"USD").toUpperCase()==="USD"?usd(Number(f.amount),2):esc(String(f.ccy))+" "+fmt(Number(f.amount),2);
+    verified=feeView.state==="verified"&&!!B,later=f=>verified&&feePaidLater(f,feeView.asOf),waiting=ordered.filter(later),
+    waitingUsd=waiting.map(f=>feePaidUsd(f,DB.settings?.fx)),waitingText=waiting.length+" 笔"+(waitingUsd.every(v=>v!==null)?" · "+usd(waitingUsd.reduce((a,b)=>a+b,0),2):""),shown=feePaidShown;
   t.innerHTML=(DB.fees.length?DB.fees.map(f=>`<div class="feeCard">
     <div class="fee-read"><div class="fee-top"><span class="fee-date">${esc(f.date||"未填日期")}</span><b class="fee-amt">${shown(f)}</b>${verified?`<span class="fee-tag${later(f)?" wait":""}">${later(f)?"待计入":"已计入"}</span>`:""}</div>${f.note?`<div class="fee-note">${esc(f.note)}</div>`:""}</div>
     <div class="fr"><input type="date" data-fee="${f.id}" data-k="date" value="${f.date||''}" style="flex:1 1 150px">
