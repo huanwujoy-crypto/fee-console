@@ -52,6 +52,26 @@ export function createApiPerformanceCore(){
     // list carries the provider's own return for one security held in several accounts. Both or neither.
     const COMBINED='topCombined',withCombined=PERIODS.some(p=>Object.hasOwn(capture.reports||{},COMBINED+'.'+p));
     if(!exact(capture.reports,[...GROUPS,...(withCombined?[COMBINED]:[])].flatMap(g=>PERIODS.map(p=>g+'.'+p))))fail('REPORT');
+    // same-code:v1 (2026-12-30) — the provider can rename a listing, and two positions of one account then stand under one
+    // market and code: two currency lines of one product, for example. They are still two positions, each with its own row
+    // and dates, so each keeps a name of its own here. The one still held, else the one opened last, keeps the code as it
+    // is; a sold one adds its holding number. Names are settled over all the reports at once, because a window may list
+    // only one of the two. Two that are both still held could not be told apart on the page and are refused as before.
+    const listed=new Map(),alias=new Map(),shared=new Set();
+    for(const entry of Object.values(capture.reports))for(const h of Array.isArray(entry?.report?.holdings)?entry.report.holdings:[]){
+      const pid=object(h?.portfolio)?id(h.portfolio.id):null,hid=object(h)?id(h.id):null;
+      if(!pid||!hid||!text(h.instrument?.code)||!text(h.instrument?.market_code))continue;
+      const k=JSON.stringify([pid,h.instrument.market_code,h.instrument.code]),same=listed.get(k)||{pid,security:h.instrument.market_code+'|'+h.instrument.code,held:new Map()};
+      // Only a quantity of exactly zero is a sold position; an unknown quantity counts as held.
+      same.held.set(hid,same.held.get(hid)===true||h.quantity!==0);listed.set(k,same);
+    }
+    for(const {pid,security,held} of listed.values())if(held.size>1){
+      const now=[...held].filter(([,yes])=>yes).map(([hid])=>hid);
+      if(now.length>1)fail('MEMBER');
+      const keep=now[0]??[...held.keys()].sort((a,b)=>Number(b)-Number(a))[0];
+      for(const hid of held.keys())if(hid!==keep)alias.set(pid+'|'+hid,' ['+hid+']');
+      shared.add(security);
+    }
     const parsed={};
     for(const g of [...GROUPS,...(withCombined?[COMBINED]:[])])for(const p of PERIODS){
       const slot=g+'.'+p,entry=capture.reports[slot];
@@ -63,7 +83,7 @@ export function createApiPerformanceCore(){
       r.holdings.forEach((h,i)=>{
         const pid=object(h?.portfolio)?id(h.portfolio.id):null,hid=object(h)?id(h.id):null;
         if(!pid||!hid||!accountName.has(pid)||h.limited!==false||!text(h.instrument?.code)||!text(h.instrument?.market_code)||!text(h.instrument?.name)||!text(h.group_name))fail('MEMBER');
-        const m={account:accountName.get(pid),market:h.instrument.market_code,securityCode:h.instrument.code};
+        const m={account:accountName.get(pid),market:h.instrument.market_code,securityCode:h.instrument.code+(alias.get(pid+'|'+hid)||'')};
         if(members.has(key(m)))fail('MEMBER');
         members.set(key(m),{member:m,listingKey:pid+'|'+hid,row:i+1,name:h.instrument.name,returnPct:h.total_gain_percent});
         groupsOf.set(h.group_name,[...(groupsOf.get(h.group_name)||[]),key(m)]);
@@ -218,12 +238,13 @@ export function createApiPerformanceCore(){
           // No such sub-total. One security: the provider's own combined row for it, when the combined
           // reading is in use. It must be the only such row, name every account that holds it now, and cover exactly
           // the positions (sold ones included) the same report lists for that security in those accounts.
+          // A code two positions of one account share says nothing of which of them the row covers, so it is not used.
           const joined=combinedOf[period];
           if(joined&&instruments.size===1){
             const security=[...instruments][0],found=joined.rows.get(security)||[],now=target.members.map(m=>joined.pidOf.get(m.account));
             const keys=[...joined.source.members].filter(([,e])=>e.member.market+'|'+e.member.securityCode===security).map(([k])=>k);
             const holders=new Set(keys.map(k=>joined.source.members.get(k).listingKey.split('|')[0]));
-            if(found.length===1&&finite(found[0].returnPct)&&now.every(x=>found[0].pids.has(x))&&sameSet(holders,found[0].pids)&&want.every(k=>keys.includes(k))){
+            if(found.length===1&&!shared.has(security)&&finite(found[0].returnPct)&&now.every(x=>found[0].pids.has(x))&&sameSet(holders,found[0].pids)&&want.every(k=>keys.includes(k))){
               const ev=evidence(joined.source,keys);
               rows.push({target:ref,memberEvidence:ev,sourceSheet:'report.combined_holdings',sourceRow:found[0].row,returnPct:found[0].returnPct,unit:unitOf(joined.source.r,period,ev.map(e=>({account:e.account,market:e.market,securityCode:e.securityCode}))),termEvidence:{type:'unknown'},sourceFileId:joined.source.source.apiReportId});continue;
             }

@@ -208,6 +208,61 @@ test('anything that does not fit exactly is refused with a fixed code',()=>{
   assert.equal(new Set(core.CODES).size,core.CODES.length);
 });
 
+test('same-code:v1 — two positions of one account under one code stay two, each with its own dates, whichever window lists them',()=>{
+  // THEME is row 13: each twin sits in the same account and the same groups. [holding number, quantity, first buy, only in the all-time window]
+  const HOST=13,twins=list=>c=>{for(const [n,quantity,first,past=false] of list){
+    each(c,(r,k)=>{if(!past||k.endsWith('.all'))r.holdings.push({...structuredClone(r.holdings[HOST]),id:n,quantity,total_gain_percent:-n/1000,instrument:{code:'TWIN',market_code:'SWX',name:'Invented twin'}});});
+    if(!c.holdings.rows.some(x=>x.holding.id===n)){c.holdings.rows.push({portfolioId:pid(POSITIONS[HOST]),holding:{id:n,inception_date:first}});c.trades.rows.push({portfolioId:pid(POSITIONS[HOST]),trade:{holding_id:n,transaction_date:first,description_code:'BUY',state:'confirmed'}});}
+  }};
+  const plain=build(),viewer=createAggregateReturnsCore(),dated=p=>Object.fromEntries(p.inceptionEvidence.members.filter(m=>m.securityCode.startsWith('TWIN')).map(m=>[m.securityCode,m.startDate]));
+  const inTheme=(p,period)=>rowOf(p,period,'主题投资').members.map(m=>m.securityCode).sort();
+  const OLD=[5001,0,'2025-08-01',true],NEW=[5002,0,'2025-09-01'];
+  for(const list of [[OLD,NEW],[NEW,OLD]]){
+    // Both sold, the older one before the trailing year began: the one opened last keeps the code, in both windows.
+    const p=build(twins(list));
+    assert.deepEqual(dated(p),{TWIN:'2025-09-01','TWIN [5001]':'2025-08-01'});
+    assert.deepEqual([inTheme(p,'all'),inTheme(p,'oneYear')],[['THEME','TWIN','TWIN [5001]'],['THEME','TWIN']]);
+    // The provider's own figures are taken as they stand; only who is counted in them grows by the two.
+    for(const [n,extra] of [[0,2],[1,1]])for(const [i,x] of p.reports[n].rows.entries()){
+      const before=plain.reports[n].rows[i];assert.deepEqual([x.scope,x.returnPct,x.sourceRow],[before.scope,before.returnPct,before.sourceRow]);
+      assert.equal(x.members.length-before.members.length,['主题投资','All Together','二级市场'].includes(x.scope.name)?extra:0,x.scope.name);
+    }
+    assert.deepEqual(p.holdingReturns,plain.holdingReturns);
+    const view=viewer.build(p,{expectedAccounts:p.accounts,expectedAsOf:ASOF});
+    assert.equal(view.items.find(x=>x.scope.name==='主题投资').periods.all.memberCount,3);
+  }
+  // One still held keeps the code whatever its number; the sold one takes the longer name.
+  assert.deepEqual(dated(build(twins([[5001,3,'2025-08-01'],NEW]))),{TWIN:'2025-08-01','TWIN [5002]':'2025-09-01'});
+  assert.deepEqual(dated(build(twins([OLD,[5002,3,'2025-09-01']]))),{TWIN:'2025-09-01','TWIN [5001]':'2025-08-01'});
+  // Three of them, and numbers of different lengths: the last opened is the largest number, not the last in the alphabet.
+  assert.deepEqual(dated(build(twins([[999,0,'2025-07-01'],OLD,NEW]))),{TWIN:'2025-09-01','TWIN [5001]':'2025-08-01','TWIN [999]':'2025-07-01'});
+  // Two still held, a quantity that is not known, or one position listed twice: refused as before.
+  for(const list of [[[5001,3,'2025-08-01'],[5002,3,'2025-09-01']],[[5001,null,'2025-08-01'],[5002,3,'2025-09-01']],[[5001,undefined,'2025-08-01'],[5002,null,'2025-09-01']],[NEW,NEW]])
+    assert.throws(()=>build(twins(list)),{message:'RATIO_API_PERFORMANCE_MEMBER'});
+  // Held in any one of the reports is held: a report that says otherwise does not turn it into a sold one.
+  assert.throws(()=>build(c=>{twins([[5001,0,'2025-08-01'],[5002,3,'2025-09-01']])(c);c.reports['asset.all'].report.holdings.find(h=>h.id===5001).quantity=3;}),{message:'RATIO_API_PERFORMANCE_MEMBER'});
+  // Another account's position under the same code is no twin: nobody is renamed.
+  const elsewhere=build(c=>{twins([NEW])(c);each(c,r=>{r.holdings.push({...structuredClone(r.holdings[HOST]),id:5003,quantity:3,portfolio:{id:accounts[1].id,name:accounts[1].name,consolidated:false},instrument:{code:'TWIN',market_code:'SWX',name:'Invented twin'}});});
+    c.holdings.rows.push({portfolioId:accounts[1].id,holding:{id:5003,inception_date:'2025-09-03'}});c.trades.rows.push({portfolioId:accounts[1].id,trade:{holding_id:5003,transaction_date:'2025-09-03',description_code:'BUY',state:'confirmed'}});});
+  assert.deepEqual(elsewhere.inceptionEvidence.members.filter(m=>m.securityCode.startsWith('TWIN')).map(m=>[m.account,m.securityCode,m.startDate]),[[accounts[0].name,'TWIN','2025-09-01'],[accounts[1].name,'TWIN','2025-09-03']]);
+});
+test('same-code:v1 — a top-five security that shares its code with a sold position keeps its own row and takes no merged figure',()=>{
+  // Account 0 holds BBB; a second, sold position of the same account now carries that code too.
+  const twin=c=>{each(c,r=>{r.holdings.push({...structuredClone(r.holdings[9]),id:5009,quantity:0,total_gain_percent:-77});});
+    c.holdings.rows.push({portfolioId:accounts[0].id,holding:{id:5009,inception_date:'2025-09-09'}});c.trades.rows.push({portfolioId:accounts[0].id,trade:{holding_id:5009,transaction_date:'2025-09-09',description_code:'BUY',state:'confirmed'}});};
+  const reasons=p=>p.topHoldings.reports.map(r=>[r.rows.some(x=>x.target.name==='Invented BBB'),r.unavailable.find(u=>u.target.name==='Invented BBB')?.reason]);
+  // Held in two accounts: neither the bucket's sub-total nor the provider's merged row is that security alone, so neither is shown.
+  // The merged row is tried both ways: naming the account once for each position, and once only.
+  const once={edit:r=>{const row=r.combined_holdings.find(h=>h.instrument.code==='BBB');row.portfolios=row.portfolios.filter((x,i,all)=>all.findIndex(y=>y.id===x.id)===i);assert.equal(row.portfolios.length,2);}};
+  for(const edit of [c=>{twin(c);},c=>{twin(c);withCombined(c);},c=>{noBucket(c);twin(c);withCombined(c);},c=>{noBucket(c);twin(c);withCombined(c,once);}])
+    assert.deepEqual(reasons(core.build(capture(edit),{topTargets:TARGETS})),[[false,'native-aggregate-not-provided'],[false,'native-aggregate-not-provided']]);
+  // Held in one account: the row of the position still held, never the sold one's.
+  const alone=TARGETS.map(t=>t.name==='Invented BBB'?{...t,members:[member(0,'BBB','NASDAQ')]}:t),p=core.build(capture(twin),{topTargets:alone});
+  for(const [n,period] of ['all','oneYear'].entries()){const x=p.topHoldings.reports[n].rows.find(r=>r.target.name==='Invented BBB');
+    assert.deepEqual([x.returnPct,x.sourceRow,x.memberEvidence.map(m=>m.securityCode)],[report('asset',period).holdings[9].total_gain_percent,10,['BBB']]);}
+  assert.ok(createAggregateReturnsCore().build(p,{expectedAccounts:p.accounts,expectedAsOf:ASOF,topTargets:alone}));
+});
+
 test('each fund position keeps its own native return for both windows, dated by its own first buy',()=>{
   const p=build(),h=p.holdingReturns,viewer=createAggregateReturnsCore();
   assert.equal(h.schema,'fee-console.ratio-holding-returns-source.v1');assert.deepEqual(h.reports.map(r=>r.period),['all','oneYear']);
