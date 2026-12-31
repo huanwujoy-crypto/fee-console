@@ -400,6 +400,10 @@ test('the payments page shows how much of the accrued fee is paid and offers a d
   // Fully paid or overpaid: nothing to draft, and the bar never runs past the end.
   const over=box.M({accrued:29000,paid:30000,due:-1000,asOf:'2026-11-18'});near(over.share,1);assert.equal(over.fill,null);assert.match(text(box.V(over)),/（100%） 多付 \$1,000/);
   assert.equal(box.M({accrued:100,paid:100,due:0,asOf:'2026-11-18'}).fill,null);near(box.M({accrued:0,paid:0,due:0,asOf:'2026-11-18'}).share,0);
+  // fee-rest:v1 (owner request 2026-12-31) — a payment entered after the statement's day is taken off the draft, which says so;
+  // the bar still shows the statement. With nothing left, or an amount not known in dollars, no draft is offered.
+  const rest=waiting=>box.M({accrued:29000,paid:25000,due:4000.004,asOf:'2026-11-18',waiting});assert.deepEqual(plain(rest(1500).fill),{amount:'2500.00',note:'截至 2026-11-18 应付费用（已减待计入）',less:true});
+  assert.equal(box.V(rest(1500)),box.V(m));assert.deepEqual(plain(rest(0)),plain(m));for(const none of [4000,4000.004,9000,null])assert.equal(rest(none).fill,null);
   // Withheld or unusable figures show nothing.
   for(const bad of [null,{accrued:1,paid:1,due:NaN,asOf:'2026-11-18'},{accrued:1,paid:0,due:1,asOf:'x'},{accrued:1,paid:0,due:1,asOf:'2026-11-18',hold:true}])assert.equal(box.M(bad),null);
   assert.equal(box.V(null),'');

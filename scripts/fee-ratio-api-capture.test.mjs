@@ -1013,6 +1013,70 @@ test('a fund kept in another currency stands at each past month end at what it w
   for(const edit of [x=>{x.monthEnds=[];},x=>{x.monthEnds={};},x=>{x.monthEnds=null;},x=>{x.monthEnds.reverse();},x=>{x.monthEnds.push([D,1]);},x=>{x.monthEnds[2]=[...x.monthEnds[1]];},x=>{x.monthEnds[2][1]=1.5;},x=>{x.monthEnds[2][1]=-1;},x=>{x.monthEnds[2][1]=1e15;},x=>{x.monthEnds[2].push(1);},x=>{x.monthEnds[2][0]='2020-13-01';},x=>{x.monthEnd=x.monthEnds;}])assert.throws(rebuild(edit));
 });
 
+// between-days:v1 (owner request 2026-12-31). Synthetic figures only.
+test('what the benchmark did up to a past day does not change with today\'s market: dividends once paid stay cash',async()=>{
+  const {map,close,shift,url,answer,codes,ib}=accountFixture(),E='2026-11-01',P='2026-09-30',F0='2020-03-04',days=[];for(let x='2020-01-01';x<=E;x=shift(x,1))days.push(x);
+  // Three of the lines pay a dividend four times a year. The benchmark also falls through the summer of 2022 and comes back in 2023.
+  const share={'SPY.NYSE':0.02,'QQQ.NASDAQ':0.004,'EFA.NYSE':0.03},dip=x=>x<'2022-04-01'||x>='2023-10-01'?1:x<'2022-10-01'?1.15-0.05*Number(x.slice(5,7)):0.85;
+  const at=(code,x)=>close(code,x)*(code==='SPY.NYSE'?dip(x):1),pays=(code,x)=>share[code]&&/-(03|06|09|12)-10$/.test(x)?share[code]*at(code,x):0,paidBy=Object.fromEntries(codes.map(code=>{let n=0;return [code,new Map(days.map(x=>[x,n+=pays(code,x)]))];}));
+  const library={through:E,calendars:{ALL:days},lines:Object.fromEntries(codes.map(code=>[code,{calendar:'ALL',price:days.map(x=>Math.round(at(code,E)/at(code,x)*1000000)),cash:share[code]?days.map(x=>Math.round((paidBy[code].get(E)-paidBy[code].get(x))/at(code,x)*1000000)):null}]))};
+  // The answer straight from the closes: the price at the end and every dividend from the first day to the last, over the close before.
+  const paidTo=(code,x)=>paidBy[code].get(x>E?E:x),exact=(from,to,code='SPY.NYSE')=>(at(code,to)+paidTo(code,to)-paidTo(code,shift(from,-1)))/at(code,shift(from,-1));
+  const months=[];for(let y=2020,m=3;;m===12?(m=1,y++):m++){const end=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);if(end>=D)break;months.push(end);}
+  const price=iid=>`${API}/api/v3/custom_investment/${iid}/prices?end_date=${D}&per_page=100`,monthUrl=end=>route('asset',end,false).replace('&end_date='+D+'&','&end_date='+end+'&'),funds=b=>b.report.holdings.filter(h=>['对冲基金','常青基金'].includes(h.group_name));
+  // The first fund moves by half of each month's move of the benchmark; every other fund's value never moves. The account is
+  // worth at each month end what its flows would be worth in the benchmark.
+  const priced=months.filter(x=>x<=P),half=[100];for(let i=1;i<priced.length;i++)half.push(half[i-1]*(1+0.5*(exact(shift(priced[i-1],1),priced[i])-1)));
+  const flows=JSON.parse(await run(map()).then(s=>s.objects.get(s.result.original.name))).allocation.accountShadow.flows,held=end=>flows.filter(f=>f.date<=end).reduce((n,f)=>n+f.cents*exact(f.date,end),0);let first;
+  const build=(today=1)=>map((r,b)=>{
+    for(const code of codes)for(const from of [shift(E,1),'2026-11-05','2026-11-03']){const a=answer(code,from,D),v=a.lines[1].values;v[v.length-1]=Math.round(v.at(-1)*today);r.set(url(code,from,D),a);}
+    funds(b).forEach((h,i)=>{h.instrument.id=880000+i;r.set(price(880000+i),{id:880000+i,prices:priced.map((on,k)=>({id:k+1,last_traded_price:i?100:half[k],last_traded_on:on})).reverse()});});first=funds(b)[0];
+    for(const h of r.get(route('asset','2019-05-06',true)).report.holdings){h.payout_gain=0;const own=b.report.holdings.find(x=>x.id===h.id);if(own)h.instrument={...own.instrument};}
+    for(const a of accounts)for(const t of r.get(`${API}/api/v3/portfolios/${a.id}/trades.json?consolidated=false&end_date=${D}`).trades){const h=funds(b).find(x=>x.id===t.holding_id);if(h)t.value=h===first?Math.round(h.value*10000/half.at(-1))/100:h.value;}
+    for(const end of months){const rep=structuredClone(b.report);let top=true;for(const h of rep.holdings)if(String(h.portfolio.id)===String(ib.id)){h.value=top?Math.round(held(end))/100:0;top=false;}r.set(monthUrl(end),{report:rep});}});
+  const plain=await run(build(),{benchmarkLines:library}),up=await run(build(1.05),{benchmarkLines:library}),raw=s=>JSON.parse(s.objects.get(s.result.original.name)),input=s=>JSON.parse(s.objects.get(s.result.input.name)),asset=s=>input(s).classification.assetAllocation;
+  for(const s of [plain,up])assert.deepEqual([s.result.status,s.result.code,s.shadow.risk,s.shadow.compare],['CAPTURED',null,'KEPT','KEPT']);
+  // The dividend part is kept beside a figure only for a line that pays: the library's own up to its last day, nought after it.
+  const F=raw(plain).allocation.fundCompare,M=raw(plain).allocation.riskMonthly,own=(code,x)=>x>E?0:library.lines[code].cash[days.indexOf(shift(x,-1))];
+  assert.deepEqual(F.growth.map(g=>Object.hasOwn(g,'cash')),codes.map(code=>Boolean(share[code])));for(const g of F.growth)if(g.cash)assert.deepEqual(g.cash,F.days.map(x=>own(g.code,x)));
+  assert.deepEqual(M.cash,{flows:[flows.map(f=>f.date===D?0:own('SPY.NYSE',f.date))],months:months.map(x=>own('SPY.NYSE',shift(x,1)))});
+  // Every month of each class is what the closes say, and stays that when the market is five percent higher on the report date.
+  const worst=(list,f)=>list.reduce((n,x)=>Math.max(n,Math.abs(f(x))),0),expected=(k,e)=>F.items.filter(i=>i.category===k.name).reduce((n,i)=>{const c=i.flows[0].cents,own=e>=i.prices[0][0]?i.prices.filter(p=>p[0]<=e).at(-1)[1]/i.prices[0][1]:1;return n+c*own-c*exact(F0,e);},0);
+  assert.ok(F.items.every(i=>i.flows.length===1&&i.flows[0].date===F0));
+  asset(plain).fundCompare.classes.forEach((k,j)=>{const t=k.trend,now=asset(up).fundCompare.classes[j],size=F.items.filter(i=>i.category===k.name).reduce((n,i)=>n+i.flows[0].cents,0);assert.equal(t.days.length,months.length+1);assert.equal(t.days.at(-1),D);
+    for(const [i,e]of t.days.entries())if(e<D){assert.ok(Math.abs(t.gapCents[i]-expected(k,e))<=size*0.00001+3,e+' '+t.gapCents[i]+' '+expected(k,e));assert.ok(Math.abs(now.trend.gapCents[i]-t.gapCents[i])<=size*0.00001+3,'moved with today '+e);}
+    assert.ok(t.gapCents.at(-1)-now.trend.gapCents.at(-1)>size*0.05,'the newest point follows today');
+    // So do the yearly rates up to a fund's last value, the benchmark's and the mix's (put back each new year), and how the fund moved with the benchmark.
+    const years=['2021','2022','2023','2024','2025','2026'].map(y=>y+'-01-01'),stops=[F0,...years,shift(P,1)],span=Math.round((Date.parse(P)-Date.parse(F0))/86400000),yearly=g=>(g**(365/span)-1)*10000;
+    const mix=stops.slice(1).reduce((g,b,i)=>g*RATIO_SHADOW_PLAN.reduce((n,[code,bp])=>n+bp/10000*exact(stops[i],shift(b,-1),code),0),1);
+    for(const [i,x]of k.items.entries()){assert.ok(Math.abs(x.rateBp[1]-yearly(exact(F0,P)))<=1&&Math.abs(x.rateBp[2]-yearly(mix))<=1,'rates '+x.rateBp+' '+yearly(exact(F0,P))+' '+yearly(mix));const {estCents,...a}=x,{estCents:_,...b}=now.items[i];assert.deepEqual(b,a);}
+  });
+  // The benchmark's falls, swing and worst month beside a fund: each move is that of its own days, dividends in between included.
+  const moves=priced.slice(1).map((e,i)=>exact(shift(priced[i],1),e)-1),mean=moves.reduce((a,b)=>a+b,0)/moves.length,swing=Math.sqrt(moves.reduce((a,b)=>a+(b-mean)**2,0)/(moves.length-1)*12),fall=Math.min(...priced.flatMap((a,i)=>priced.slice(i+1).map(b=>exact(shift(a,1),b)-1)));
+  const x=asset(plain).fundCompare.classes.flatMap(k=>k.items).find(i=>i.securityCode===first.instrument.code&&i.betaCenti!==0);assert.ok(fall<-0.15&&Math.min(...moves)<-0.03&&moves.filter(v=>v<0).length>=4);
+  assert.ok(Math.abs(x.spyDrawBp-fall*10000)<=1&&Math.abs(x.spyWorstBp-Math.min(...moves)*10000)<=1&&Math.abs(x.spyVolBp-swing*10000)<=1,[x.spyDrawBp,fall,x.spyWorstBp,Math.min(...moves),x.spyVolBp,swing].join(' '));assert.deepEqual([x.betaCenti,x.downCapturePct],[50,50]);
+  // The account that is the benchmark measures as the benchmark does, and neither moves with today.
+  const [mine,bench]=asset(plain).risk.scopes[0].rows;for(const key of ['volBp','drawdownBp','worstBp','returnBp'])assert.ok(Math.abs(mine[key]-bench[key])<=2,key+' '+mine[key]+' '+bench[key]);assert.ok(bench.drawdownBp>1000);assert.deepEqual(asset(up).risk.scopes[0].rows.slice(0,2),asset(plain).risk.scopes[0].rows.slice(0,2));
+  // The page works it out again from the same evidence, with the very same code.
+  createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(raw(plain),input(plain),{scopeHash:scopeSha,now:NOW});assert.ok(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').includes(createOfficialRatioSourceCore.toString()));
+  // An earlier snapshot has no such part. It is read, to the last digit, as the quotient of its two figures, which is what moved past months.
+  const rebuild=(s,edit)=>{const a=structuredClone(raw(s).allocation);edit(a);return createOfficialRatioSourceCore().build(a,{sourceSha256:'0'.repeat(64),sourceBytes:1}).input.classification.assetAllocation;},strip=a=>{for(const g of a.fundCompare.growth)delete g.cash;delete a.riskMonthly.cash;};
+  const older=[plain,up].map(s=>rebuild(s,strip)),lines=[plain,up].map(s=>{const f=raw(s).allocation.fundCompare;return x=>f.growth[0].ppm[f.days.indexOf(x)];});
+  older.forEach((o,n)=>o.fundCompare.classes.forEach((k,j)=>{const now=asset([plain,up][n]).fundCompare.classes[j].trend;assert.equal(k.trend.gapCents.at(-1),now.gapCents.at(-1));
+    k.trend.days.forEach((e,i)=>{if(e<D)assert.ok(Math.abs(k.trend.gapCents[i]-now.gapCents[i]-F.items.filter(x=>x.category===k.name).reduce((m,x)=>m+x.flows[0].cents*(exact(F0,e)-lines[n](F0)/lines[n](shift(e,1))),0))<=30,e);});}));
+  {const [a,b]=older.map(o=>o.fundCompare.classes[0].trend.gapCents),mid=months.indexOf('2023-06-30');assert.ok(Math.abs(a[mid]-b[mid])>100,'the quotient moved a month long over');assert.notDeepEqual(older[0].risk.scopes[0].rows[1],older[1].risk.scopes[0].rows[1]);}
+  // A fund that takes four times each month's move has just that share of it, to the last digit shown.
+  {const four=[100];for(let i=1;i<priced.length;i++)four.push(four[i-1]*(1+4*(exact(shift(priced[i-1],1),priced[i])-1)));const n=F.items.findIndex(i=>i.securityCode===first.instrument.code);
+    for(const s of [plain,up]){const y=rebuild(s,a=>{a.fundCompare.items[n].prices=priced.map((on,i)=>[on,Math.round(four[i]*1e6)/1e6]);}).fundCompare.classes.flatMap(k=>k.items).find(i=>i.securityCode===first.instrument.code&&i.betaMonths);assert.deepEqual([y.betaCenti,y.downCapturePct],[400,400]);}}
+  // A sold fund stands beside the same days too.
+  {const lost={...structuredClone(F.items[1]),sourceRow:null,name:'Synthetic Sold',securityCode:'S19',payoutCents:0,flows:[{date:'2022-03-01',cents:70000},{date:'2024-06-01',cents:-60000}],to:'2024-06-30',prices:[]},side=70000*exact('2022-03-01','2024-06-30')-60000*exact('2024-06-01','2024-06-30');
+    for(const s of [plain,up])assert.ok(Math.abs(rebuild(s,a=>{a.fundCompare.items.push(lost);}).fundCompare.classes.flatMap(k=>k.items).find(i=>i.name==='Synthetic Sold').gapCents+side)<=2);}
+  // The builder refuses a part that is not one: of another length, not whole, below nought, as large as its figure, or in the wrong place.
+  assert.doesNotThrow(()=>rebuild(plain,()=>{}));
+  for(const edit of [a=>a.fundCompare.growth[0].cash.pop(),a=>{a.fundCompare.growth[0].cash[0]=1.5;},a=>{a.fundCompare.growth[0].cash[0]=-1;},a=>{a.fundCompare.growth[0].cash[2]=a.fundCompare.growth[0].ppm[2];},a=>{a.fundCompare.growth[0].cash=null;},a=>{a.fundCompare.growth[0].paid=[];},a=>{a.fundCompare.cash=a.fundCompare.growth[0].cash;},
+    a=>a.riskMonthly.cash.months.pop(),a=>a.riskMonthly.cash.flows.push([]),a=>a.riskMonthly.cash.flows[0].pop(),a=>{a.riskMonthly.cash.months[1]='1';},a=>{a.riskMonthly.cash.flows[0][0]=-1;},a=>{a.riskMonthly.cash.extra=1;},a=>{a.riskMonthly.cash=null;},a=>{a.riskMonthly.cash=[];},a=>{a.riskMonthly.cash={};}])assert.throws(()=>rebuild(plain,edit));
+});
+
 // account-shadow-apart:v1 (owner request 2026-11-30). Synthetic figures only.
 test('accounts shown apart are read from the library alone, stay out of the sum and the measures, and never cost a window',async()=>{
   const {map,close,shift,url,answer,codes}=accountFixture(),E='2026-11-01',days=[];for(let x='2017-01-01';x<=E;x=shift(x,1))days.push(x);

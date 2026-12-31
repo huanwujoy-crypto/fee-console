@@ -193,6 +193,14 @@ export function createOfficialRatioSourceCore(){
       for(let j=at+1;j<anchors.dates.length;j++)grown*=MIX.reduce((n,bp,i)=>n+bp*anchors.ppm[i][j-1]/anchors.ppm[i][j],0)/10000;
       return grown*MIX.reduce((n,bp,i)=>n+bp*anchors.ppm[i].at(-1),0)/10000000000;
     };
+    // between-days:v1 (owner request 2026-12-31) — what an amount put into a benchmark on one day had become by a later one.
+    // A figure runs to the report date: its price part, and the dividends paid since that day, kept as cash. The second
+    // number of each pair is that dividend part. With it prices are set against prices and only the dividends paid between
+    // the two days are added, as the provider's own line over those days has it; the plain quotient carried dividends long
+    // paid out along with every later move, so past months changed a little each day. Where the part is not known (an
+    // earlier snapshot, a benchmark that pays none) the quotient stands, to the last digit.
+    const between=(amount,[a,p],[b,q])=>{if(p===null||q===null||!p&&!q)return amount*a/b;const x=(a-p)/(b-q);return amount*(x+(p-q*x)/1000000);};
+    const dividendPart=(list,ppm)=>Array.isArray(list)&&list.length===ppm.length&&list.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&v<ppm[i]);
     // shadow:v1 (owner request 2026-11-29) — a simulation, not a provider figure: each held hedge or evergreen fund's own buys
     // and sells, moved day for day and amount for amount into the fixed benchmark and carried to the report date by the
     // provider's benchmark line. Only the resulting amount is kept, on the fund's own row; a fund without flows has none.
@@ -348,13 +356,16 @@ export function createOfficialRatioSourceCore(){
     if(api&&Object.hasOwn(raw,'riskMonthly')){
       const R=raw.riskMonthly,CODES=['SPY.NYSE','MXUS.LSE','USSC.LSE','QQQ.NASDAQ','EFA.NYSE','EIMI.LSE'],ok=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
       const tracked=[raw.accountShadow,...(raw.accountShadows||[])],next=x=>new Date(Date.parse(x+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-      if(!includeAssetAllocation||!Object.hasOwn(raw,'accountShadow')||!exact(R,['through','months','accounts','growth'])||R.through!==c.asOf||!Array.isArray(R.months)||R.months.length<13||R.months.length>240
+      if(!includeAssetAllocation||!Object.hasOwn(raw,'accountShadow')||!exact(R,['through','months','accounts','growth',...(Object.hasOwn(R||{},'cash')?['cash']:[])])||R.through!==c.asOf||!Array.isArray(R.months)||R.months.length<13||R.months.length>240
         ||!Array.isArray(R.accounts)||R.accounts.length!==tracked.length||!Array.isArray(R.growth)||R.growth.length!==CODES.length)fail();
       const n=R.months.length,first=tracked.map(a=>a.flows[0].date).sort()[0];
       for(const [k,x]of R.months.entries())if(!date(x)||x>=c.asOf||next(x).slice(8)!=='01'||k>0&&next(R.months[k-1]).slice(0,7)!==x.slice(0,7))fail();
       if(R.months[0].slice(0,7)!==first.slice(0,7))fail();
       for(const [i,a]of R.accounts.entries())if(!exact(a,['account','cents'])||a.account!==tracked[i].account||!Array.isArray(a.cents)||a.cents.length!==n||a.cents.some(v=>!Number.isSafeInteger(v)||Math.abs(v)>1e14))fail();
       for(const [k,g]of R.growth.entries())if(!exact(g,['code','ppm'])||g.code!==CODES[k]||!Array.isArray(g.ppm)||g.ppm.length!==n||!g.ppm.every(ok))fail();
+      // between-days:v1 — the dividend part of the benchmark's own figures: of each account's days, and of the month ends.
+      const kept=Object.hasOwn(R,'cash')?R.cash:null;
+      if(Object.hasOwn(R,'cash')&&(!exact(kept,['flows','months'])||!dividendPart(kept.months,R.growth[0].ppm)||!Array.isArray(kept.flows)||kept.flows.length!==tracked.length||!tracked.every((a,i)=>dividendPart(kept.flows[i],a.lines[0].growth.map(g=>g.ppm)))))fail();
       // What one unit put into the mix on a day was worth at month k's end: the same quotients, stopping at that month.
       const mixAt=(from,g,k)=>{
         const to=i=>R.growth[i+1].ppm[k],stops=anchors?anchors.dates.map((x,j)=>j).filter(j=>anchors.dates[j]>from&&anchors.dates[j]<=R.months[k]):[];
@@ -365,7 +376,7 @@ export function createOfficialRatioSourceCore(){
       };
       const lines=tracked.map((a,i)=>{
         const actual=R.accounts[i].cents,bench=Array(n).fill(0),plan=Array(n).fill(0);
-        for(const [j,f]of a.flows.entries())for(let k=0;k<n;k++)if(f.date<=R.months[k]){bench[k]+=f.cents*a.lines[0].growth[j].ppm/R.growth[0].ppm[k];plan[k]+=f.cents*mixAt(f.date,MIX.map((_,p)=>a.lines[p+1].growth[j].ppm),k);}
+        for(const [j,f]of a.flows.entries())for(let k=0;k<n;k++)if(f.date<=R.months[k]){bench[k]+=between(f.cents,[a.lines[0].growth[j].ppm,kept?kept.flows[i][j]:0],[R.growth[0].ppm[k],kept?kept.months[k]:0]);plan[k]+=f.cents*mixAt(f.date,MIX.map((_,p)=>a.lines[p+1].growth[j].ppm),k);}
         return {name:a.account,flows:a.flows.filter(f=>f.date<=R.months[n-1]),series:[actual,bench,plan]};
       });
       // risk-quarterly:v1 (owner question 2026-11-30) — two further figures that say whether a calm line is calm or only
@@ -413,17 +424,19 @@ export function createOfficialRatioSourceCore(){
       const next=x=>new Date(Date.parse(x+'T00:00:00Z')+86400000).toISOString().slice(0,10),gap=(x,y)=>Math.round((Date.parse(y+'T00:00:00Z')-Date.parse(x+'T00:00:00Z'))/86400000);
       if(!includeAssetAllocation||!exact(F,['through','days','growth','items'])||F.through!==c.asOf||!Array.isArray(F.days)||F.days.length<1||F.days.length>2000||!Array.isArray(F.growth)||F.growth.length!==CODES.length||!Array.isArray(F.items)||F.items.length<1||F.items.length>400)fail();
       for(const [i,x]of F.days.entries())if(!date(x)||x>c.asOf||i>0&&x<=F.days[i-1])fail();
-      for(const [k,g]of F.growth.entries())if(!exact(g,['code','ppm'])||g.code!==CODES[k]||!Array.isArray(g.ppm)||g.ppm.length!==F.days.length||!g.ppm.every(ok))fail();
+      for(const [k,g]of F.growth.entries())if(!exact(g,['code','ppm',...(Object.hasOwn(g||{},'cash')?['cash']:[])])||g.code!==CODES[k]||!Array.isArray(g.ppm)||g.ppm.length!==F.days.length||!g.ppm.every(ok)||Object.hasOwn(g,'cash')&&!dividendPart(g.cash,g.ppm))fail();
       const at=new Map(F.days.map((x,i)=>[x,i])),known=x=>x>c.asOf||at.has(x),ppm=(k,x)=>x>c.asOf?1000000:F.growth[k].ppm[at.get(x)];
-      // What one unit put in on a day was worth at the close of another day: the quotient of two figures to the report date.
-      const bench=(from,to)=>ppm(0,from)/ppm(0,next(to));
+      // A figure with its dividend part; none is known for a day that is not among these.
+      const divided=(k,x)=>x>c.asOf||!F.growth[k].cash?0:at.has(x)?F.growth[k].cash[at.get(x)]:null,figure=(k,x)=>[ppm(k,x),divided(k,x)];
+      // What one unit put in on a day was worth at the close of another day.
+      const bench=(from,to)=>between(1,figure(0,from),figure(0,next(to)));
       const mix=(from,to)=>{
-        const stops=anchors?anchors.dates.map((x,j)=>j).filter(j=>anchors.dates[j]>from&&anchors.dates[j]<=to):[],end=next(to);
+        const stops=anchors?anchors.dates.map((x,j)=>j).filter(j=>anchors.dates[j]>from&&anchors.dates[j]<=to):[],end=next(to),stop=(i,j)=>[anchors.ppm[i][j],divided(i+1,anchors.dates[j])];
         if(anchors&&anchors.dates[0]>from&&anchors.dates[0]<=to&&Number(anchors.dates[0].slice(0,4))!==Number(from.slice(0,4))+1)fail();
-        if(!stops.length)return MIX.reduce((n,bp,i)=>n+bp*ppm(i+1,from)/ppm(i+1,end),0)/10000;
-        let grown=MIX.reduce((n,bp,i)=>n+bp*ppm(i+1,from)/anchors.ppm[i][stops[0]],0)/10000;
-        for(let j=1;j<stops.length;j++)grown*=MIX.reduce((n,bp,i)=>n+bp*anchors.ppm[i][stops[j-1]]/anchors.ppm[i][stops[j]],0)/10000;
-        return grown*MIX.reduce((n,bp,i)=>n+bp*anchors.ppm[i][stops.at(-1)]/ppm(i+1,end),0)/10000;
+        if(!stops.length)return MIX.reduce((n,bp,i)=>n+between(bp,figure(i+1,from),figure(i+1,end)),0)/10000;
+        let grown=MIX.reduce((n,bp,i)=>n+between(bp,figure(i+1,from),stop(i,stops[0])),0)/10000;
+        for(let j=1;j<stops.length;j++)grown*=MIX.reduce((n,bp,i)=>n+between(bp,stop(i,stops[j-1]),stop(i,stops[j])),0)/10000;
+        return grown*MIX.reduce((n,bp,i)=>n+between(bp,stop(i,stops.at(-1)),figure(i+1,end)),0)/10000;
       };
       const power=(q,n)=>{let r=1,b=q;for(let k=n;k>0;k=Math.floor(k/2)){if(k%2)r*=b;b*=b;}return r;};
       // The daily rate at which money in, carried forward, equals money out: multiplications only, found by halving.
@@ -439,7 +452,7 @@ export function createOfficialRatioSourceCore(){
       const beta=prices=>{
         let begin=prices.length-1;while(begin>0&&prices[begin][1]<=2*prices[begin-1][1]&&prices[begin-1][1]<=2*prices[begin][1])begin--;
         const ends=prices.slice(begin).filter((p,i,list)=>i===list.length-1||list[i+1][0].slice(0,7)!==p[0].slice(0,7)),x=[],y=[];
-        for(let i=1;i<ends.length;i++){const [a,v]=ends[i-1],[b,w]=ends[i],days=gap(a,b);if(days<20||days>45||!known(next(a))||!known(next(b)))continue;x.push(ppm(0,next(a))/ppm(0,next(b))-1);y.push(w/v-1);}
+        for(let i=1;i<ends.length;i++){const [a,v]=ends[i-1],[b,w]=ends[i],days=gap(a,b);if(days<20||days>45||!known(next(a))||!known(next(b)))continue;x.push(bench(next(a),b)-1);y.push(w/v-1);}
         if(x.length<12)return null;
         const mx=x.reduce((n,v)=>n+v,0)/x.length,my=y.reduce((n,v)=>n+v,0)/y.length,spread=x.reduce((n,v)=>n+(v-mx)**2,0);if(!(spread>0))return null;
         const centi=Math.round(x.reduce((n,v,i)=>n+(v-mx)*(y[i]-my),0)/spread*100);return Number.isSafeInteger(centi)&&Math.abs(centi)<=1000?{betaCenti:centi===0?0:centi,betaMonths:x.length}:null;
@@ -458,9 +471,9 @@ export function createOfficialRatioSourceCore(){
         // and from the months that follow one another, how widely the fund's month swung, its worst month, and in the
         // benchmark's falling months how much of the benchmark's fall the fund took, each beside the benchmark's. Twelve
         // months for the swing, four of them falling ones for the share. Nothing more is asked for.
-        if(ends.every(p=>known(next(p[0])))){let top=0,low=0;for(const p of ends){const v=1000000/ppm(0,next(p[0]));top=Math.max(top,v);low=Math.min(low,v/top-1);}const s=Math.round(low*10000)+0;if(Number.isSafeInteger(s)&&s<=0&&s>=-10000)out.spyDrawBp=s;}
+        if(ends.every(p=>known(next(p[0])))){let top=ends[0][0],low=0;for(const [day]of ends){const v=bench(next(top),day);if(v>1)top=day;else low=Math.min(low,v-1);}const s=Math.round(low*10000)+0;if(Number.isSafeInteger(s)&&s<=0&&s>=-10000)out.spyDrawBp=s;}
         const sx=[],sy=[];
-        for(let i=1;i<ends.length;i++){const [a,v]=ends[i-1],[b,w]=ends[i],days=gap(a,b);if(days<20||days>45||!known(next(a))||!known(next(b)))continue;sx.push(ppm(0,next(a))/ppm(0,next(b))-1);sy.push(w/v-1);}
+        for(let i=1;i<ends.length;i++){const [a,v]=ends[i-1],[b,w]=ends[i],days=gap(a,b);if(days<20||days>45||!known(next(a))||!known(next(b)))continue;sx.push(bench(next(a),b)-1);sy.push(w/v-1);}
         if(sy.length>=12){
           const swing=list=>{const m=list.reduce((n,v)=>n+v,0)/list.length;return Math.round(Math.sqrt(list.reduce((n,v)=>n+(v-m)**2,0)/(list.length-1)*12)*10000)+0;};
           const row={volBp:swing(sy),spyVolBp:swing(sx),worstBp:Math.round(Math.min(...sy)*10000)+0,spyWorstBp:Math.round(Math.min(...sx)*10000)+0,stepMonths:sy.length};

@@ -2673,6 +2673,35 @@ test("pevc-compare:v1 — the PE/VC funds beside the same money in the S&P 500, 
   assert.ok(html.includes("const third=parts.length&&typeof pevcCompareSource==='function'&&typeof pevcStored==='function'?pevcCompareSource(pevcStored()):null;if(third)parts.push(third);"), "the comparison part takes it as one more class");
 });
 
+// between-days:v1 (owner request 2026-12-31) — made-up figures only.
+test("the PE/VC chart keeps the index's dividends as cash: a month long over does not move with today's market", async () => {
+  const vm = await import("node:vm");
+  const block = html.slice(html.indexOf("/* pevc-desk:v1:start */"), html.indexOf("/* pevc-desk:v1:end */")), box = {}; vm.createContext(box);
+  vm.runInContext(block + ";globalThis.p={pevcClean,pevcBenchParts,pevcBenchWorth,pevcCompareModel};", box);
+  // One share of the index: its price at five month ends, and what it had paid out by each of them. The last price is today's.
+  const p = box.p, days = ["2020-12-31", "2021-06-30", "2021-12-31", "2022-06-30", "2022-12-30"], paid = [0, 3, 6, 9, 12];
+  const line = today => { const price = [100, 120, 150, 110, today]; return days.map((d, i) => { const cash = Math.round((paid[4] - paid[i]) / price[i] * 1e6); return [d, Math.round(1e12 / (today / price[i] * 1e6 + cash)), cash]; }); };
+  const funds = [
+    { key: "A", name: "2020-12-Alpha", flows: [["2020-12-31", 10000000, "c"], ["2021-12-31", 3000000, "d"]], nav: [["2021-12-31", 9000000], ["2022-12-30", 15000000]] },
+    { key: "B", name: "2021-06-Beta", flows: [["2021-06-30", 6000000, "c"]], nav: [["2022-06-30", 5000000]] }];
+  const read = bench => p.pevcClean({ asOf: "2022-12-30", funds, bench }), model = bench => p.pevcCompareModel(read(bench)), near = (x, y, words) => assert.ok(Math.abs(x - y) <= 40, words + " " + x + " " + y);
+  const grew = (i, j, today) => { const price = [100, 120, 150, 110, today]; return (price[j] + paid[j] - paid[i]) / price[i]; };
+  const side = (j, today) => 10000000 * grew(0, j, today) + (j >= 1 ? 6000000 * grew(1, j, today) : 0) - (j >= 2 ? 3000000 * grew(2, j, today) : 0), value = [10000000, 16000000, 15000000, 14000000, 20000000];
+  const now = model(line(160)), later = model(line(176));
+  for (const [m, today] of [[now, 160], [later, 176]]) { m.trend.gapCents.forEach((g, j) => near(g, value[j] - side(j, today), days[j])); near(m.shadow, side(4, today), "what is left"); near(m.funds[0].shadow, 10000000 * grew(0, 4, today) - 3000000 * grew(2, 4, today), "one fund"); }
+  assert.deepEqual(plain(later.trend.days), days); for (const j of [0, 1, 2, 3]) near(later.trend.gapCents[j], now.trend.gapCents[j], "moved with today " + days[j]); assert.ok(now.trend.gapCents[4] - later.trend.gapCents[4] > 1000000);
+  // A pack from before it has only the levels: their quotient, which moves those months, is what it gives, as it did.
+  const bare = today => line(today).map(x => x.slice(0, 2)), old = model(bare(160)), L = line(160).map(x => x[1]);
+  old.trend.gapCents.forEach((g, j) => near(g, value[j] - 10000000 * L[j] / L[0] - (j >= 1 ? 6000000 * L[j] / L[1] : 0) + (j >= 2 ? 3000000 * L[j] / L[2] : 0), "as before " + days[j]));
+  assert.ok(Math.abs(old.trend.gapCents[2] - now.trend.gapCents[2]) > 50000 && Math.abs(model(bare(176)).trend.gapCents[2] - old.trend.gapCents[2]) > 10000);
+  // Every row has its dividend part or none is used; a part as large as the figure itself is not one.
+  assert.deepEqual(plain(read(line(160)).bench), line(160));
+  for (const bad of [undefined, null, -1, 0.5, "7", 1e12]) assert.deepEqual(plain(read(line(160).map((x, i) => i === 1 ? [x[0], x[1], bad] : x)).bench), bare(160));
+  // Between two month ends both parts are taken in proportion to the days, and one unit is one unit on its own day.
+  const mid = read(line(160)).bench, [price, cash] = p.pevcBenchParts(mid, "2021-03-31"), first = p.pevcBenchParts(mid, days[0]), next = p.pevcBenchParts(mid, days[1]);
+  assert.ok(price < first[0] && price > next[0] && cash < first[1] && cash > next[1]); assert.ok(Math.abs(p.pevcBenchWorth(mid, "2021-03-31", price, cash) - 1) < 1e-12);
+});
+
 // fee-rows:v1 (owner request 2026-12-19) — each payment reads as one line with its state; the boxes show only while editing.
 test("payment records read as one line each, with what is counted and what waits", () => {
   const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return html.slice(i, j); };
@@ -2693,8 +2722,13 @@ test("payment records read as one line each, with what is counted and what waits
   assert.ok(out.includes('<b class="fee-amt">HKD 80.00</b><span class="fee-tag wait">待计入</span>'));
   assert.ok(out.includes("<div><span>已计入 · 截至 2026-12-18</span><b>1 笔 · $200.00</b></div><div><span>待计入 · 下次每日更新</span><b>2 笔 · $22.50</b></div>"));
   assert.equal((out.match(/data-k="(?:date|amount|ccy|note)"/g) || []).length, 12, "every input is still there for editing");
+  // fee-rest:v1 (owner request 2026-12-31) — the one-tap entry leaves out what is already entered and only waits for the next statement.
+  const button = () => [els.btnAddFeeDue.hidden, els.btnAddFeeDue.textContent], first = { state: "verified", asOf: "2026-12-18" }; assert.deepEqual(button(), [false, "按还需付 $77.50 新增"]);
+  renderFees(first, null, { accrued: 300, paid: 277.5, due: 22.5 }, { hold: false }); assert.deepEqual(button(), [true, ""], "what waits covers all of it");
+  renderFees({ state: "verified", asOf: "2026-12-20" }, null, { accrued: 300, paid: 222.5, due: 77.5 }, { hold: false }); assert.deepEqual(button(), [false, "按应付 $77.50 新增"], "nothing waits any more");
   DB.fees[2].ccy = "SGD"; renderFees({ state: "verified", asOf: "2026-12-18" }, null, { accrued: 300, paid: 200, due: 100 }, { hold: true });
   assert.ok(els.tblFee.innerHTML.includes("<b>2 笔</b>") && els.tblFee.innerHTML.includes('<div><span>应付费用</span><b class="hold">暂不可用</b></div>'), "no sum without a rate; a hold is still said");
+  renderFees(first, null, { accrued: 300, paid: 200, due: 100 }, { hold: false }); assert.deepEqual(button(), [true, ""], "no draft while a waiting amount has no rate");
   renderFees({ state: "pending", message: "计算回执待更新" }, null, null, { hold: false });
   assert.ok(els.tblFee.innerHTML.includes("<div><span>已登记 3 笔</span><b>计算回执待更新</b></div>") && !els.tblFee.innerHTML.includes("fee-tag"), "no state is claimed without a receipt");
   assert.ok(html.includes('#setFeeCard:not(.editing) .feeCard .fr{display:none}') && html.includes('document.getElementById("setFeeCard")?.classList.toggle("editing",active);'));

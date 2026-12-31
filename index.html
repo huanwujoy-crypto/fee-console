@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.178">
+<meta name="fee-console-build" content="4.10.179">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1235,7 +1235,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.178";
+const UI_VERSION_LABEL=" · v4.10.179";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -2463,6 +2463,14 @@ function createOfficialRatioSourceCore(){
       for(let j=at+1;j<anchors.dates.length;j++)grown*=MIX.reduce((n,bp,i)=>n+bp*anchors.ppm[i][j-1]/anchors.ppm[i][j],0)/10000;
       return grown*MIX.reduce((n,bp,i)=>n+bp*anchors.ppm[i].at(-1),0)/10000000000;
     };
+    // between-days:v1 (owner request 2026-12-31) — what an amount put into a benchmark on one day had become by a later one.
+    // A figure runs to the report date: its price part, and the dividends paid since that day, kept as cash. The second
+    // number of each pair is that dividend part. With it prices are set against prices and only the dividends paid between
+    // the two days are added, as the provider's own line over those days has it; the plain quotient carried dividends long
+    // paid out along with every later move, so past months changed a little each day. Where the part is not known (an
+    // earlier snapshot, a benchmark that pays none) the quotient stands, to the last digit.
+    const between=(amount,[a,p],[b,q])=>{if(p===null||q===null||!p&&!q)return amount*a/b;const x=(a-p)/(b-q);return amount*(x+(p-q*x)/1000000);};
+    const dividendPart=(list,ppm)=>Array.isArray(list)&&list.length===ppm.length&&list.every((v,i)=>Number.isSafeInteger(v)&&v>=0&&v<ppm[i]);
     // shadow:v1 (owner request 2026-11-29) — a simulation, not a provider figure: each held hedge or evergreen fund's own buys
     // and sells, moved day for day and amount for amount into the fixed benchmark and carried to the report date by the
     // provider's benchmark line. Only the resulting amount is kept, on the fund's own row; a fund without flows has none.
@@ -2618,13 +2626,16 @@ function createOfficialRatioSourceCore(){
     if(api&&Object.hasOwn(raw,'riskMonthly')){
       const R=raw.riskMonthly,CODES=['SPY.NYSE','MXUS.LSE','USSC.LSE','QQQ.NASDAQ','EFA.NYSE','EIMI.LSE'],ok=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000;
       const tracked=[raw.accountShadow,...(raw.accountShadows||[])],next=x=>new Date(Date.parse(x+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-      if(!includeAssetAllocation||!Object.hasOwn(raw,'accountShadow')||!exact(R,['through','months','accounts','growth'])||R.through!==c.asOf||!Array.isArray(R.months)||R.months.length<13||R.months.length>240
+      if(!includeAssetAllocation||!Object.hasOwn(raw,'accountShadow')||!exact(R,['through','months','accounts','growth',...(Object.hasOwn(R||{},'cash')?['cash']:[])])||R.through!==c.asOf||!Array.isArray(R.months)||R.months.length<13||R.months.length>240
         ||!Array.isArray(R.accounts)||R.accounts.length!==tracked.length||!Array.isArray(R.growth)||R.growth.length!==CODES.length)fail();
       const n=R.months.length,first=tracked.map(a=>a.flows[0].date).sort()[0];
       for(const [k,x]of R.months.entries())if(!date(x)||x>=c.asOf||next(x).slice(8)!=='01'||k>0&&next(R.months[k-1]).slice(0,7)!==x.slice(0,7))fail();
       if(R.months[0].slice(0,7)!==first.slice(0,7))fail();
       for(const [i,a]of R.accounts.entries())if(!exact(a,['account','cents'])||a.account!==tracked[i].account||!Array.isArray(a.cents)||a.cents.length!==n||a.cents.some(v=>!Number.isSafeInteger(v)||Math.abs(v)>1e14))fail();
       for(const [k,g]of R.growth.entries())if(!exact(g,['code','ppm'])||g.code!==CODES[k]||!Array.isArray(g.ppm)||g.ppm.length!==n||!g.ppm.every(ok))fail();
+      // between-days:v1 — the dividend part of the benchmark's own figures: of each account's days, and of the month ends.
+      const kept=Object.hasOwn(R,'cash')?R.cash:null;
+      if(Object.hasOwn(R,'cash')&&(!exact(kept,['flows','months'])||!dividendPart(kept.months,R.growth[0].ppm)||!Array.isArray(kept.flows)||kept.flows.length!==tracked.length||!tracked.every((a,i)=>dividendPart(kept.flows[i],a.lines[0].growth.map(g=>g.ppm)))))fail();
       // What one unit put into the mix on a day was worth at month k's end: the same quotients, stopping at that month.
       const mixAt=(from,g,k)=>{
         const to=i=>R.growth[i+1].ppm[k],stops=anchors?anchors.dates.map((x,j)=>j).filter(j=>anchors.dates[j]>from&&anchors.dates[j]<=R.months[k]):[];
@@ -2635,7 +2646,7 @@ function createOfficialRatioSourceCore(){
       };
       const lines=tracked.map((a,i)=>{
         const actual=R.accounts[i].cents,bench=Array(n).fill(0),plan=Array(n).fill(0);
-        for(const [j,f]of a.flows.entries())for(let k=0;k<n;k++)if(f.date<=R.months[k]){bench[k]+=f.cents*a.lines[0].growth[j].ppm/R.growth[0].ppm[k];plan[k]+=f.cents*mixAt(f.date,MIX.map((_,p)=>a.lines[p+1].growth[j].ppm),k);}
+        for(const [j,f]of a.flows.entries())for(let k=0;k<n;k++)if(f.date<=R.months[k]){bench[k]+=between(f.cents,[a.lines[0].growth[j].ppm,kept?kept.flows[i][j]:0],[R.growth[0].ppm[k],kept?kept.months[k]:0]);plan[k]+=f.cents*mixAt(f.date,MIX.map((_,p)=>a.lines[p+1].growth[j].ppm),k);}
         return {name:a.account,flows:a.flows.filter(f=>f.date<=R.months[n-1]),series:[actual,bench,plan]};
       });
       // risk-quarterly:v1 (owner question 2026-11-30) — two further figures that say whether a calm line is calm or only
@@ -2683,17 +2694,19 @@ function createOfficialRatioSourceCore(){
       const next=x=>new Date(Date.parse(x+'T00:00:00Z')+86400000).toISOString().slice(0,10),gap=(x,y)=>Math.round((Date.parse(y+'T00:00:00Z')-Date.parse(x+'T00:00:00Z'))/86400000);
       if(!includeAssetAllocation||!exact(F,['through','days','growth','items'])||F.through!==c.asOf||!Array.isArray(F.days)||F.days.length<1||F.days.length>2000||!Array.isArray(F.growth)||F.growth.length!==CODES.length||!Array.isArray(F.items)||F.items.length<1||F.items.length>400)fail();
       for(const [i,x]of F.days.entries())if(!date(x)||x>c.asOf||i>0&&x<=F.days[i-1])fail();
-      for(const [k,g]of F.growth.entries())if(!exact(g,['code','ppm'])||g.code!==CODES[k]||!Array.isArray(g.ppm)||g.ppm.length!==F.days.length||!g.ppm.every(ok))fail();
+      for(const [k,g]of F.growth.entries())if(!exact(g,['code','ppm',...(Object.hasOwn(g||{},'cash')?['cash']:[])])||g.code!==CODES[k]||!Array.isArray(g.ppm)||g.ppm.length!==F.days.length||!g.ppm.every(ok)||Object.hasOwn(g,'cash')&&!dividendPart(g.cash,g.ppm))fail();
       const at=new Map(F.days.map((x,i)=>[x,i])),known=x=>x>c.asOf||at.has(x),ppm=(k,x)=>x>c.asOf?1000000:F.growth[k].ppm[at.get(x)];
-      // What one unit put in on a day was worth at the close of another day: the quotient of two figures to the report date.
-      const bench=(from,to)=>ppm(0,from)/ppm(0,next(to));
+      // A figure with its dividend part; none is known for a day that is not among these.
+      const divided=(k,x)=>x>c.asOf||!F.growth[k].cash?0:at.has(x)?F.growth[k].cash[at.get(x)]:null,figure=(k,x)=>[ppm(k,x),divided(k,x)];
+      // What one unit put in on a day was worth at the close of another day.
+      const bench=(from,to)=>between(1,figure(0,from),figure(0,next(to)));
       const mix=(from,to)=>{
-        const stops=anchors?anchors.dates.map((x,j)=>j).filter(j=>anchors.dates[j]>from&&anchors.dates[j]<=to):[],end=next(to);
+        const stops=anchors?anchors.dates.map((x,j)=>j).filter(j=>anchors.dates[j]>from&&anchors.dates[j]<=to):[],end=next(to),stop=(i,j)=>[anchors.ppm[i][j],divided(i+1,anchors.dates[j])];
         if(anchors&&anchors.dates[0]>from&&anchors.dates[0]<=to&&Number(anchors.dates[0].slice(0,4))!==Number(from.slice(0,4))+1)fail();
-        if(!stops.length)return MIX.reduce((n,bp,i)=>n+bp*ppm(i+1,from)/ppm(i+1,end),0)/10000;
-        let grown=MIX.reduce((n,bp,i)=>n+bp*ppm(i+1,from)/anchors.ppm[i][stops[0]],0)/10000;
-        for(let j=1;j<stops.length;j++)grown*=MIX.reduce((n,bp,i)=>n+bp*anchors.ppm[i][stops[j-1]]/anchors.ppm[i][stops[j]],0)/10000;
-        return grown*MIX.reduce((n,bp,i)=>n+bp*anchors.ppm[i][stops.at(-1)]/ppm(i+1,end),0)/10000;
+        if(!stops.length)return MIX.reduce((n,bp,i)=>n+between(bp,figure(i+1,from),figure(i+1,end)),0)/10000;
+        let grown=MIX.reduce((n,bp,i)=>n+between(bp,figure(i+1,from),stop(i,stops[0])),0)/10000;
+        for(let j=1;j<stops.length;j++)grown*=MIX.reduce((n,bp,i)=>n+between(bp,stop(i,stops[j-1]),stop(i,stops[j])),0)/10000;
+        return grown*MIX.reduce((n,bp,i)=>n+between(bp,stop(i,stops.at(-1)),figure(i+1,end)),0)/10000;
       };
       const power=(q,n)=>{let r=1,b=q;for(let k=n;k>0;k=Math.floor(k/2)){if(k%2)r*=b;b*=b;}return r;};
       // The daily rate at which money in, carried forward, equals money out: multiplications only, found by halving.
@@ -2709,7 +2722,7 @@ function createOfficialRatioSourceCore(){
       const beta=prices=>{
         let begin=prices.length-1;while(begin>0&&prices[begin][1]<=2*prices[begin-1][1]&&prices[begin-1][1]<=2*prices[begin][1])begin--;
         const ends=prices.slice(begin).filter((p,i,list)=>i===list.length-1||list[i+1][0].slice(0,7)!==p[0].slice(0,7)),x=[],y=[];
-        for(let i=1;i<ends.length;i++){const [a,v]=ends[i-1],[b,w]=ends[i],days=gap(a,b);if(days<20||days>45||!known(next(a))||!known(next(b)))continue;x.push(ppm(0,next(a))/ppm(0,next(b))-1);y.push(w/v-1);}
+        for(let i=1;i<ends.length;i++){const [a,v]=ends[i-1],[b,w]=ends[i],days=gap(a,b);if(days<20||days>45||!known(next(a))||!known(next(b)))continue;x.push(bench(next(a),b)-1);y.push(w/v-1);}
         if(x.length<12)return null;
         const mx=x.reduce((n,v)=>n+v,0)/x.length,my=y.reduce((n,v)=>n+v,0)/y.length,spread=x.reduce((n,v)=>n+(v-mx)**2,0);if(!(spread>0))return null;
         const centi=Math.round(x.reduce((n,v,i)=>n+(v-mx)*(y[i]-my),0)/spread*100);return Number.isSafeInteger(centi)&&Math.abs(centi)<=1000?{betaCenti:centi===0?0:centi,betaMonths:x.length}:null;
@@ -2728,9 +2741,9 @@ function createOfficialRatioSourceCore(){
         // and from the months that follow one another, how widely the fund's month swung, its worst month, and in the
         // benchmark's falling months how much of the benchmark's fall the fund took, each beside the benchmark's. Twelve
         // months for the swing, four of them falling ones for the share. Nothing more is asked for.
-        if(ends.every(p=>known(next(p[0])))){let top=0,low=0;for(const p of ends){const v=1000000/ppm(0,next(p[0]));top=Math.max(top,v);low=Math.min(low,v/top-1);}const s=Math.round(low*10000)+0;if(Number.isSafeInteger(s)&&s<=0&&s>=-10000)out.spyDrawBp=s;}
+        if(ends.every(p=>known(next(p[0])))){let top=ends[0][0],low=0;for(const [day]of ends){const v=bench(next(top),day);if(v>1)top=day;else low=Math.min(low,v-1);}const s=Math.round(low*10000)+0;if(Number.isSafeInteger(s)&&s<=0&&s>=-10000)out.spyDrawBp=s;}
         const sx=[],sy=[];
-        for(let i=1;i<ends.length;i++){const [a,v]=ends[i-1],[b,w]=ends[i],days=gap(a,b);if(days<20||days>45||!known(next(a))||!known(next(b)))continue;sx.push(ppm(0,next(a))/ppm(0,next(b))-1);sy.push(w/v-1);}
+        for(let i=1;i<ends.length;i++){const [a,v]=ends[i-1],[b,w]=ends[i],days=gap(a,b);if(days<20||days>45||!known(next(a))||!known(next(b)))continue;sx.push(bench(next(a),b)-1);sy.push(w/v-1);}
         if(sy.length>=12){
           const swing=list=>{const m=list.reduce((n,v)=>n+v,0)/list.length;return Math.round(Math.sqrt(list.reduce((n,v)=>n+(v-m)**2,0)/(list.length-1)*12)*10000)+0;};
           const row={volBp:swing(sy),spyVolBp:swing(sx),worstBp:Math.round(Math.min(...sy)*10000)+0,spyWorstBp:Math.round(Math.min(...sx)*10000)+0,stepMonths:sy.length};
@@ -4678,7 +4691,10 @@ function pevcClean(raw){
     seen.add(key);funds.push({key,name,account:text(f.account,30),kind:f.kind==='fixed'?'fixed':'fund',flows,nav,...(said?{said,saidOn}:{})});
   }
   // pevc-compare:v1 — the S&P 500 with dividends at month ends, as whole numbers on one scale; only their ratios are used.
-  const bench=(Array.isArray(raw.bench)?raw.bench:[]).slice(0,240).filter(x=>Array.isArray(x)&&day(x[0])&&Number.isSafeInteger(x[1])&&x[1]>0&&x[1]<=1e12).map(x=>[x[0],x[1]]).sort(byDay).filter((x,i,a)=>!i||a[i-1][0]!==x[0]);
+  // between-days:v1 (owner request 2026-12-31) — beside each, how much of it is dividends paid since that day, in millionths
+  // of what one unit put in then has become: in every row, or in none.
+  const lined=(Array.isArray(raw.bench)?raw.bench:[]).slice(0,240).filter(x=>Array.isArray(x)&&day(x[0])&&Number.isSafeInteger(x[1])&&x[1]>0&&x[1]<=1e12).sort(byDay).filter((x,i,a)=>!i||a[i-1][0]!==x[0]),
+    parted=lined.every(x=>Number.isSafeInteger(x[2])&&x[2]>=0&&x[2]*x[1]<1e12),bench=lined.map(x=>parted?[x[0],x[1],x[2]]:[x[0],x[1]]);
   // plan-line:v1 — every holding of every account at month ends, added up: what it was worth, and the gains and the
   // payouts counted so far; the same three for the two fund classes whose own months give the plan its swings.
   const whole=(w=>{
@@ -4841,22 +4857,29 @@ function pevcView(m,ui){
 // index that day, every sum that comes back is taken out of it that day, and what is left there is set against the
 // funds' latest valuation. These funds are valued a quarter or more late, so there is no fall or swing here — they would
 // read too small — and no second benchmark. The index arrives in the pack with the funds' own figures.
-function pevcBenchAt(bench,d){
-  const last=bench[bench.length-1];if(d<=bench[0][0])return bench[0][1];if(d>=last[0])return last[1];
+function pevcBenchAt(bench,d,k=1){
+  const last=bench[bench.length-1];if(d<=bench[0][0])return bench[0][k];if(d>=last[0])return last[k];
   let i=1;while(bench[i][0]<d)i++;
   const a=bench[i-1],b=bench[i],t=x=>Date.parse(x+'T00:00:00Z');
-  return a[1]+(b[1]-a[1])*(t(d)-t(a[0]))/(t(b[0])-t(a[0]));
+  return a[k]+(b[k]-a[k])*(t(d)-t(a[0]))/(t(b[0])-t(a[0]));
 }
+// between-days:v1 (owner request 2026-12-31) — the line keeps its dividends as cash, so the quotient of two of its levels
+// would carry dividends long paid out along with every later move, and past months would change with the day's market. One
+// unit put in on a day is therefore kept as two parts, the price part and the dividends paid since; on a later day the
+// price part is set against that day's, and the dividends paid after that day are taken off. A pack without the second
+// part gives the quotient of the levels, as before.
+function pevcBenchParts(bench,d){const paid=bench[0].length>2?pevcBenchAt(bench,d,2)/1e6:0;return [1e6/pevcBenchAt(bench,d)-paid,paid];}
+function pevcBenchWorth(bench,d,units,kept){const [price,paid]=pevcBenchParts(bench,d);return units/price*(1-paid)+kept;}
 function pevcCompareModel(data){
   const bench=data?.bench;if(!data||!Array.isArray(data.funds)||!Array.isArray(bench)||bench.length<2)return null;
-  const end=bench[bench.length-1][0],L=d=>pevcBenchAt(bench,d),all=[];
+  const end=bench[bench.length-1][0],all=[];
   const funds=data.funds.map(f=>{
     const flows=f.flows.filter(x=>x[0]<=end),navs=f.nav.filter(x=>x[0]<=end);if(!flows.some(x=>x[2]==='c'))return null;
-    let paid=0,back=0,units=0;const cash=[];
-    for(const [d,c,k] of flows){if(k==='c'){paid+=c;units+=c/L(d);cash.push([d,-c]);}else{back+=c;units-=c/L(d);cash.push([d,c]);}}
-    const nav=navs.length?navs[navs.length-1][1]:0,shadow=Math.round(units*L(end));all.push(...cash);
+    let paid=0,back=0,units=0,kept=0;const cash=[],steps=[];
+    for(const [d,c,k] of flows){const put=k==='c'?c:-c,[price,part]=pevcBenchParts(bench,d);if(k==='c')paid+=c;else back+=c;units+=put*price;kept+=put*part;cash.push([d,-put]);steps.push([d,put,put*price,put*part]);}
+    const nav=navs.length?navs[navs.length-1][1]:0,shadow=Math.round(pevcBenchWorth(bench,end,units,kept));all.push(...cash);
     return {key:f.key,name:f.name,short:f.name.replace(/^\d{4}-\d{2}-/,''),account:f.account,from:flows[0][0],valued:navs.length?navs[navs.length-1][0]:'',paid,back,nav,shadow,gap:nav-shadow,
-      own:pevcXirr([...cash,[end,nav]]),sp:shadow>0?pevcXirr([...cash,[end,shadow]]):null,flows,navs};
+      own:pevcXirr([...cash,[end,nav]]),sp:shadow>0?pevcXirr([...cash,[end,shadow]]):null,flows,navs,steps};
   }).filter(Boolean);
   if(!funds.length)return null;
   const sum=k=>funds.reduce((n,f)=>n+f[k],0),paid=sum('paid'),back=sum('back'),nav=sum('nav'),shadow=sum('shadow'),first=funds.map(f=>f.from).sort()[0];
@@ -4864,13 +4887,13 @@ function pevcCompareModel(data){
   // before its first valuation — beside what the same money had become in the index by then.
   const days=bench.map(x=>x[0]).filter(d=>d>=first),gapCents=[],netCents=[];
   for(const d of days){
-    let value=0,side=0,net=0;
+    let value=0,units=0,kept=0,net=0;
     for(const f of funds){
-      let u=0,cost=0;for(const [x,c,k] of f.flows){if(x>d)break;if(k==='c'){u+=c/L(x);cost+=c;}else{u-=c/L(x);cost-=c;}}
+      let cost=0;for(const [x,put,price,part] of f.steps){if(x>d)break;cost+=put;units+=price;kept+=part;}
       let v=null;for(const n of f.navs){if(n[0]>d)break;v=n[1];}
-      if(f.from<=d){value+=v===null?Math.max(0,cost):v;side+=u*L(d);net+=cost;}
+      if(f.from<=d){value+=v===null?Math.max(0,cost):v;net+=cost;}
     }
-    gapCents.push(Math.round(value-side));netCents.push(Math.max(0,Math.round(net)));
+    gapCents.push(Math.round(value-pevcBenchWorth(bench,d,units,kept)));netCents.push(Math.max(0,Math.round(net)));
   }
   return {end,first,funds,paid,back,nav,shadow,gap:nav-shadow,own:pevcXirr([...all,[end,nav]]),sp:shadow>0?pevcXirr([...all,[end,shadow]]):null,trend:days.length>2?{days,gapCents,netCents}:null};
 }
@@ -8790,11 +8813,13 @@ function investorScenarioInput(event){
 document.addEventListener("input",investorScenarioInput);document.addEventListener("click",investorScenarioInput);
 /* fee-progress:start */
 // fee-progress:v1 — how much of the accrued fee has been paid, and a one-tap draft for the amount still due. Display and draft only.
+// fee-rest:v1 (owner request 2026-12-31) — a payment already entered but dated after the statement is not yet in its figures,
+// so it is taken off the draft; with nothing left, or with one whose amount in dollars is not known, no draft is offered.
 function feeProgressModel(input){
   const f=input||{};
   if(![f.accrued,f.paid,f.due].every(Number.isFinite)||!/^\d{4}-\d{2}-\d{2}$/.test(String(f.asOf||""))||f.hold)return null;
-  const share=f.accrued>0?Math.min(1,Math.max(0,f.paid/f.accrued)):f.paid>0?1:0,payable=f.due>=.005;
-  return {asOf:f.asOf,accrued:f.accrued,paid:f.paid,due:f.due,share,fill:payable?{amount:f.due.toFixed(2),note:`截至 ${f.asOf} 应付费用`}:null};
+  const share=f.accrued>0?Math.min(1,Math.max(0,f.paid/f.accrued)):f.paid>0?1:0,waiting=f.waiting===undefined?0:f.waiting,rest=waiting===null?0:f.due-waiting,less=Math.abs(waiting)>=.005;
+  return {asOf:f.asOf,accrued:f.accrued,paid:f.paid,due:f.due,share,fill:rest>=.005?{amount:rest.toFixed(2),note:`截至 ${f.asOf} 应付费用${less?"（已减待计入）":""}`,...(less?{less}:{})}:null};
 }
 function feeProgressView(m){
   if(!m)return "";
@@ -8803,12 +8828,12 @@ function feeProgressView(m){
 }
 /* fee-progress:end */
 let _feeDueFill=null;
-function renderFeeProgress(feeView,B,G){
+function renderFeeProgress(feeView,B,G,waiting){
   const box=document.getElementById("feeProgress"),button=document.getElementById("btnAddFeeDue");
-  const m=feeView?.state==="verified"&&B?feeProgressModel({accrued:B.accrued,paid:B.paid,due:B.due,asOf:feeView.asOf,hold:!!G?.hold}):null;
+  const m=feeView?.state==="verified"&&B?feeProgressModel({accrued:B.accrued,paid:B.paid,due:B.due,asOf:feeView.asOf,hold:!!G?.hold,waiting}):null;
   _feeDueFill=m?.fill||null;
   if(box)box.innerHTML=feeProgressView(m);
-  if(button){button.hidden=!_feeDueFill;button.textContent=_feeDueFill?"按应付 "+usd(Number(_feeDueFill.amount),2)+" 新增":"";}
+  if(button){button.hidden=!_feeDueFill;button.textContent=_feeDueFill?(_feeDueFill.less?"按还需付 ":"按应付 ")+usd(Number(_feeDueFill.amount),2)+" 新增":"";}
 }
 function renderFees(feeView,st,B,G){
   const DB=editDB();
@@ -8816,7 +8841,7 @@ function renderFees(feeView,st,B,G){
   const t=document.getElementById("tblFee");
   const ordered=[...DB.fees].sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))),latest=ordered.at(-1),
     verified=feeView.state==="verified"&&!!B,later=f=>verified&&feePaidLater(f,feeView.asOf),waiting=ordered.filter(later),
-    waitingUsd=waiting.map(f=>feePaidUsd(f,DB.settings?.fx)),waitingText=waiting.length+" 笔"+(waitingUsd.every(v=>v!==null)?" · "+usd(waitingUsd.reduce((a,b)=>a+b,0),2):""),shown=feePaidShown;
+    waitingUsd=waiting.map(f=>feePaidUsd(f,DB.settings?.fx)),waitingSum=waitingUsd.every(v=>v!==null)?waitingUsd.reduce((a,b)=>a+b,0):null,waitingText=waiting.length+" 笔"+(waitingSum===null?"":" · "+usd(waitingSum,2)),shown=feePaidShown;
   t.innerHTML=(DB.fees.length?DB.fees.map(f=>`<div class="feeCard">
     <div class="fee-read"><div class="fee-top"><span class="fee-date">${esc(f.date||"未填日期")}</span><b class="fee-amt">${shown(f)}</b>${verified?`<span class="fee-tag${later(f)?" wait":""}">${later(f)?"待计入":"已计入"}</span>`:""}</div>${f.note?`<div class="fee-note">${esc(f.note)}</div>`:""}</div>
     <div class="fr"><input type="date" data-fee="${f.id}" data-k="date" value="${f.date||''}" style="flex:1 1 150px">
@@ -8826,7 +8851,7 @@ function renderFees(feeView,st,B,G){
     <div class="fr"><input data-fee="${f.id}" data-k="note" value="${esc(f.note||'')}" placeholder="备注（如：8 月费用）" style="flex:1"></div>
   </div>`).join(""):`<div class="empty">还没有付款记录</div>`)+
   `<div class="feeSum">${!verified?`<div><span>已登记 ${ordered.length} 笔</span><b>${esc(feeView.message||"")}</b></div>`:`<div><span>已计入 · 截至 ${esc(feeView.asOf)}</span><b>${ordered.length-waiting.length} 笔 · ${usd(B.paid,2)}</b></div>${waiting.length?`<div><span>待计入 · 下次每日更新</span><b>${waitingText}</b></div>`:""}${G.hold?`<div><span>应付费用</span><b class="hold">暂不可用</b></div>`:""}`}</div>`;
-  renderFeeProgress(feeView,B,G);}
+  renderFeeProgress(feeView,B,G,waitingSum);}
 function renderFlows(){
   const DB=editDB();
   const box=document.getElementById("flowBox");const auto=(DAILY.flowsAuto||[]);
