@@ -311,6 +311,9 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       })());
       return tails.get(code);
     };
+    // between-days:v1 (owner request 2026-12-31) — how much of a day's figure is dividends the library counts as paid from that
+    // day to its own last day. The few paid after it are inside the tail and stay there, so for the days after it this is nought.
+    const dividendsFrom=(code,from)=>from===d?0:libraryAt(code,from)?.cash??0;
     const fromLibrary=async(code,from)=>{
       const at=libraryAt(code,from);if(!at)return null;
       const ppm=Math.round(at.price*await tail(code)+at.cash);if(!Number.isSafeInteger(ppm)||ppm<1||ppm>1000000000)fail('SHAPE');
@@ -646,7 +649,8 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
             }
             growth.push({code,ppm});
           }
-          const measured={...allocationRaw,riskMonthly:{through:d,months,accounts:tracked.map(a=>({account:a.account,cents:cents.get(a.account)})),growth}};
+          const cash={flows:tracked.map(a=>a.flows.map(f=>dividendsFrom(RATIO_SHADOW_BENCHMARK,f.date))),months:months.map(end=>dividendsFrom(RATIO_SHADOW_BENCHMARK,new Date(Date.parse(end+'T00:00:00Z')+86400000).toISOString().slice(0,10)))};
+          const measured={...allocationRaw,riskMonthly:{through:d,months,accounts:tracked.map(a=>({account:a.account,cents:cents.get(a.account)})),growth,...([...cash.flows,cash.months].some(list=>list.some(v=>v>0))?{cash}:{})}};
           shadowNote.risk='BUILD';
           createOfficialRatioSourceCore().build(measured,{sourceSha256:'0'.repeat(64),sourceBytes:1});
           allocationRaw=measured;shadowNote.risk='KEPT';
@@ -838,7 +842,8 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
             if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs||result.requests>=RATIO_CAPTURE_BUDGET.requests-4){shadowNote.compare='TIME';fail('SHAPE');}
             ppm.push((await one(x,code)).ppm);
           }
-          growth.push({code,ppm});
+          const cash=days.map(x=>dividendsFrom(code,x));
+          growth.push({code,ppm,...(cash.some(v=>v>0)?{cash}:{})});
         }
         const compared={...allocationRaw,fundCompare:{through:d,days,growth,items}};
         shadowNote.compare='BUILD';
