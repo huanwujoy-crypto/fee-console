@@ -18,7 +18,7 @@ const SECRET='synthetic-client-secret-not-real',CLIENT='synthetic-client-id-not-
 const FEE={mainSha:'e'.repeat(40),accountingThrough:'2026-11-07',dataSha256:'1'.repeat(64),healthSha256:'2'.repeat(64)};
 const PLAN=(extra={})=>({mode:'publish-api',previousBodySha256:'b'.repeat(64),asOf:D,fee:{...FEE},...extra});
 // The shared synthetic report covers six of its ten members; give the other four a cash row so the report itself names all ten.
-const base=()=>{const c=syntheticCapture();c.accounts.find(a=>a.name==='Synthetic 6').name='ANTARCTICA';c.accounts.find(a=>a.name==='Synthetic 7').name='UBS';c.view.name=RATIO_CAPTURE_VIEW;c.group.name=c.report.custom_group.name=RATIO_CAPTURE_GROUPS.asset;const seen=new Set([...c.report.holdings,...c.report.cash_accounts].map(r=>r.portfolio.id));
+const base=()=>{const c=syntheticCapture();c.accounts.find(a=>a.name==='Synthetic 5').name='NOAH-US';c.accounts.find(a=>a.name==='Synthetic 6').name='ANTARCTICA';c.accounts.find(a=>a.name==='Synthetic 7').name='UBS';c.view.name=RATIO_CAPTURE_VIEW;c.group.name=c.report.custom_group.name=RATIO_CAPTURE_GROUPS.asset;const seen=new Set([...c.report.holdings,...c.report.cash_accounts].map(r=>r.portfolio.id));
   c.accounts.filter(a=>!seen.has(a.id)).forEach((a,i)=>{c.report.cash_accounts.push({...c.report.cash_accounts[0],id:7100+i,key:7100+i,value:6,portfolio:{id:a.id,consolidated:false,name:a.name}});c.report.value=Math.round(c.report.value*100+600)/100;});return c;};
 const accounts=base().accounts,scopeSha=sha(JSON.stringify(accounts.map(a=>a.name).sort()));
 const dispatch=(plan=PLAN(),extra={})=>{
@@ -893,6 +893,19 @@ test('every hedge and evergreen fund, sold ones included, is set beside the same
     assert.ok(Math.abs(same[0].volBp-same[0].spyVolBp)<=5&&Math.abs(same[0].worstBp-same[0].spyWorstBp)<=2&&Math.abs(same[0].drawBp-same[0].spyDrawBp)<=2);
     assert.ok(Math.abs(half[0].volBp/half[0].spyVolBp-0.5)<0.03&&half[0].worstBp>half[0].spyWorstBp&&half[0].drawBp>half[0].spyDrawBp);}
   for(const k of F.classes){assert.equal(k.all.count,k.items.length);assert.deepEqual(k.all,k.held);assert.equal(Object.hasOwn(k,'sold'),false);}
+  // capital-moves:v1 (owner request 2027-01-01) — capital a fund calls and capital it hands back are that day's money in and out. One such
+  // record used to take the whole fund out of both comparisons; it now stays in both, with the money counted on each side.
+  {const moved=[['2023-04-12','CAPITAL_CALL',20],['2024-05-10','CAPITAL_RETURN',-12.5]],s=await run(build((r,b)=>{const h=funds(b)[0],list=r.get(`${API}/api/v3/portfolios/${h.portfolio.id}/trades.json?consolidated=false&end_date=${D}`).trades;
+      for(const [day,kind,value]of moved)list.push({id:910000+list.length,holding_id:h.id,transaction_date:day,description_code:kind,state:'confirmed',value});}),{benchmarkLines:library});
+    const A=JSON.parse(s.objects.get(s.result.original.name)).allocation,p=JSON.parse(s.objects.get(s.result.input.name)),code=funds(base())[0].instrument.code,item=A.fundCompare.items.find(i=>i.securityCode===code),want=[['2023-04-12',2000],['2024-05-10',-1250]];
+    assert.deepEqual([s.shadow.status,s.shadow.compare,A.fundCompare.items.length],['KEPT','KEPT',raw.allocation.fundCompare.items.length]);
+    assert.deepEqual(item.flows.slice(1).map(x=>[x.date,x.cents]),want);assert.deepEqual(A.shadow.flows.filter(x=>x.sourceRow===item.sourceRow).slice(1).map(x=>[x.date,x.cents]),want);
+    const carried=q=>q.classification.fundDistributions.flatMap(x=>x.groups.flatMap(g=>g.holdings)).find(h=>h.securityCode===code).shadowCents,more=want.reduce((n,[day,cents])=>n+cents*close('SPY.NYSE',D)/close('SPY.NYSE',shift(day,-1)),0);
+    assert.ok(Math.abs(carried(p)-carried(prepared)-more)<=3,'carried '+(carried(p)-carried(prepared))+' '+more);}
+  // Units moved out to another account are money out for an account but not for a fund: that fund is left out of both, and it alone.
+  {const s=await run(build((r,b)=>{const h=funds(b)[0];r.get(`${API}/api/v3/portfolios/${h.portfolio.id}/trades.json?consolidated=false&end_date=${D}`).trades.push({id:920001,holding_id:h.id,transaction_date:'2024-05-10',description_code:'TRANSFER_OUT',state:'confirmed',value:-12.5});}),{benchmarkLines:library});
+    const A=JSON.parse(s.objects.get(s.result.original.name)).allocation,was=raw.allocation,code=funds(base())[0].instrument.code,row=was.fundCompare.items.find(i=>i.securityCode===code).sourceRow;
+    assert.deepEqual(A.fundCompare.items.map(i=>i.securityCode),was.fundCompare.items.map(i=>i.securityCode).filter(x=>x!==code));assert.deepEqual(A.shadow.flows,was.shadow.flows.filter(x=>x.sourceRow!==row));}
   // now-estimate:v1 (owner question 2026-12-02) - each held fund is carried from its last priced day to the report date the way
   // its twin moved. These funds move one for one with the benchmark, so the estimate is the benchmark's own growth over those days.
   {const lag=Math.round((Date.parse(D+'T00:00:00Z')-Date.parse(P+'T00:00:00Z'))/86400000),grown=Math.exp(0.0004*lag);assert.ok(lag>0);for(const x of items){assert.ok(Number.isSafeInteger(x.valueCents)&&x.valueCents>0&&Number.isSafeInteger(x.estCents));assert.ok(Math.abs(x.estCents/x.valueCents-grown)<=0.002,'estimate '+x.estCents/x.valueCents+' '+grown);}}
@@ -1078,7 +1091,7 @@ test('what the benchmark did up to a past day does not change with today\'s mark
 });
 
 // account-shadow-apart:v1 (owner request 2026-11-30). Synthetic figures only.
-test('accounts shown apart are read from the library alone, stay out of the sum and the measures, and never cost a window',async()=>{
+test('accounts shown apart are answered by the library, stay out of the sum and the measures, and ask nothing of their own',async()=>{
   const {map,close,shift,url,answer,codes}=accountFixture(),E='2026-11-01',days=[];for(let x='2017-01-01';x<=E;x=shift(x,1))days.push(x);
   assert.deepEqual(RATIO_ACCOUNT_SHADOW_APART,['NOAH-HK','NOAH-US']);
   const library={through:E,calendars:{ALL:days},lines:Object.fromEntries(codes.map(code=>[code,{calendar:'ALL',price:days.map(x=>Math.round(close(code,E)/close(code,x)*1000000)),cash:null}]))};
@@ -1100,8 +1113,8 @@ test('accounts shown apart are read from the library alone, stay out of the sum 
   // Neither the first account's reading nor the further accounts' list knows of it.
   assert.deepEqual(kept.accountShadow,JSON.parse(before.objects.get(before.result.input.name)).classification.assetAllocation.accountShadow);assert.equal(Object.hasOwn(kept,'accountShadows'),false);assert.equal(Object.hasOwn(raw,'accountShadows'),false);
   createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(JSON.parse(got.objects.get(got.result.original.name)),JSON.parse(got.objects.get(got.result.input.name)),{scopeHash:scopeSha,now:NOW});
-  // A day the library does not hold, an unconfirmed record or another kind of record: it is left out, at no cost, and nothing else changes.
-  for(const [rows,why]of [[[['2016-06-01','BUY',10],...N],'COST'],[[...N,['2024-01-05','BUY',5,'unconfirmed']],'FLOWS'],[[...N,['2024-01-05','TRANSFER_IN',5]],'FLOWS']]){
+  // A day before the library, an unconfirmed record, another kind of record or one signed the wrong way: it is left out, at no cost, and nothing else changes.
+  for(const [rows,why]of [[[['2016-06-01','BUY',10],...N],'COST'],[[...N,['2024-01-05','BUY',5,'unconfirmed']],'FLOWS'],[[...N,['2024-01-05','TRANSFER_IN',5]],'FLOWS'],[[...N,['2024-01-05','CAPITAL_RETURN',5]],'FLOWS'],[[...N,['2024-01-05','CAPITAL_CALL',-5]],'FLOWS']]){
     const lost=await run(map(r=>{tails(r);set(r,rows);}),{benchmarkLines:library}),a=JSON.parse(lost.objects.get(lost.result.input.name)).classification.assetAllocation;
     assert.deepEqual([lost.shadow.account,lost.shadow.accountApart],['KEPT',0]);assert.match(String(lost.shadow.accountSkip),/^(FLOWS|COST)$/);assert.ok(why);assert.equal(Object.hasOwn(a,'accountShadowsApart'),false);assert.equal(lost.result.requests,before.result.requests);assert.deepEqual(a.accountShadow,kept.accountShadow);
   }
@@ -1111,6 +1124,37 @@ test('accounts shown apart are read from the library alone, stay out of the sum 
   const build=edit=>{const a=structuredClone(raw);edit(a);return ()=>createOfficialRatioSourceCore().build(a,{sourceSha256:'0'.repeat(64),sourceBytes:1});};
   assert.doesNotThrow(build(()=>{}));
   for(const edit of [a=>{delete a.accountShadow;delete a.riskMonthly;delete a.planAnchors;},a=>{a.accountShadowsApart[0].account='UBS';},a=>{a.accountShadowsApart.push(structuredClone(a.accountShadowsApart[0]));},a=>{a.accountShadowsApart=[];},a=>{a.accountShadowsApart[0].extra=1;}])assert.throws(build(edit));
+});
+
+// apart-recent-days:v1 and capital-moves:v1 (owner request 2027-01-01). Synthetic figures only.
+test('a payment after the library ends no longer leaves its account out, and capital called or handed back is money in or out',async()=>{
+  const {map,close,shift,url,answer,codes}=accountFixture(),upTo=E=>{const days=[];for(let x='2017-01-01';x<=E;x=shift(x,1))days.push(x);
+    return {through:E,calendars:{ALL:days},lines:Object.fromEntries(codes.map(code=>[code,{calendar:'ALL',price:days.map(x=>Math.round(close(code,E)/close(code,x)*1000000)),cash:null}]))};};
+  // Every window from a day after the library's last to the report date may be asked for.
+  const open=(r,E)=>{for(const code of codes)for(let x=shift(E,1);x<D;x=shift(x,1))r.set(url(code,x,D),answer(code,x,D));};
+  const set=(r,name,rows)=>{const list=r.get(`${API}/api/v3/portfolios/${accounts.find(a=>a.name===name).id}/trades.json?consolidated=false&end_date=${D}`).trades;list.length=0;for(const [day,kind,value]of rows)list.push({id:400000+list.length,holding_id:1,transaction_date:day,description_code:kind,state:'confirmed',value});};
+  const go=async(E,hk,us=[])=>{const s=await run(map(r=>{open(r,E);set(r,'NOAH-HK',hk);set(r,'NOAH-US',us);}),{benchmarkLines:upTo(E)}),input=s.objects.get(s.result.input.name),original=s.objects.get(s.result.original.name);
+    assert.deepEqual([s.result.status,s.result.code,s.shadow.account],['CAPTURED',null,'KEPT']);
+    return {s,input:JSON.parse(input),original:JSON.parse(original),kept:JSON.parse(input).classification.assetAllocation,apart:JSON.parse(original).allocation.accountShadowsApart||[]};};
+  const N=[['2018-03-06','OPENING_BALANCE',900],['2020-02-03','CAPITAL_CALL',50],['2022-08-15','CAPITAL_RETURN',-35]],late=[['2026-11-04','BUY',30],['2026-11-06','CAPITAL_RETURN',-12],['2026-11-08','CAPITAL_CALL',4],[D,'CAPITAL_RETURN',-3]];
+  // Paid in, called and handed back after the library's last day, and on the report date itself: kept, and not one request more.
+  const none=await go('2026-11-01',[]),got=await go('2026-11-01',[...N,...late]);
+  assert.deepEqual([none.s.shadow.accountApart,got.s.shadow.accountApart,got.s.result.requests],[0,1,none.s.result.requests]);
+  assert.deepEqual(got.apart.map(a=>[a.account,a.flows.map(x=>[x.date,x.cents])]),[['NOAH-HK',[['2018-03-06',90000],['2020-02-03',5000],['2022-08-15',-3500],['2026-11-04',3000],['2026-11-06',-1200],['2026-11-08',400],[D,-300]]]]);
+  const exact=(code,x)=>x===D?1:close(code,D)/close(code,shift(x,-1));
+  for(const l of got.apart[0].lines)for(const g of l.growth)assert.ok(Math.abs(g.ppm/1000000/exact(l.code,g.from)-1)<0.0003,l.code+' '+g.from);
+  const k=got.kept.accountShadowsApart[0],spy=got.apart[0].flows.reduce((n,x)=>n+x.cents*exact('SPY.NYSE',x.date),0);assert.equal(k.netCents,93400);assert.ok(Math.abs(k.shadowCents-spy)<=Math.abs(spy)*0.0003+2);
+  // The first account is what it was, but for the rounding of a window of another length.
+  for(const key of ['valueCents','netCents'])assert.equal(got.kept.accountShadow[key],none.kept.accountShadow[key]);assert.ok(Math.abs(got.kept.accountShadow.shadowCents-none.kept.accountShadow.shadowCents)<=2);
+  createRatioSourceCore(names=>sha(JSON.stringify(names.map(s=>s.replaceAll('&amp;','&')).sort()))).verifyBrowserSourceAssociations(got.original,got.input,{scopeHash:scopeSha,now:NOW});
+  // Lone days far from the recent windows cost one window a benchmark each: as many as the further accounts may, and not one more.
+  const E='2026-05-01',lone=n=>Array.from({length:n},(_,i)=>[shift('2026-05-05',i*25),'BUY',10]),L=RATIO_ACCOUNT_BUDGET.moreWindows,plain=await go(E,[]),recent=[['2026-10-28','BUY',20]];
+  {const s=await go(E,[...N,...lone(L)]);assert.deepEqual([s.apart.map(a=>a.account),s.s.result.requests-plain.s.result.requests],[['NOAH-HK'],L*codes.length]);}
+  // One too many leaves that account out at no cost, and only that one: the other is read, and the first is what it was.
+  {const s=await go(E,[...N,...lone(L+1)],[...N,...recent]);assert.deepEqual([s.apart.map(a=>a.account),s.s.result.requests],[['NOAH-US'],plain.s.result.requests]);assert.deepEqual(s.kept.accountShadow,plain.kept.accountShadow);}
+  // The limit is one for both: what the first of them has used up the second cannot use again, though days already covered stay free.
+  {const s=await go(E,[...N,...lone(L)],[...N,['2026-05-09','BUY',10]]);assert.deepEqual(s.apart.map(a=>a.account),['NOAH-HK']);}
+  {const s=await go(E,[...N,...lone(L)],[...N,...lone(2),...recent]);assert.deepEqual([s.apart.map(a=>a.account),s.s.result.requests-plain.s.result.requests],[['NOAH-HK','NOAH-US'],L*codes.length]);}
 });
 
 // account-payouts:v1 and gap-attribution:v1 (2026-11-30). Synthetic figures only.
