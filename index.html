@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.180">
+<meta name="fee-console-build" content="4.10.181">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -220,7 +220,7 @@ section.pane{display:none} section.pane.on{display:block}
 #p-ratio .evergreen-fund{margin:0;border-top:1px solid var(--grid)}#p-ratio .evergreen-fund>summary{display:flex;gap:8px;align-items:center;min-height:56px;padding:8px 0;list-style:none;color:var(--ink-1)}.evergreen-fund-main{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}.evergreen-fund-main strong{font-size:14px;font-weight:600;overflow-wrap:anywhere}.evergreen-fund-main small{font-size:11px;color:var(--ink-2)}.evergreen-fund-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.evergreen-amount{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .exit-tag{display:inline-block;margin-top:3px;padding:2px 4px;border-radius:999px;border:1px solid transparent;background:color-mix(in srgb,#c8553d 20%,transparent);color:var(--ink-1);font-size:10px;line-height:1.25;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}.exit-tag[data-state="prepare"]{background:transparent;border:1px dashed color-mix(in srgb,#c8553d 75%,transparent)}.ratio-fund-holding-label{min-width:0;overflow-wrap:anywhere}.ratio-fund-holding-label .exit-tag{margin:0 0 0 4px}.ratio-exit-after{margin:6px 0 4px}
 .evergreen-pill{font-size:11px;line-height:1;padding:4px 8px;border-radius:999px;background:var(--chip);color:var(--ink-2);white-space:nowrap}.evergreen-pill[data-state="watch"]{background:color-mix(in srgb,#d99a2b 22%,transparent);color:var(--ink-1)}.evergreen-pill[data-state="prepare"],.evergreen-pill[data-state="partial"],.evergreen-pill[data-state="redeeming"]{background:color-mix(in srgb,#c8553d 22%,transparent);color:var(--ink-1)}.evergreen-kind{margin-bottom:2px}.evergreen-kind button[aria-pressed="true"]{font-weight:600}.evergreen-pill[data-state="pending"]{background:#c8553d;color:#fff;font-weight:600}.evergreen-week strong{color:#c8553d}.evergreen-due{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#c8553d 12%,transparent);font-size:12px;line-height:1.6}.evergreen-due strong{font-size:13px}.evergreen-window{margin:8px 0}.evergreen-window .row{margin:8px 0 4px}.evergreen-window[data-window="last"],.evergreen-window[data-window="missed"]{background:color-mix(in srgb,#c8553d 24%,transparent)}.evergreen-due p{margin:2px 0 0}.evergreen-assessment{margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:12px;line-height:1.65}.evergreen-assessment>summary{font-size:13px;font-weight:600;cursor:pointer}.evergreen-assessment p{margin:0 0 4px}.evergreen-assessment ul{margin:0;padding-left:16px;color:var(--ink-2)}.evergreen-pill[data-state="hold"]{background:color-mix(in srgb,#3f9a78 22%,transparent);color:var(--ink-1)}
-#p-ratio .evergreen-overview-table small.evergreen-claim{color:var(--ink-1);font-weight:600}.pevc-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 6px}.pevc-chips>div{border:1px solid var(--border);border-radius:10px;padding:5px 6px;min-width:0}.pevc-chips span{display:block;font-size:10px;color:var(--ink-2);white-space:nowrap}.pevc-chips b{display:block;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pevc-line{font-size:12px;line-height:1.6;margin:2px 0;font-variant-numeric:tabular-nums}#p-ratio .pevc-fund{border-top:1px solid var(--grid)}#p-ratio .pevc-fund>summary{min-height:44px}.pevc-main{flex:1;min-width:0;display:flex;flex-direction:column}.pevc-main strong{font-size:13px;color:var(--ink-1);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pevc-main small{font-size:11px;color:var(--ink-2)}.pevc-side{display:flex;align-items:center;gap:6px;flex:none}.pevc-side b{font-size:12px;color:var(--ink-1);font-variant-numeric:tabular-nums;min-width:40px;text-align:right}.pevc-bar{width:64px;height:10px;display:block}.pevc-bar .bg{fill:var(--chip)}.pevc-bar .all{fill:var(--good-text);opacity:.3}.pevc-bar .back{fill:var(--good-text)}.pevc-bar .one{stroke:var(--ink-1);stroke-width:1}.pevc-fund-body{padding:0 0 8px 18px}.pevc-flows,.pevc-log,.pevc-top{list-style:none;margin:4px 0;padding:0;font-size:12px}.pevc-flows li,.pevc-log li,.pevc-top li{display:flex;gap:8px;align-items:baseline;padding:3px 0;border-top:1px solid var(--border)}.pevc-flows li>span:first-child,.pevc-log li>span:first-child{color:var(--ink-2);font-variant-numeric:tabular-nums;flex:none}.pevc-log li>span:nth-child(2){min-width:0;overflow-wrap:anywhere}.pevc-log small{margin-left:4px;color:var(--ink-2);font-size:10px}.pevc-flows li b,.pevc-log li b,.pevc-top li b{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}.pevc-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;margin:4px 0}.pevc-table th,.pevc-table td{text-align:right;padding:4px 2px;border-top:1px solid var(--border)}.pevc-table th{font-weight:600;color:var(--ink-2)}.pevc-table th:first-child,.pevc-table td:first-child{text-align:left}.pevc-table small{margin-left:4px;color:var(--ink-2);font-size:10px}.pevc-trend rect.fc{opacity:.35}.pevc-trend rect.down{fill:var(--ink-2);opacity:.45}.pevc-trend .edge.fc{stroke-dasharray:3 2}.pevc-year>summary{font-size:13px}.evergreen-ahead-mark{font-style:normal;font-size:10px;font-weight:600;color:var(--ink-2);border:1px solid var(--border);border-radius:6px;padding:0 4px;margin-left:4px;white-space:nowrap}.evergreen-section{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}.evergreen-section button{font:inherit;font-size:13px;padding:0 2px;font-weight:600;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1);color:var(--ink-2)}.evergreen-section button[aria-pressed="true"]{background:var(--ink-1);color:var(--surface-1);border-color:var(--ink-1)}.evergreen-desk>.evergreen-section+h2{display:none}.evergreen-flow{margin:0 0 4px}.evergreen-ahead{margin:0 0 10px}.evergreen-ahead>summary{font-size:13px;font-weight:600;min-height:40px;display:flex;align-items:center;pointer-events:none;list-style:none}.evergreen-ahead>summary::-webkit-details-marker{display:none}#p-ratio .evergreen-ahead>summary::marker{content:''}#p-ratio .evergreen-ahead-month{margin:0;border-top:1px solid var(--grid)}#p-ratio .evergreen-ahead-month>summary{display:grid;grid-template-columns:12px 58px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:44px;padding:4px 0;font-size:12px;color:var(--ink-1);cursor:pointer}.evergreen-ahead-month>summary span:first-child{font-weight:600}.evergreen-ahead-month>summary span+span{color:var(--ink-2)}.evergreen-ahead-month[open]>summary span:first-child{color:var(--series-1)}#p-ratio table.evergreen-ahead-table{table-layout:fixed;width:100%;margin:0 0 8px}#p-ratio table.evergreen-ahead-table th:first-child{width:15%}#p-ratio table.evergreen-ahead-table th:nth-child(2){width:40%;text-align:left}#p-ratio table.evergreen-ahead-table tbody th{text-align:left}#p-ratio table.evergreen-ahead-table tbody tr:last-child th{border-bottom:0}#p-ratio table.evergreen-ahead-table th:nth-child(3),#p-ratio table.evergreen-ahead-table th:nth-child(4),#p-ratio table.evergreen-ahead-table th:nth-child(5){width:15%}#p-ratio table.evergreen-ahead-table td,#p-ratio table.evergreen-ahead-table th{padding-left:3px;padding-right:3px;font-size:11px;white-space:normal}#p-ratio table.evergreen-ahead-table thead th{white-space:nowrap}#p-ratio table.evergreen-ahead-table th small{display:block;font-weight:400;color:var(--ink-2)}#p-ratio table.evergreen-ahead-table tr[data-soon="true"] td:first-child{font-weight:700;color:var(--critical)}.evergreen-desk[data-evergreen-part="cash"] .evergreen-cash{border:0;padding:0;margin:0}#p-ratio .evergreen-desk[data-evergreen-part="cash"] .evergreen-cash>summary{pointer-events:none}#p-ratio .evergreen-desk[data-evergreen-part="cash"] .evergreen-cash>summary::before{content:none}
+#p-ratio .evergreen-overview-table small.evergreen-claim{color:var(--ink-1);font-weight:600}.pevc-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 6px}.pevc-chips>div{border:1px solid var(--border);border-radius:10px;padding:5px 6px;min-width:0}.pevc-chips span{display:block;font-size:10px;color:var(--ink-2);white-space:nowrap}.pevc-chips b{display:block;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pevc-line{font-size:12px;line-height:1.6;margin:2px 0;font-variant-numeric:tabular-nums}#p-ratio .pevc-fund{border-top:1px solid var(--grid)}#p-ratio .pevc-fund>summary{min-height:44px}.pevc-main{flex:1;min-width:0;display:flex;flex-direction:column}.pevc-main strong{font-size:13px;color:var(--ink-1);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pevc-main small{font-size:11px;color:var(--ink-2)}.pevc-side{display:flex;align-items:center;gap:6px;flex:none}.pevc-side b{font-size:12px;color:var(--ink-1);font-variant-numeric:tabular-nums;min-width:40px;text-align:right}.pevc-bar{width:64px;height:10px;display:block}.pevc-bar .bg{fill:var(--chip)}.pevc-bar .all{fill:var(--good-text);opacity:.3}.pevc-bar .back{fill:var(--good-text)}.pevc-bar .one{stroke:var(--ink-1);stroke-width:1}.pevc-fund-body{padding:0 0 8px 18px}.pevc-flows,.pevc-log{list-style:none;margin:4px 0;padding:0;font-size:12px}.pevc-flows li,.pevc-log li{display:flex;gap:8px;align-items:baseline;padding:3px 0;border-top:1px solid var(--border)}.pevc-flows li>span:first-child,.pevc-log li>span:first-child{color:var(--ink-2);font-variant-numeric:tabular-nums;flex:none}.pevc-log li>span:nth-child(2){min-width:0;overflow-wrap:anywhere}.pevc-log small{margin-left:4px;color:var(--ink-2);font-size:10px}.pevc-flows li b,.pevc-log li b{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}.pevc-trend rect.down{fill:var(--ink-2);opacity:.45}.pevc-title{font-size:13px;font-weight:600;color:var(--ink-1);margin:8px 0 6px}.pevc-step-bar{display:flex;gap:2px;height:14px;margin:2px 0 8px}.pevc-step-bar span{border-radius:3px;min-width:5px}.pevc .s1{--step:1}.pevc .s2{--step:.74}.pevc .s3{--step:.5}.pevc .s4{--step:.28}.pevc-step-bar span,.pevc-step .dot{background:var(--good-text);opacity:var(--step)}.pevc-step-bar .s5,.pevc-step.s5 .dot{background:var(--axis);opacity:.55}.pevc-step-head,.pevc-step-sum{display:grid;grid-template-columns:minmax(0,1fr) 66px 62px;align-items:center;padding-right:16px;text-align:right;font-variant-numeric:tabular-nums}.pevc-step-head{font-size:11px;color:var(--ink-2)}.pevc-step-sum{min-height:38px;border-top:1px solid var(--axis);font-size:13px;font-weight:600;color:var(--ink-1)}.pevc-step-sum span:first-child,.pevc-co-head span:first-child{text-align:left}#p-ratio .pevc-step{margin:0;border-top:1px solid var(--grid)}#p-ratio .pevc-step>summary{position:relative;display:grid;grid-template-columns:10px minmax(0,1fr) 66px 62px;gap:0;min-height:50px;padding:5px 16px 5px 0;font-size:13px;color:var(--ink-1);font-variant-numeric:tabular-nums}#p-ratio .pevc-step>summary::before,#p-ratio .pevc-step[open]>summary::before{content:none}.pevc-step>summary::after{content:"›";position:absolute;right:2px;top:50%;transform:translateY(-50%);color:var(--ink-muted)}.pevc-step[open]>summary::after{transform:translateY(-50%) rotate(90deg)}.pevc-step .dot{width:9px;height:9px;border-radius:3px}.pevc-step-name{padding-left:8px;line-height:1.35;min-width:0}.pevc-step-name small{display:block;font-size:11px;line-height:1.4;color:var(--ink-2)}.pevc-step>summary>span:nth-child(3),.pevc-step>summary>b{text-align:right;white-space:nowrap}.pevc-step>summary>b{font-weight:600}.pevc-step>.pevc-line{padding:0 16px 8px 18px}.pevc-co{list-style:none;margin:0 0 8px;padding:0 0 0 18px;font-size:12px}.pevc-co li{display:grid;grid-template-columns:minmax(0,1fr) 66px 62px;align-items:baseline;padding:6px 16px 6px 0;border-top:1px dashed var(--grid)}.pevc-co li:first-child{border-top:0}.pevc-co-name{min-width:0;overflow-wrap:anywhere}.pevc-co-name b{font-weight:600;color:var(--ink-1);margin-right:6px}.pevc-co-name small{display:inline-block;font-size:11px;color:var(--ink-2)}.pevc-co-name>em{display:block;font-style:normal;font-size:11px;line-height:1.5;color:var(--ink-2)}.pevc-co li>i{font-style:normal;text-align:right;white-space:nowrap;color:var(--ink-1);font-variant-numeric:tabular-nums}.pevc-co li>i.soon{font-weight:600}.pevc-co .rest{color:var(--ink-2)}.pevc-co-head{margin-top:4px}.pevc-co-own{padding-left:0;margin-bottom:2px}.pevc-co-name>em.pevc-tag{display:table;margin:2px 0 0;padding:1px 8px;border-radius:999px;background:var(--chip)}.pevc-co-name>em.pevc-tag[data-near="true"]{background:color-mix(in srgb,var(--good-text) 16%,transparent);color:var(--good-text)}.pevc-years svg{display:block;width:100%;height:auto}.pevc-years text{font-size:9.5px;fill:var(--ink-1);font-variant-numeric:tabular-nums}.pevc-years text.yr{font-size:9px;fill:var(--ink-2)}.pevc-years text.big{font-size:10px;font-weight:600}.pevc-years .up{fill:var(--good-text);opacity:.85}.pevc-years .sure{fill:var(--series-1)}.pevc-years .may{fill:var(--series-1);opacity:.32}.pevc-years .wh{fill:none;stroke:var(--ink-1);stroke-width:1.2}.pevc-years .zero{stroke:var(--axis);stroke-width:.6}.pevc-years .split{stroke:var(--axis);stroke-dasharray:2 3}.pevc-key{list-style:none;display:flex;flex-wrap:wrap;gap:4px 12px;margin:2px 0 6px;padding:0;font-size:11px;color:var(--ink-2)}.pevc-key i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--series-1)}.pevc-key i.up{background:var(--good-text);opacity:.85}.pevc-key i.may{opacity:.32}.pevc-tip{color:var(--ink-2)}.pevc-year>summary{font-size:13px}.evergreen-flow button{padding:6px 9px}.future-big{font-size:14px;margin:8px 0 0;color:var(--ink-1)}.future-big b{font-size:22px;font-weight:650;letter-spacing:-.02em;color:var(--ink-1);font-variant-numeric:tabular-nums}.future-sub{font-size:12px;color:var(--ink-2);margin:0 0 8px}.future-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px}.future-tiles button{font:inherit;text-align:left;border:1px solid var(--border);border-radius:10px;padding:7px 8px;min-width:0;background:none;color:var(--ink-1);cursor:pointer}.future-tiles span{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-2);white-space:nowrap}.future-tiles b{display:block;font-size:14px;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}.future-tiles small{display:block;font-size:10px;color:var(--ink-2);white-space:nowrap}.future-tiles i{width:9px;height:9px;border-radius:2px;flex:none}.future i.filed{background:var(--series-1)}.future i.planned{background:var(--series-1);opacity:.42}.future i.pevc{background:repeating-linear-gradient(135deg,var(--good-text) 0 2px,transparent 2px 4px);outline:1px solid var(--good-text);outline-offset:-1px;opacity:.75}#p-ratio .future-part{margin:0;border-top:1px solid var(--grid)}#p-ratio .future-part>summary{display:grid;grid-template-columns:54px minmax(0,1fr) 70px 10px;gap:8px;align-items:center;min-height:50px;font-size:13px;color:var(--ink-1);cursor:pointer}#p-ratio .future-part>summary::before,#p-ratio .future-part[open]>summary::before{content:none}.future-part>summary::after{content:"›";color:var(--ink-muted)}.future-part[open]>summary::after{transform:rotate(90deg)}.future-part>summary small{display:block;font-size:10px;line-height:1.3;color:var(--ink-2)}.future-track{display:flex;gap:2px;height:14px}.future-track i{display:block;height:100%;border-radius:3px;min-width:2px}.future-worth{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.future-worth b{display:block;font-weight:600}.future-list{list-style:none;margin:0 0 8px;padding:0}.future-list li{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:6px 18px 6px 0;border-top:1px dashed var(--grid);font-size:12px}.future-list li>span:first-child{color:var(--ink-2);font-variant-numeric:tabular-nums}.future-list li>span:nth-child(2){min-width:0;color:var(--ink-1);overflow-wrap:anywhere}.future-list small{display:block;font-size:11px;line-height:1.5;color:var(--ink-2)}.future-list b{font-weight:600;color:var(--ink-1);font-variant-numeric:tabular-nums;white-space:nowrap}.future-list em{font-style:normal;font-size:10px;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--ink-2);white-space:nowrap}.evergreen-ahead-mark{font-style:normal;font-size:10px;font-weight:600;color:var(--ink-2);border:1px solid var(--border);border-radius:6px;padding:0 4px;margin-left:4px;white-space:nowrap}.evergreen-section{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}.evergreen-section button{font:inherit;font-size:13px;padding:0 2px;font-weight:600;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--surface-1);color:var(--ink-2)}.evergreen-section button[aria-pressed="true"]{background:var(--ink-1);color:var(--surface-1);border-color:var(--ink-1)}.evergreen-desk>.evergreen-section+h2{display:none}.evergreen-flow{margin:0 0 4px}.evergreen-ahead{margin:0 0 10px}.evergreen-ahead>summary{font-size:13px;font-weight:600;min-height:40px;display:flex;align-items:center;pointer-events:none;list-style:none}.evergreen-ahead>summary::-webkit-details-marker{display:none}#p-ratio .evergreen-ahead>summary::marker{content:''}#p-ratio .evergreen-ahead-month{margin:0;border-top:1px solid var(--grid)}#p-ratio .evergreen-ahead-month>summary{display:grid;grid-template-columns:12px 58px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:44px;padding:4px 0;font-size:12px;color:var(--ink-1);cursor:pointer}.evergreen-ahead-month>summary span:first-child{font-weight:600}.evergreen-ahead-month>summary span+span{color:var(--ink-2)}.evergreen-ahead-month[open]>summary span:first-child{color:var(--series-1)}#p-ratio table.evergreen-ahead-table{table-layout:fixed;width:100%;margin:0 0 8px}#p-ratio table.evergreen-ahead-table th:first-child{width:15%}#p-ratio table.evergreen-ahead-table th:nth-child(2){width:40%;text-align:left}#p-ratio table.evergreen-ahead-table tbody th{text-align:left}#p-ratio table.evergreen-ahead-table tbody tr:last-child th{border-bottom:0}#p-ratio table.evergreen-ahead-table th:nth-child(3),#p-ratio table.evergreen-ahead-table th:nth-child(4),#p-ratio table.evergreen-ahead-table th:nth-child(5){width:15%}#p-ratio table.evergreen-ahead-table td,#p-ratio table.evergreen-ahead-table th{padding-left:3px;padding-right:3px;font-size:11px;white-space:normal}#p-ratio table.evergreen-ahead-table thead th{white-space:nowrap}#p-ratio table.evergreen-ahead-table th small{display:block;font-weight:400;color:var(--ink-2)}#p-ratio table.evergreen-ahead-table tr[data-soon="true"] td:first-child{font-weight:700;color:var(--critical)}.evergreen-desk[data-evergreen-part="cash"] .evergreen-cash{border:0;padding:0;margin:0}#p-ratio .evergreen-desk[data-evergreen-part="cash"] .evergreen-cash>summary{pointer-events:none}#p-ratio .evergreen-desk[data-evergreen-part="cash"] .evergreen-cash>summary::before{content:none}
 .evergreen-tabs{margin:0 0 6px;border-bottom:1px solid var(--grid)}.evergreen-tabs button{padding:6px 10px}.evergreen-note{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:16px;line-height:1.5;border:1px solid var(--border);border-radius:9px;padding:8px 10px;background:var(--surface-1);color:var(--ink-1);resize:vertical}.evergreen-panel>h4:first-child{margin-top:4px}.evergreen-cash{margin:8px 0 10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px}.evergreen-cash>summary{font-size:13px;font-weight:600;cursor:pointer;color:var(--ink-1)}.evergreen-cash h4{font-size:11px;font-weight:600;color:var(--ink-2);margin:12px 0 2px}.evergreen-cash-list{list-style:none;margin:6px 0;padding:0}.evergreen-cash-list li{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:8px;align-items:start;padding:7px 0;border-top:1px solid var(--grid);font-size:12px}.evergreen-cash-date{font-variant-numeric:tabular-nums;color:var(--ink-1)}.evergreen-cash-what{display:flex;flex-direction:column;gap:2px;min-width:0}.evergreen-cash-what strong{font-weight:600;overflow-wrap:anywhere}.evergreen-cash-what small{font-size:11px;color:var(--ink-2);line-height:1.5}.evergreen-cash-what small b{color:#c8553d}.evergreen-cash-amount{font-variant-numeric:tabular-nums;white-space:nowrap}.evergreen-cash-list li[data-basis="platform"] .evergreen-cash-date{font-weight:600}.evergreen-cash-list li[data-basis="typical"] .evergreen-cash-date,.evergreen-cash-list li[data-basis="rollover"] .evergreen-cash-date,.evergreen-cash-list li[data-basis="audit"] .evergreen-cash-date,.evergreen-cash-list li[data-basis="whatif"] .evergreen-cash-date{color:var(--ink-2);font-style:italic}.evergreen-cash-list li[data-overdue="true"] .evergreen-cash-date{color:#c8553d}.evergreen-cash-answer{font-size:13px;line-height:1.6;margin:6px 0}
 /* within-tiles:v1 (owner request 2026-11-24) — the 30/90/180-day totals as three equal tiles instead of one run-on line. */
 .evergreen-within{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 8px}
@@ -1235,7 +1235,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.180";
+const UI_VERSION_LABEL=" · v4.10.181";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4665,15 +4665,18 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function')
 // pevc-desk:v1 (owner request 2026-12-09) — the PE/VC funds' money in and out, in the part of the funds page that is about
 // money coming back. Paid in is what the provider records as purchases (each capital call bought at one dollar a unit);
 // back is every distribution it records as a dividend, return of capital included — which is why nothing here needs the
-// two told apart — and the proceeds of any sale; held is its latest valuation. Beside them a forecast of distributions:
-// the pacing model institutions use, slowed or sped to the owner's own last three years. The figures arrive in the
-// encrypted pack, already cleaned; nothing here asks for anything, and nothing here is advice.
+// two told apart — and the proceeds of any sale; held is its latest valuation. The figures arrive in the encrypted pack,
+// already cleaned; nothing here asks for anything, and nothing here is advice.
 const EVERGREEN_PEVC_KEY='feeConsole.evergreen.pevc.v1';
-// Takahashi–Alexander: a year's distribution = value × (1 + growth) × min(1, pace × (age ÷ life)^bow).
-const PEVC_MODEL={life:12,bow:2.5,growth:0.08,back:3};
-const PEVC_HOW=[['own','按你的节奏'],['low','保守'],['market','行业模型']];
+// pevc-look:v1 (owner request 2027-01-01) — one year differs too much from the next for any yearly pace to say what comes, so
+// the forecast by pace is gone. Each fund is read down to what it holds, and every holding stands on one of five steps towards
+// cash: sold and waiting to be paid out; listed and soon free to sell; a fund that pays out every quarter; possible once it is
+// listed or free to sell; nothing planned. The owner's share of each, and how much of it may arrive within twelve months, are
+// worked out beforehand from the funds' own reports and come in the pack; here they are only added up. Beyond twelve months
+// nothing is guessed. Each step: its name, and the word its holdings are counted with.
+const PEVC_STEPS=[['已卖出，等基金分','笔'],['已上市，近期能卖','家'],['每季派钱','只'],['可能，要等上市或解禁','项'],['还没有计划','']];
 const PEVC_KIND={c:'出资',d:'分配',r:'本金返还',i:'收益分配',s:'卖出回款'};
-let _pevcTab='pace',_pevcHow='own',_pevcSort='year',_pevcOpen=new Set(),_pevcYear=null;
+let _pevcTab='pace',_pevcSort='year',_pevcOpen=new Set(),_pevcSteps=new Set(),_pevcYear=null;
 function pevcClean(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
   const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'));
@@ -4689,7 +4692,7 @@ function pevcClean(raw){
     const nav=(Array.isArray(f.nav)?f.nav:[]).slice(0,400).filter(x=>Array.isArray(x)&&day(x[0])&&cents(x[1])).map(x=>[x[0],x[1]]).sort(byDay);
     if(!flows.some(x=>x[2]==='c'))continue;
     // pevc-said:v1 (owner request 2026-12-10) — what the fund's manager has said about money coming back, as one dated
-    // line taken from its report or meeting notes. It is shown beside the figures and never enters the forecast.
+    // line taken from its report or meeting notes. It is shown beside the figures.
     const said=text(f.said,120),saidOn=said&&day(f.saidOn)?f.saidOn:'';
     seen.add(key);funds.push({key,name,account:text(f.account,30),kind:f.kind==='fixed'?'fixed':'fund',flows,nav,...(said?{said,saidOn}:{})});
   }
@@ -4709,7 +4712,21 @@ function pevcClean(raw){
     const fund=Array.isArray(w.cspx)&&w.cspx.length===n&&w.cspx.every(v=>Number.isSafeInteger(v)&&v>0&&v<=1e12);
     return {months:[...w.months],...pick(w),hedge:pick(w.hedge),evergreen:pick(w.evergreen),...(fund?{cspx:[...w.cspx]}:{})};
   })(raw.whole);
-  return funds.length?{asOf:raw.asOf,funds,...(bench.length>1?{bench}:{}),...(whole?{whole}:{})}:null;
+  // pevc-look:v1 — of each fund, one row for each holding: its name, its step, the owner's share, what may arrive within twelve
+  // months, and a few words on where it stands. Exactly one row of a fund has no share of its own: it is what is left of the
+  // fund's value, so the rows always add up to it. A fund whose rows are not all sound has no list, rather than part of one.
+  const look=(w=>{
+    if(!w||typeof w!=='object'||!day(w.on)||!Array.isArray(w.funds))return null;
+    const list=[],met=new Set(),lines=(a,ok)=>(Array.isArray(a)?a:[]).slice(0,80).filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&ok(x[0])&&text(x[1],60)).map(x=>[text(x[0],40),text(x[1],60)]);
+    for(const f of w.funds.slice(0,80)){
+      const key=text(f?.key,40),rows=(Array.isArray(f?.rows)?f.rows:[]).map(r=>Array.isArray(r)&&text(r[0],40)&&Number.isInteger(r[1])&&r[1]>=1&&r[1]<=PEVC_STEPS.length&&(r[2]===null||cents(r[2]))&&cents(r[3])?[text(r[0],40),r[1],r[2],r[3],text(r[4],24)]:null);
+      if(!seen.has(key)||met.has(key)||rows.length>20||rows.includes(null)||rows.filter(r=>r[2]===null).length!==1)continue;
+      met.add(key);list.push({key,short:text(f.short,20),on:day(f.on)?f.on:'',rows});
+    }
+    const r=w.range,t=w.test,range=Array.isArray(r)&&r.length===2&&r.every(cents)&&r[0]<=r[1]?[r[0],r[1]]:null,test=t&&typeof t==='object'&&typeof t.year==='string'&&/^\d{4}$/.test(t.year)&&cents(t.est)&&cents(t.old)?{year:t.year,est:t.est,old:t.old}:null;
+    return list.length?{on:w.on,priced:day(w.priced)?w.priced:'',range,test,notes:lines(w.notes,v=>text(v,40)),when:lines(w.when,v=>/^\d{4}-\d{2}(-\d{2})?$/.test(v)),funds:list}:null;
+  })(raw.look);
+  return funds.length?{asOf:raw.asOf,funds,...(bench.length>1?{bench}:{}),...(whole?{whole}:{}),...(look?{look}:{})}:null;
 }
 function pevcStored(){return typeof evergreenStored==='function'?pevcClean(evergreenStored(EVERGREEN_PEVC_KEY,null)):null;}
 // The yearly rate at which dated sums net to nothing; null where no rate does (all in, or all out).
@@ -4722,12 +4739,10 @@ function pevcXirr(cash){
   for(let i=0;i<200;i++){const m=(lo+hi)/2,v=npv(m);if(a*v<=0)hi=m;else{lo=m;a=v;}}
   return (lo+hi)/2;
 }
-function pevcModel(data,today,how){
+function pevcModel(data,today){
   if(!data||!Array.isArray(data.funds)||!data.funds.length)return null;
-  const T=d=>Date.parse(d+'T00:00:00Z'),DAY=864e5,YEAR=365.25*DAY,shift=(d,n)=>new Date(T(d)+n*DAY).toISOString().slice(0,10);
-  const M=PEVC_MODEL,pace=(age,k)=>Math.min(1,k*Math.pow(Math.max(0,age)/M.life,M.bow));
-  const navAt=(points,d)=>{let v=null;for(const [x,c] of points)if(x<=d)v=c;return v;};
-  const sum=l=>l.reduce((n,x)=>n+x[1],0),yearAgo=shift(today,-365),recent=x=>x[0]>yearAgo&&x[0]<=today;
+  const T=d=>Date.parse(d+'T00:00:00Z'),DAY=864e5,YEAR=365.25*DAY;
+  const sum=l=>l.reduce((n,x)=>n+x[1],0),yearAgo=new Date(T(today)-365*DAY).toISOString().slice(0,10),recent=x=>x[0]>yearAgo&&x[0]<=today;
   const funds=data.funds.map(f=>{
     const calls=f.flows.filter(x=>x[2]==='c'),backs=f.flows.filter(x=>x[2]!=='c'),first=calls[0][0],last=f.nav.length?f.nav[f.nav.length-1]:null,nav=last?last[1]:0;
     const paid=sum(calls),back=sum(backs),end=[last?last[0]:first,f.flows[f.flows.length-1][0]].sort()[1];
@@ -4736,33 +4751,7 @@ function pevcModel(data,today,how){
       count:backs.length,lastBack:backs.length?backs[backs.length-1][0]:'',
       year:sum(backs.filter(recent)),yearCount:backs.filter(recent).length};
   });
-  // The pace: over the last three years, what the model would have expected from each fund's value at the start of each
-  // year, beside what actually came back. Their ratio slows or speeds the model to the owner's own experience.
-  let want=0,got=0;
-  for(let j=0;j<M.back;j++){
-    const to=shift(today,-365*j),from=shift(to,-365);
-    for(const f of funds){
-      if(f.kind!=='fund'||f.first>=from)continue;
-      const n=navAt(f.points,from);if(!n)continue;
-      want+=pace((T(to)-T(f.first))/YEAR,1)*n*(1+M.growth);
-      got+=sum(f.flows.filter(x=>x[2]!=='c'&&x[0]>from&&x[0]<=to));
-    }
-  }
-  const k=want>0?Math.min(3,Math.max(0.1,got/want)):1,ways={own:[k,M.growth],low:[k,0],market:[1,M.growth]};
   const paid=funds.reduce((n,f)=>n+f.paid,0),back=funds.reduce((n,f)=>n+f.back,0),nav=funds.reduce((n,f)=>n+f.nav,0);
-  const scen={};
-  for(const [id] of PEVC_HOW){
-    const [kk,g]=ways[id],years=Array(20).fill(0),by=[];
-    for(const f of funds){
-      if(f.kind!=='fund'||!f.nav)continue;
-      let n=f.nav,next=0;
-      for(let i=0;i<20;i++){const d=pace(f.age+i+1,kk)*n*(1+g);n=n*(1+g)-d;years[i]+=d;if(!i)next=d;}
-      if(next>=100)by.push({key:f.key,short:f.short,next:Math.round(next)});
-    }
-    let c=back,payback=back>=paid?0:null;
-    for(let i=0;i<years.length&&payback===null;i++){c+=years[i];if(c>=paid)payback=i+1;}
-    scen[id]={k:kk,growth:g,years:years.slice(0,5).map(Math.round),next:Math.round(years[0]),payback,by:by.sort((a,b)=>b.next-a.next).slice(0,5)};
-  }
   const y0=Number(funds.reduce((a,f)=>f.vintage<a?f.vintage:a,today.slice(0,4))),yc=Number(today.slice(0,4)),years=[];
   for(let y=y0;y<=yc;y++){const ys=String(y),pick=t=>funds.reduce((n,f)=>n+sum(f.flows.filter(x=>x[0].startsWith(ys)&&t(x[2]))),0);years.push({y:ys,calls:pick(t=>t==='c'),back:pick(t=>t!=='c')});}
   // pevc-rate:v1 (owner request 2026-12-23) — one rate for one fund wherever the funds page shows it: the comparison's own,
@@ -4773,78 +4762,135 @@ function pevcModel(data,today,how){
     f.irr=same?(same.funds.find(x=>x.key===f.key)?.own??null):pevcXirr(cash);
   }
   return {asOf:data.asOf,today,funds,paid,back,nav,dpi:paid?back/paid:0,tvpi:paid?(back+nav)/paid:0,irr:same?same.own:pevcXirr(all),rateOn,
-    year:funds.reduce((n,f)=>n+f.year,0),yearCount:funds.reduce((n,f)=>n+f.yearCount,0),k,want:Math.round(want),got:Math.round(got),years,
-    how:Object.hasOwn(scen,how)?how:'own',scen,fixed:funds.filter(f=>f.kind==='fixed').map(f=>f.short),
-    returned:funds.filter(f=>f.paid&&f.dpi>=1).map(f=>f.short),some:funds.filter(f=>f.back&&f.dpi<1).length,none:funds.filter(f=>!f.back).length};
+    year:funds.reduce((n,f)=>n+f.year,0),yearCount:funds.reduce((n,f)=>n+f.yearCount,0),years,
+    returned:funds.filter(f=>f.paid&&f.dpi>=1).map(f=>f.short),some:funds.filter(f=>f.back&&f.dpi<1).length,none:funds.filter(f=>!f.back).length,look:pevcLook(data.look,funds,today)};
+}
+// pevc-look:v1 — the list set against the book: each fund's holdings in money, the five steps added up, and what has come back
+// since the list was made. A list that names more than its fund is now worth is scaled down to it. A fund without a list
+// stands on the last step with nothing expected, and is named. A list a year old says nothing any more.
+function pevcLook(look,funds,today){
+  const T=d=>Date.parse(d+'T00:00:00Z'),days=look?Math.round((T(today)-T(look.on))/864e5):0;
+  if(!look||days>365)return null;
+  const lists=new Map(look.funds.map(f=>[f.key,f])),notes=new Map(look.notes),steps=PEVC_STEPS.map(()=>({nav:0,soon:0,rows:[]})),own={},blank=[],dates=[];
+  for(const f of funds){
+    if(!f.nav)continue;
+    const l=lists.get(f.key);if(!l){blank.push(f.short);steps[steps.length-1].nav+=f.nav;continue;}
+    const named=l.rows.reduce((n,r)=>n+(r[2]||0),0),k=named>f.nav?f.nav/named:1,parts=l.rows.map(r=>r[2]===null?null:Math.floor(r[2]*k)),left=f.nav-parts.reduce((n,v)=>n+(v||0),0);
+    const rows=l.rows.map(([name,step,,soon,tag],i)=>{const nav=parts[i]===null?left:parts[i];return {name,step,nav,soon:Math.min(nav,Math.round(soon*k)),tag};}).sort((a,b)=>a.step-b.step||b.nav-a.nav);
+    own[f.key]={on:l.on,rows,soon:rows.reduce((n,r)=>n+r.soon,0)};if(l.on)dates.push(l.on);
+    for(const r of rows){
+      const s=steps[r.step-1],who=l.short||f.short,name=r.step===3?who:r.name;let one=s.rows.find(x=>x.name===name);
+      if(!one){one={name,nav:0,soon:0,note:notes.get(name)||'',top:-1,funds:[]};s.rows.push(one);}
+      for(const x of [s,one]){x.nav+=r.nav;x.soon+=r.soon;}
+      one.funds.push([who,r.nav]);if(!notes.has(name)&&r.nav>one.top){one.top=r.nav;one.note=r.tag;}
+    }
+  }
+  for(const s of steps){s.rows.sort((a,b)=>b.nav-a.nav);for(const r of s.rows)r.funds.sort((a,b)=>b[1]-a[1]);}
+  const est=steps.reduce((n,s)=>n+s.soon,0),got=funds.reduce((n,f)=>n+f.flows.reduce((a,[d,c,t])=>a+(t!=='c'&&d>look.on&&d<=today?c:0),0),0);dates.sort();
+  return {on:look.on,priced:look.priced,days,range:look.range,test:look.test,when:look.when,steps,own,blank,est,got,rest:Math.max(0,est-got),from:dates[0]||'',to:dates[dates.length-1]||''};
 }
 function pevcWan(c){const w=c/1e6,a=Math.abs(w);return (w<0?'−':'')+(a>=100?Math.round(a).toLocaleString('en-US'):a>=10?(Math.round(a*10)/10).toString():(Math.round(a*100)/100).toString())+' 万';}
 function pevcUsd(c){return 'USD '+Math.round(c/100).toLocaleString('en-US');}
-// The book year by year: each year's calls below the line and money back above it, the forecast years paler, and over
-// them the running net — paid in less money back — which climbs back through nought in the year the book has paid back.
-function pevcPaceView(m,how){
+// An estimate in round figures: whole above ten, one place below it, and the range to the nearest ten.
+function pevcNear(c,unit=' 万'){const w=c/1e6;return (w<0.05?'0':w<9.95?(Math.round(w*10)/10).toFixed(1):Math.round(w).toLocaleString('en-US'))+unit;}
+function pevcSpan(range,less=0){if(!range)return '';const [a,b]=range.map(c=>Math.round(Math.max(0,c-less)/1e7)*10);return b>a?a+'–'+b+' 万':'';}
+// The book year by year: each year's calls below the line and money back above it, and over them the running net — paid in
+// less money back. Only what has happened.
+function pevcPaceView(m){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const s=m.scen[how]||m.scen.own,name=Object.fromEntries(PEVC_HOW)[how]||PEVC_HOW[0][1],yc=Number(m.today.slice(0,4));
-  const slots=[...m.years.map(r=>({...r,fc:false})),...s.years.map((v,i)=>({y:String(yc+i+1),calls:0,back:v,fc:true}))];
+  const now=m.today.slice(0,4),slots=m.years.filter(r=>r.y<now||r.calls||r.back).map(r=>({...r}));if(!slots.length)return '';
   let run=0;for(const r of slots){run+=r.back-r.calls;r.cum=run;}
-  const n=slots.length,h=m.years.length,W=320,H=160,L=6,R=6,T=10,B=90,S0=102,S1=148;
+  const n=slots.length,W=320,H=160,L=6,R=6,T=10,B=90,S0=102,S1=148;
   const g=slots.map(r=>r.cum/100),hi=Math.max(0,...g),lo=Math.min(0,...g),span=hi-lo||1;
   const X=i=>L+(W-L-R)*(i+0.5)/n,Y=v=>T+(B-T)*(hi-v)/span,q=v=>(Math.round(v*10)/10).toString(),zero=Y(0);
   const most=Math.max(1,...slots.map(r=>Math.max(r.calls,r.back)/100)),mid=(S0+S1)/2,half=(S1-S0)/2,wide=Math.max(1,(W-L-R)/n*0.36),tall=v=>q(Math.max(0.6,half*v/100/most));
   const pts=g.map((v,i)=>q(X(i))+','+q(Y(v))),area='M'+q(X(0))+','+q(zero)+' L'+pts.join(' L')+' L'+q(X(n-1))+','+q(zero)+'Z';
   const bars=slots.map((r,i)=>(r.calls?'<rect class="down" x="'+q(X(i)-wide)+'" y="'+q(mid)+'" width="'+q(wide)+'" height="'+tall(r.calls)+'"/>':'')
-    +(r.back?'<rect class="up'+(r.fc?' fc':'')+'" x="'+q(r.fc?X(i)-wide/2:X(i))+'" y="'+q(mid-Math.max(0.6,half*r.back/100/most))+'" width="'+q(wide)+'" height="'+tall(r.back)+'"/>':'')).join('');
-  const words=r=>r.fc?r.y+'（预测 · '+name+'）：收回约 '+pevcWan(r.back)+'；累计净额 '+pevcWan(r.cum)
-    :r.y+'：出资 '+pevcWan(r.calls)+'，收回 '+pevcWan(r.back)+'；累计净额 '+pevcWan(r.cum);
+    +(r.back?'<rect class="up" x="'+q(X(i))+'" y="'+q(mid-Math.max(0.6,half*r.back/100/most))+'" width="'+q(wide)+'" height="'+tall(r.back)+'"/>':'')).join('');
+  const words=r=>r.y+'：出资 '+pevcWan(r.calls)+'，收回 '+pevcWan(r.back)+'；累计净额 '+pevcWan(r.cum);
   const hits=slots.map((r,i)=>'<rect class="hit" x="'+q(X(i)-(W-L-R)/n/2)+'" y="0" width="'+q((W-L-R)/n)+'" height="'+H+'" data-trend-x="'+q(X(i))+'" data-trend-words="'+e(words(r))+'"/>').join('');
-  const svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="PE/VC 每年出资与收回，以及累计净额，自 '+e(slots[0].y)+' 至 '+e(slots[n-1].y)+'，后 5 年为预测"><defs><clipPath id="pevc-a"><rect x="0" y="0" width="'+W+'" height="'+q(zero)+'"/></clipPath><clipPath id="pevc-b"><rect x="0" y="'+q(zero)+'" width="'+W+'" height="'+q(H-zero)+'"/></clipPath></defs>'
+  const svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="PE/VC 每年出资与收回，以及累计净额，自 '+e(slots[0].y)+' 至 '+e(slots[n-1].y)+'"><defs><clipPath id="pevc-a"><rect x="0" y="0" width="'+W+'" height="'+q(zero)+'"/></clipPath><clipPath id="pevc-b"><rect x="0" y="'+q(zero)+'" width="'+W+'" height="'+q(H-zero)+'"/></clipPath></defs>'
     +'<path class="up" clip-path="url(#pevc-a)" d="'+area+'"/><path class="down" clip-path="url(#pevc-b)" d="'+area+'"/><line class="zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+q(zero)+'" y2="'+q(zero)+'"/>'
-    +'<polyline class="edge" points="'+pts.slice(0,h).join(' ')+'"/><polyline class="edge fc" points="'+pts.slice(h-1).join(' ')+'"/><line class="zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+mid+'" y2="'+mid+'"/>'+bars
-    +'<text x="'+L+'" y="'+q(Math.max(9,zero-3))+'">0</text>'+(lo<0?'<text x="'+(W-R-2)+'" y="'+q(B)+'" text-anchor="end">'+e(pevcWan(lo*100))+'</text>':'')
-    +'<line class="mark" data-trend-mark x1="'+q(X(h-1))+'" x2="'+q(X(h-1))+'" y1="0" y2="'+H+'"/>'+hits+'</svg>';
-  return '<div class="ratio-gap-trend pevc-trend">'+svg+'<div class="ratio-gap-trend-axis"><span>'+e(slots[0].y)+'</span><span>上：累计净额　下：每年出资与收回</span><span>'+e(slots[n-1].y)+'</span></div><p class="ratio-gap-trend-read" data-trend-read>'+e(words(slots[h-1]))+'</p></div>'
-    +'<p class="evergreen-meta">点图上任一年看数字。灰色向下＝出资，绿色向上＝收回，最后 5 年浅色为预测（'+e(name)+'，从今天起每 12 个月一段）。累计净额回到 0 以上的那年，就是整体回本。</p>';
+    +'<polyline class="edge" points="'+pts.join(' ')+'"/><line class="zero" x1="'+L+'" x2="'+(W-R)+'" y1="'+mid+'" y2="'+mid+'"/>'+bars
+    +'<text x="'+L+'" y="'+q(Math.max(9,zero-3))+'">0</text>'+(lo<0?'<text x="'+L+'" y="'+q(B)+'">'+e(pevcWan(lo*100))+'</text>':'')
+    +'<line class="mark" data-trend-mark x1="'+q(X(n-1))+'" x2="'+q(X(n-1))+'" y1="0" y2="'+H+'"/>'+hits+'</svg>';
+  return '<div class="ratio-gap-trend pevc-trend">'+svg+'<div class="ratio-gap-trend-axis"><span>'+e(slots[0].y)+'</span><span>上：累计净额　下：每年出资与收回</span><span>'+e(slots[n-1].y)+'</span></div><p class="ratio-gap-trend-read" data-trend-read>'+e(words(slots[n-1]))+'</p></div>'
+    +'<p class="evergreen-meta">只画已经发生的：灰色向下＝出资，绿色向上＝收回，上面是累计净额。点任一年看数字。</p>';
 }
-function pevcHowSwitch(now){return '<div class="evergreen-filter pevc-how" role="group" aria-label="预测按哪种节奏">'+PEVC_HOW.map(([id,name])=>'<button type="button" data-pevc-how="'+id+'" aria-pressed="'+String(id===now)+'">'+name+'</button>').join('')+'</div>';}
+// What came back in each year gone by, and one last bar for the twelve months ahead: darker for what is already sold, listed
+// or paid every quarter, paler for the rest, with a line over the range it will most likely fall in. A year just begun has a
+// bar only once money has moved in it.
+function pevcYearsView(m){
+  const L=m.look,now=m.today.slice(0,4),ys=m.years.filter(r=>r.y<now||r.calls||r.back).slice(-12),full=ys.filter(r=>r.y<now),q=v=>(Math.round(v*10)/10).toString();
+  if(!ys.length&&!L)return '';
+  const W=320,H=168,base=140,top=26,sure=L?L.steps.slice(0,3).reduce((n,s)=>n+s.soon,0):0,most=Math.max(1,...ys.map(r=>r.back),L?L.est:0,L&&L.range?L.range[1]:0),sw=(W-8)/(ys.length+(L?1.35:0)),Y=v=>base-(base-top)*v/most;
+  let bars='';
+  for(const [i,r] of ys.entries()){const w=sw*0.68,x=4+sw*i+(sw-w)/2,mid=q(x+w/2);
+    bars+='<rect class="up" x="'+q(x)+'" y="'+q(Y(r.back))+'" width="'+q(w)+'" height="'+q(Math.max(0.8,base-Y(r.back)))+'" rx="2"/><text x="'+mid+'" y="'+q(Y(r.back)-4)+'" text-anchor="middle">'+pevcNear(r.back,'')+'</text><text class="yr" x="'+mid+'" y="'+(base+12)+'" text-anchor="middle">'+r.y.slice(2)+'</text>'+(r.y<now?'':'<text class="yr" x="'+mid+'" y="'+(base+23)+'" text-anchor="middle">至今</text>');}
+  if(L){const w=sw*0.9,x=W-4-sw*1.05,mid=x+w/2,span=pevcSpan(L.range),[lo,hi]=L.range||[0,0],label=Math.min(Y(L.est),span?Y(hi):base)-6;
+    bars+='<line class="split" x1="'+q(x-sw*0.16)+'" x2="'+q(x-sw*0.16)+'" y1="'+q(label+4)+'" y2="'+(base+14)+'"/><rect class="sure" x="'+q(x)+'" y="'+q(Y(sure))+'" width="'+q(w)+'" height="'+q(base-Y(sure))+'"/><rect class="may" x="'+q(x)+'" y="'+q(Y(L.est))+'" width="'+q(w)+'" height="'+q(Math.max(0,Y(sure)-Y(L.est)-1))+'"/>'
+      +(span?'<path class="wh" d="M'+q(mid)+' '+q(Y(hi))+'V'+q(Y(lo))+'M'+q(mid-4)+' '+q(Y(hi))+'H'+q(mid+4)+'M'+q(mid-4)+' '+q(Y(lo))+'H'+q(mid+4)+'"/>':'')+'<text class="big" x="'+q(mid-4)+'" y="'+q(label)+'" text-anchor="middle">'+(span?span.replace(' 万',''):pevcNear(L.est,''))+'</text>'
+      +'<text class="yr" x="'+q(mid)+'" y="'+(base+12)+'" text-anchor="middle">未来</text><text class="yr" x="'+q(mid)+'" y="'+(base+23)+'" text-anchor="middle">12 个月</text>';}
+  const some=full.some(r=>r.back)?full.slice(full.findIndex(r=>r.back)):[],low=some.reduce((a,r)=>r.back<a.back?r:a,some[0]),high=some.reduce((a,r)=>r.back>a.back?r:a,some[0]);
+  const old=pevcPaceView(m);
+  return '<p class="pevc-title">每年收回多少（万美元）</p><div class="pevc-years"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="每年收回的钱'+(L?'，和未来 12 个月的估计':'')+'"><line class="zero" x1="4" x2="'+(W-4)+'" y1="'+base+'" y2="'+base+'"/>'+bars+'</svg></div>'
+    +(L?'<ul class="pevc-key"><li><i class="up"></i>真实收回</li><li><i class="sure"></i>已卖出、已上市、每季派的，约 '+pevcNear(sure)+'</li><li><i class="may"></i>其余，约 '+pevcNear(L.est-sure)+'</li></ul>':'')
+    +'<p class="pevc-line">'+(some.length>2?'每年差别很大：'+some[0].y+' 年以来最少 '+pevcNear(low.back)+'（'+low.y+'），最多 '+pevcNear(high.back)+'（'+high.y+'）。':'')+(L?'没有固定节奏，所以只估未来 12 个月，竖线是多半会落在的范围。':'还没有每只基金的公司资料，先不估未来 12 个月。')+'</p>'
+    +(old?'<details class="fold-note"><summary>每年出资和累计净额</summary>'+old+'</details>':'');
+}
+// pevc-look:v1 — where the money in the funds stands: the five steps as one bar and five lines, the holdings of a step under it.
+function pevcForeView(m,open){
+  const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),L=m.look,end=PEVC_STEPS.length-1;
+  if(!L)return '<p class="evergreen-meta">还没有每只基金的公司资料，或者已经超过一年没更新，先不估未来 12 个月。资料包下次写入后显示。</p>';
+  const near=c=>pevcNear(c),rate=s=>s.nav?Math.round(s.soon*100/s.nav)+'%':'-',who=l=>l.length>3?l[0][0]+' 等 '+l.length+' 只':l.map(x=>x[0]).join('、');
+  const few=(s,i)=>{if(i===end)return '没上市，也没说何时退出';const short=s.rows.filter(r=>r.name.length<=12);return s.rows.length<=3&&short.length===s.rows.length?short.map(r=>r.name).join('、'):(short.length?short.slice(0,2):s.rows.slice(0,1)).map(r=>r.name).join('、')+' 等 '+s.rows.length+' '+PEVC_STEPS[i][1];};
+  const line=(r,i)=>'<li><span class="pevc-co-name"><b>'+e(r.name)+'</b>'+(i===2?'':'<small>'+e(who(r.funds))+'</small>')+'<em>'+e(i===2?'按过去 12 个月的派法':r.note)+'</em></span><i>'+near(r.nav)+'</i><i class="soon">'+near(r.soon)+'</i></li>';
+  const rest=l=>l.length?'<li class="rest"><span>另外 '+l.length+' 项</span><i>'+near(l.reduce((n,r)=>n+r.nav,0))+'</i><i class="soon">'+near(l.reduce((n,r)=>n+r.soon,0))+'</i></li>':'';
+  const body=(s,i)=>{if(i===end)return '<p class="pevc-line">没上市，也没说过什么时候退出。上市或有买家后，会移到上面。</p>'+(L.blank.length?'<p class="pevc-line">其中 '+e(L.blank.join('、'))+' 还没有公司资料，先放在这里，12 个月内按 0 算。</p>':'');const show=s.rows.length>6?5:6;return '<ul class="pevc-co">'+s.rows.slice(0,show).map(r=>line(r,i)).join('')+rest(s.rows.slice(show))+'</ul>';};
+  const t=L.test,real=t?m.years.find(r=>r.y===t.year):null,span=pevcSpan(L.range);
+  const how=[['我的份额','基金报告里每家公司的估值 ×（你的现值 ÷ 基金净值）；基金自己拿着的上市公司，按'+(L.priced?' '+L.priced+' ':'最近')+'股价。「还没有计划」＝现值减去前面几步。'],
+    ['12 个月内','份额乘以「走到这一步的钱，一年内分到手」的比例。平均下来：已卖出 '+rate(L.steps[0])+'，已上市 '+rate(L.steps[1])+'，每季派钱 '+rate(L.steps[2])+'，可能 '+rate(L.steps[3])+'，没有计划 '+rate(L.steps[4])+'；隔一层基金的多打一次折。'+(span?'范围是把每家「分或不分」试算几万次，八成结果落在里面。':'')],
+    ...(real?[['验证过一次','只用 '+(Number(t.year)-1)+' 年的资料倒算 '+t.year+' 年，估 '+near(t.est)+'，真实 '+near(real.back)+'；原来的算法是 '+near(t.old)+'。只有这一年可以检验，不能当成以后都这么准。']]:[]),
+    ['猜不到的','基金突然退还本金、把收回的钱留着再投。'],['更新','新的季报、分配通知、上市消息到了就改。这份清单的日期是 '+L.on+'。']];
+  return '<p class="pevc-title">PE/VC 里的钱，走到哪一步了</p><div class="pevc-step-bar" aria-hidden="true">'+L.steps.map((s,i)=>s.nav?'<span class="s'+(i+1)+'" style="flex:'+(s.nav/1e6).toFixed(1)+'"></span>':'').join('')+'</div>'
+    +'<div class="pevc-step-head"><span></span><span>我的份额</span><span>12 个月内</span></div>'
+    +L.steps.map((s,i)=>s.nav?'<details class="pevc-step s'+(i+1)+'" data-pevc-step="'+(i+1)+'"'+(open.has(String(i+1))?' open':'')+'><summary><i class="dot"></i><span class="pevc-step-name">'+PEVC_STEPS[i][0]+'<small>'+e(few(s,i))+'</small></span><span>'+near(s.nav)+'</span><b>'+near(s.soon)+'</b></summary>'+body(s,i)+'</details>':'').join('')
+    +'<div class="pevc-step-sum"><span>合计</span><span>'+near(m.nav)+'</span><span>'+near(L.est)+'</span></div>'
+    +'<p class="pevc-line pevc-tip">点开看是哪几家。「12 个月内」＝份额按这一步的经验比例打折，不是管理人的承诺。</p>'
+    +'<details class="fold-note pevc-method"><summary>怎么算的（'+how.length+' 条）</summary><ol>'+how.map(([a,b])=>'<li><b>'+a+'</b>：'+e(b)+'</li>').join('')+'</ol></details>';
+}
+// One fund's holdings in the list of funds, nearest to cash first.
+function pevcOwnView(own){
+  if(!own)return '';
+  const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return '<p class="pevc-line"><b>未来 12 个月约 '+pevcNear(own.soon)+'</b></p><div class="pevc-step-head pevc-co-head"><span>手里的公司</span><span>我的份额</span><span>12 个月内</span></div><ul class="pevc-co pevc-co-own">'
+    +own.rows.map(r=>'<li><span class="pevc-co-name"><b>'+e(r.name)+'</b>'+(r.tag?'<em class="pevc-tag"'+(r.step<3?' data-near="true"':'')+'>'+e(r.tag)+'</em>':'')+'</span><i>'+pevcNear(r.nav)+'</i><i class="soon">'+pevcNear(r.soon)+'</i></li>').join('')+'</ul>'+(own.on?'<p class="evergreen-meta">公司资料：'+e(own.on)+' 的基金报告。</p>':'');
+}
 function pevcView(m,ui){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   if(!m)return '<p class="evergreen-meta">还没有 PE/VC 的出资与分配资料，资料包下次写入后显示。</p>';
-  ui=ui||{};const how=Object.hasOwn(m.scen,ui.how)?ui.how:'own',tab=['pace','funds','forecast','log'].includes(ui.tab)?ui.tab:'pace',open=ui.open&&typeof ui.open.has==='function'?ui.open:new Set();
-  const s=m.scen[how],name=Object.fromEntries(PEVC_HOW)[how],x=v=>v.toFixed(2)+'x',pct=r=>typeof r==='number'?((Math.round(r*1000)||0)/10).toFixed(1)+'%':'-';
-  const yc=Number(m.today.slice(0,4)),when=p=>p===0?'整体已回本':p?'整体约 '+(yc+p)+' 年回本':'20 年内未回本';
+  ui=ui||{};const tab=['pace','funds','forecast','log'].includes(ui.tab)?ui.tab:'pace',kept=v=>v&&typeof v.has==='function'?v:new Set(),open=kept(ui.open),L=m.look,span=L?pevcSpan(L.range):'';
+  const x=v=>v.toFixed(2)+'x',pct=r=>typeof r==='number'?((Math.round(r*1000)||0)/10).toFixed(1)+'%':'-';
   const head='<div class="pevc-chips">'+[['已投入',pevcWan(m.paid)],['已收回',pevcWan(m.back)],['现值',pevcWan(m.nav)],['年化',pct(m.irr)]].map(([a,b])=>'<div><span>'+a+'</span><b>'+b+'</b></div>').join('')+'</div>'
     +'<p class="pevc-line">DPI '+x(m.dpi)+' · TVPI '+x(m.tvpi)+' · 近 12 个月收回 '+pevcWan(m.year)+(m.yearCount?'（'+m.yearCount+' 笔）':'')+'</p>'
-    +'<p class="pevc-line"><b>'+e(name)+'</b>：未来 12 个月约 '+pevcWan(s.next)+'，'+when(s.payback)+'。</p>';
+    +'<p class="pevc-line"><b>未来 12 个月</b>'+(L?'（'+e(L.on)+' 起）：约 '+pevcNear(L.est)+(span?'，多半在 <span class="whole-day">'+span+'</span>之间':'')+(L.got?'，已收到 '+pevcNear(L.got):'')+'。':'：还没有公司资料，先不估。')+(m.paid>m.back?'还差 '+pevcNear(m.paid-m.back)+'回本。':'整体已回本。')+'</p>';
   const tabs='<div class="evergreen-filter pevc-tabs" role="group" aria-label="PE/VC 看哪一项">'+[['pace','节奏'],['funds','逐只'],['forecast','预测'],['log','记录']].map(([id,label])=>'<button type="button" data-pevc-tab="'+id+'" aria-pressed="'+String(id===tab)+'">'+label+'</button>').join('')+'</div>';
   let body='';
   if(tab==='funds'){
     const order={year:(a,b)=>a.first<b.first?-1:a.first>b.first?1:0,tvpi:(a,b)=>b.tvpi-a.tvpi,nav:(a,b)=>b.nav-a.nav}[ui.sort]||((a,b)=>a.first<b.first?-1:a.first>b.first?1:0);
-    const next=Object.fromEntries(s.by.map(b=>[b.key,b.next]));
     const bar=f=>{const w=v=>q2(Math.min(1,Math.max(0,v/3))*64),q2=v=>(Math.round(v*10)/10).toString();
       return '<svg class="pevc-bar" viewBox="0 0 64 10" aria-hidden="true"><rect class="bg" x="0" y="2" width="64" height="6" rx="3"/><rect class="all" x="0" y="2" width="'+w(f.tvpi)+'" height="6" rx="3"/><rect class="back" x="0" y="2" width="'+w(f.dpi)+'" height="6" rx="3"/><line class="one" x1="21.3" x2="21.3" y1="0" y2="10"/></svg>';};
     body='<div class="evergreen-filter" role="group" aria-label="排序">'+[['year','按年份'],['tvpi','按倍数'],['nav','按现值']].map(([id,label])=>'<button type="button" data-pevc-sort="'+id+'" aria-pressed="'+String(id===(ui.sort||'year'))+'">'+label+'</button>').join('')+'</div>'
       +'<p class="evergreen-meta">已回本（DPI ≥ 1）'+m.returned.length+' 只'+(m.returned.length?'：'+e(m.returned.join('、')):'')+'；有过收回 '+m.some+' 只；尚无收回 '+m.none+' 只。条形：深色＝已收回，浅色＝加上现值（TVPI），竖线＝1 倍，满格＝3 倍。</p>'
       +[...m.funds].sort(order).map(f=>'<details class="pevc-fund" data-pevc-fund="'+e(f.key)+'"'+(open.has(f.key)?' open':'')+'><summary><span class="pevc-main"><strong>'+e(f.short)+'</strong><small>'+e(f.vintage)+(f.account?' · '+e(f.account):'')+' · 投 '+pevcWan(f.paid)+'</small></span><span class="pevc-side">'+bar(f)+'<b>'+x(f.tvpi)+'</b></span></summary>'
         +'<div class="pevc-fund-body"><p class="pevc-line">已收回 '+pevcWan(f.back)+'（DPI '+x(f.dpi)+'）· 现值 '+pevcWan(f.nav)+(f.navOn?'（'+e(f.navOn)+' 估值）':'')+' · 年化 '+pct(f.irr)+'</p>'
-        +'<p class="pevc-line">'+(f.count?'收回 '+f.count+' 笔，最近一笔 '+e(f.lastBack):'还没有收回')+(f.kind==='fixed'?' · 不参与预测':f.nav?' · '+e(name)+'：未来 12 个月约 '+pevcWan(next[f.key]||0):'')+'</p>'
+        +'<p class="pevc-line">'+(f.count?'收回 '+f.count+' 笔，最近一笔 '+e(f.lastBack):'还没有收回')+(L&&f.nav&&!L.own[f.key]?' · 还没有公司资料':'')+'</p>'+pevcOwnView(L?.own[f.key])
         +(f.said?'<p class="pevc-line pevc-said"><b>管理人口径</b>'+(f.saidOn?'（'+e(f.saidOn)+'）':'')+'：'+e(f.said)+'</p>':'')
-        +'<ul class="pevc-flows">'+[...f.flows].reverse().map(([d,c,t])=>'<li><span>'+e(d)+'</span><span>'+PEVC_KIND[t]+'</span><b'+(t==='c'?'':' class="risk-ok"')+'>'+(t==='c'?'−':'+')+pevcUsd(c)+'</b></li>').join('')+'</ul></div></details>').join('');
-  }else if(tab==='forecast'){
-    const T=d=>Date.parse(d+'T00:00:00Z'),to=i=>new Date(T(m.today)+365*i*864e5).toISOString().slice(0,7);
-    let c=m.back;
-    const rows=s.years.map((v,i)=>{c+=v;return '<tr><td>第 '+(i+1)+' 年<small>至 '+to(i+1)+'</small></td><td>'+pevcWan(v)+'</td><td>'+x(m.paid?c/m.paid:0)+'</td></tr>';}).join('');
-    const say={own:'按你过去 '+PEVC_MODEL.back+' 年的实际分配速度（行业模型的 '+m.k.toFixed(2)+' 倍），现值每年增长 '+Math.round(PEVC_MODEL.growth*100)+'%。',low:'分配速度同“按你的节奏”，但现值不再增长。',market:'按行业模型原样的分配速度，现值每年增长 '+Math.round(PEVC_MODEL.growth*100)+'%。'}[how];
-    body=pevcHowSwitch(how)+'<p class="pevc-line">'+say+'</p>'
-      +'<table class="pevc-table"><thead><tr><th>未来</th><th>预计收回</th><th>累计 DPI</th></tr></thead><tbody>'+rows+'</tbody></table>'
-      +'<p class="pevc-line">'+when(s.payback)+'（累计收回达到已投入）。</p>'
-      +(s.by.length?'<p class="pevc-line">未来 12 个月最可能来自：</p><ol class="pevc-top">'+s.by.map(b=>'<li><span>'+e(b.short)+'</span><b>'+pevcWan(b.next)+'</b></li>').join('')+'</ol>':'')
-      +(m.funds.some(f=>f.said)?'<p class="pevc-line">管理人提到的回款（模型未计入）：</p><ul class="pevc-log pevc-said-list">'+m.funds.filter(f=>f.said).map(f=>'<li><span>'+e(f.saidOn.slice(0,7))+'</span><span>'+e(f.short)+'：'+e(f.said)+'</span></li>').join('')+'</ul>':'')
-      +'<details class="fold-note pevc-method"><summary>怎么算的（5 条）</summary><ol>'
-      +'<li>出资＝Sharesight 里的买入；收回＝Dividends（含本金返还）加卖出回款；现值＝最近一次估值。所以 DPI 不需要把本金和收益分开。</li>'
-      +'<li>DPI＝已收回÷已投入；TVPI＝（已收回＋现值）÷已投入；年化＝按每笔出资、收回的日期和现值算的内部收益率，都算到 '+e(m.rateOn)+'，和「业绩对照」是同一个数；估值之后的日子按没涨没跌算。</li>'
-      +'<li>预测用机构常用的 Takahashi–Alexander（耶鲁）模型：每年分配＝现值×（1＋增长）×（基金年龄÷寿命）^弯曲度，寿命 '+PEVC_MODEL.life+' 年、弯曲度 '+PEVC_MODEL.bow+'、增长 '+Math.round(PEVC_MODEL.growth*100)+'%；年龄从第一笔出资算。</li>'
-      +'<li>用你自己的历史校准：过去 '+PEVC_MODEL.back+' 年模型预计收回 '+pevcWan(m.want)+'，实际收回 '+pevcWan(m.got)+'，所以“按你的节奏”把分配速度乘以 '+m.k.toFixed(2)+'。</li>'
-      +'<li>不知道各基金的认缴总额，所以不预测未来的出资'+(m.fixed.length?'；'+e(m.fixed.join('、'))+' 不参与预测':'')+'。基金延期、市场冷热都会让实际偏离，方向性估计，不构成投资建议。</li></ol></details>';
-  }else if(tab==='log'){
+        +'<ul class="pevc-flows">'+[...f.flows].reverse().map(([d,c,t])=>'<li><span>'+e(d)+'</span><span>'+PEVC_KIND[t]+'</span><b'+(t==='c'?'':' class="risk-ok"')+'>'+(t==='c'?'−':'+')+pevcUsd(c)+'</b></li>').join('')+'</ul></div></details>').join('')
+      +'<details class="fold-note"><summary>DPI、TVPI、年化怎么算（2 条）</summary><ol><li><b>三个来源</b>：出资＝Sharesight 里的买入；收回＝Dividends（含本金返还）加卖出回款；现值＝最近一次估值。所以 DPI 不需要把本金和收益分开。</li>'
+      +'<li><b>三个指标</b>：DPI＝已收回÷已投入；TVPI＝（已收回＋现值）÷已投入；年化＝按每笔出资、收回的日期和现值算的内部收益率，都算到 '+e(m.rateOn)+'，和「业绩对照」是同一个数；估值之后的日子按没涨没跌算。</li></ol></details>';
+  }else if(tab==='forecast')body=pevcForeView(m,kept(ui.steps));
+  else if(tab==='log'){
     const byYear=new Map();
     for(const f of m.funds)for(const [d,c,t] of f.flows){const y=d.slice(0,4);if(!byYear.has(y))byYear.set(y,[]);byYear.get(y).push([d,c,t,f.short]);}
     const ys=[...byYear.keys()].sort().reverse(),show=ui.year===null||ui.year===undefined?ys[0]:ui.year;
@@ -4852,9 +4898,9 @@ function pevcView(m,ui){
       const l=byYear.get(y).sort((a,b)=>a[0]<b[0]?1:a[0]>b[0]?-1:0),back=l.filter(r=>r[2]!=='c'),calls=l.filter(r=>r[2]==='c'),sum=r=>r.reduce((n,z)=>n+z[1],0);
       return '<details class="pevc-year" data-pevc-year="'+y+'"'+(y===show?' open':'')+'><summary>'+y+' · 收回 '+pevcWan(sum(back))+'（'+back.length+' 笔）'+(calls.length?' · 出资 '+pevcWan(sum(calls)):'')+'</summary><ul class="pevc-log">'
         +l.map(([d,c,t,who])=>'<li><span>'+e(d.slice(5))+'</span><span>'+e(who)+'<small>'+PEVC_KIND[t]+'</small></span><b'+(t==='c'?'':' class="risk-ok"')+'>'+(t==='c'?'−':'+')+pevcUsd(c)+'</b></li>').join('')+'</ul></details>';}).join('');
-  }else body=pevcHowSwitch(how)+pevcPaceView(m,how);
+  }else body=pevcYearsView(m);
   const old=typeof staleNote==='function'?staleNote(m.asOf,m.today):'';
-  return '<div class="pevc">'+head+tabs+body+'<p class="evergreen-meta">截至 '+e(m.asOf)+(old?'（'+old+'）':'')+' · 来自 Sharesight 的 VC/PE 分组 · 金额为美元。方向性数字，不构成投资建议。</p></div>';
+  return '<div class="pevc">'+head+tabs+body+'<p class="evergreen-meta">截至 '+e(m.asOf)+(old?'（'+old+'）':'')+' · 出资、收回和现值来自 Sharesight 的 VC/PE 分组'+(L&&L.from?' · 公司资料来自 '+e(L.from===L.to?L.from:L.from+' 到 '+L.to)+' 的基金报告':'')+(L&&L.days>120?'（<b class="risk-bad">清单已 '+L.days+' 天没更新</b>）':'')+' · 金额为美元。方向性数字，不构成投资建议。</p></div>';
 }
 // pevc-compare:v1 (owner request 2026-12-16) — the PE/VC funds beside the same money in the S&P 500: every call buys the
 // index that day, every sum that comes back is taken out of it that day, and what is left there is set against the
@@ -5028,21 +5074,63 @@ function pevcPlanView(data){
     +m.byYear.map(y=>'<tr><td>'+e(y.year)+(y.part?'<small>不满一年</small>':'')+'</td><td>'+pct(y.actual)+'</td><td>'+pct(y.plan)+'</td><td class="'+(y.actual>=y.plan?'risk-ok':'risk-bad')+'">'+(y.actual>=y.plan?'+':'−')+(Math.abs(y.actual-y.plan)*100).toFixed(1)+' 点</td></tr>').join('')+'</tbody></table>'
     +'<details class="fold-note"><summary>怎么读（'+(own?11:10)+' 条）</summary>'+notes([['两条线','都从 100 起，已去掉存入取出的影响，只看涨跌。'],['实际','全部账户的持仓合计，含 PE/VC；不含现金余额和融资。PE/VC 估值滞后，会让实际这条线显得更平。'],['按计划',(own?'CSPX 按标普 500 的真实涨跌算；':'标普按真实涨跌；')+'现金类每年 '+PLAN_LINE.cashPct+'%；对冲、常青平均每年 '+PLAN_LINE.fundPct+'%，每月的高低照你自己这两类基金当月的实际起伏（对冲 '+m.fundMonths[0]+' 个月、常青 '+m.fundMonths[1]+' 个月有数，其余月份按平均）。'],['同样的钱','每月买入卖出的净额、收到的派息，同月进出计划组合。'],[own?'90/10':'标普 90/10','同样的钱，九成放'+(own?' CSPX':'标普 500（含股息）')+'、一成放现金（每年 '+PLAN_LINE.cashPct+'%），也不调回；只作数字对照，不画线。出自巴菲特给太太信托的安排，俗称「巴菲特遗嘱」（2013 年致股东信），原文'+(own?'是九成标普 500 基金、一成短期国债。':'的一成是短期国债。')],[own?'全放 CSPX':'全放标普','一分现金不留的话：年化 '+pct(m.rateS)+'，最大回撤 '+pct(m.fallS)+'，金额差额 '+wan(m.gapS)+'。真实的钱总要留些备用（例如 CALL 款），这样比偏严。'],...(own?[['CSPX','跟踪标普 500 的基金，股息扣 15% 税后自动再投资。这里拿标普的收盘价和股息照这个办法算，没有用它在伦敦的价格（收市早，日期会错位）。'],['别处的标普','把股息记成现金、不再投资，2018 至 2026 年每年约低 0.5 个百分点，所以不要拿来和这张图直接比。']]:[['CSPX','它也跟踪标普 500，但在伦敦收市早，按天对会错位，所以没有直接用它的价格。它会把股息自动再投资，本页的标普股息按现金计、不再投资；2018 至 2026 年，它因此比本页的算法每年约高 0.5 个百分点。']]),['下方柱子','每个月底的累计差额＝实际持仓市值减计划组合的金额。绿柱＝实际多，红柱＝实际少；越长差得越多。点图看当月变化（括号里）。'],['假设','3% 和 8% 是你定的假设，不是预测。'],['注意','每周随资料包更新，不是每天；这是工具读数，不是投资建议。']])+'</details></details>';
 }
-function pevcDesk(today){return pevcView(pevcModel(pevcStored(),today,_pevcHow),{tab:_pevcTab,how:_pevcHow,sort:_pevcSort,open:_pevcOpen,year:_pevcYear});}
+function pevcDesk(today){return pevcView(pevcModel(pevcStored(),today),{tab:_pevcTab,sort:_pevcSort,open:_pevcOpen,steps:_pevcSteps,year:_pevcYear});}
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
   const again=()=>{if(typeof renderEvergreenDesk==='function')renderEvergreenDesk(document.getElementById('ratioContent'));};
   document.addEventListener('click',event=>{
     const tab=event.target?.closest?.('[data-pevc-tab]');if(tab){_pevcTab=tab.getAttribute('data-pevc-tab');again();return;}
-    const how=event.target?.closest?.('[data-pevc-how]');if(how){_pevcHow=how.getAttribute('data-pevc-how');again();return;}
     const sort=event.target?.closest?.('[data-pevc-sort]');if(sort){_pevcSort=sort.getAttribute('data-pevc-sort');again();}
   });
   document.addEventListener('toggle',event=>{
     const el=event.target;
     if(el?.classList?.contains('pevc-fund')){const key=el.getAttribute('data-pevc-fund')||'';if(el.open)_pevcOpen.add(key);else _pevcOpen.delete(key);}
+    else if(el?.classList?.contains('pevc-step')){const step=el.getAttribute('data-pevc-step')||'';if(el.open)_pevcSteps.add(step);else _pevcSteps.delete(step);}
     else if(el?.classList?.contains('pevc-year')){const y=el.getAttribute('data-pevc-year')||'';if(el.open)_pevcYear=y;else if(_pevcYear===y)_pevcYear='';}
   },true);
 }
 /* pevc-desk:v1:end */
+/* future-cash:v1:start */
+// future-cash:v1 (owner request 2027-01-01) — how money is likely to come back over the next twelve months, in one place:
+// redemptions asked for and redemptions only planned, each on the day and for the amount 已申请 gives it, and the estimate for
+// the PE/VC funds, which has no day and is spread evenly over the four stretches of three months. The three are drawn and named
+// apart: the first is nearly sure, the second waits for the owner, the third is a rough reading. Nothing is worked out again
+// here. A payment past its day stays in the first stretch until it arrives; what has no day, or falls later, is only named.
+let _futureOpen=new Set();
+function futureCashModel(cash,look,today){
+  const start=Number(today.slice(0,4))*12+Number(today.slice(5,7))-1,month=n=>Math.floor((start+n)/12)+'-'+String((start+n)%12+1).padStart(2,'0');
+  const parts=[0,3,6,9].map(n=>({from:month(n),to:month(n+2),filed:0,planned:0,pevc:0,blank:0,items:[],when:[]})),later=[],at=d=>parts.find(p=>d.slice(0,7)<=p.to);
+  for(const x of cash?.items||[]){const p=at(x.date);if(!p){later.push(x);continue;}p.items.push(x);if(x.cents===null)p.blank++;else p[x.planned?'planned':'filed']+=x.cents;}
+  if(look){
+    const each=Math.floor(look.rest/4);parts.forEach((p,i)=>{p.pevc=i<3?each:look.rest-each*3;});
+    for(const [d,words] of look.when)if(d>=today.slice(0,d.length))at(d)?.when.push(words);
+  }
+  let running=0;for(const p of parts){p.total=p.filed+p.planned+p.pevc;running+=p.total;p.running=running;}
+  const sum=k=>parts.reduce((n,p)=>n+p[k],0);
+  return {parts,filed:sum('filed'),planned:sum('planned'),blank:sum('blank'),pevc:look?look.rest:null,range:look?look.range:null,got:look?look.got:0,total:running,later,undated:cash?.undated||[],held:cash?.held||[],missing:cash?.missing||[]};
+}
+function futureCashView(m,open){
+  const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  if(m.pevc===null&&!m.later.length&&!m.undated.length&&!m.held.length&&!m.parts.some(p=>p.items.length))return '';
+  const mo=d=>Number(d.slice(5,7)),name=p=>mo(p.from)+'–'+mo(p.to)+' 月',year=p=>{const a=p.from.slice(0,4),b=p.to.slice(0,4);return a+(a===b?'':'/'+b.slice(2))+' 年';};
+  const top=Math.max(1,...m.parts.map(p=>p.total)),main=m.parts.find(p=>p.total*2>m.total),span=pevcSpan(m.range,m.got),a=m.parts[0].from,b=m.parts[3].to;
+  const tile=(id,label,worth,note)=>'<button type="button" data-evergreen-flow="'+(id==='pevc'?'pevc" data-pevc-tab="forecast':'filed')+'"><span><i class="'+id+'"></i>'+label+'</span><b>'+worth+'</b><small>'+note+'</small></button>';
+  const row=x=>'<li><span>'+e(x.date.slice(5))+'</span><span>'+e(x.name)+(x.label==='首笔'?'':' · '+e(x.label))+(x.planned?'<em>计划</em>':'')+(x.overdue?'<em>已过最晚日期，请核对</em>':'')+'</span><b>'+(x.cents===null?'金额未填':pevcNear(x.cents,''))+'</b></li>';
+  const part=p=>'<details class="future-part" data-future-part="'+p.from+'"'+(open&&open.has(p.from)?' open':'')+'><summary><span>'+name(p)+'<small>'+year(p)+'</small></span><span class="future-track" aria-hidden="true">'
+    +['filed','planned','pevc'].map(k=>p[k]>0?'<i class="'+k+'" style="width:'+(p[k]*100/top).toFixed(1)+'%"></i>':'').join('')+'</span><span class="future-worth"><b>'+pevcNear(p.total)+'</b><small>累计 '+pevcNear(p.running,'')+'</small></span></summary><ul class="future-list">'+p.items.map(row).join('')
+    +(p.pevc||p.when.length?'<li><span>不定</span><span>PE/VC，按平均摊'+(p.when.length?'<small>留意：'+e(p.when.join('；'))+'</small>':'')+'</span><b>约 '+pevcNear(p.pevc,'')+'</b></li>':'')+(p.items.length||p.pevc||p.when.length?'':'<li><span></span><span>这三个月没有登记的回款。</span></li>')+'</ul></details>';
+  const add=l=>l.every(x=>x.cents===null)?'金额未填':pevcNear(l.reduce((n,x)=>n+(x.cents||0),0)),months=new Set(m.later.map(x=>x.date.slice(0,7))),far=[...months][0];
+  const out=[m.undated.length?'日期待定 '+add(m.undated):'',m.held.length?'待处理 '+add(m.held):'',m.later.length?(months.size===1?far.slice(0,4)+' 年 '+mo(far)+' 月':'一年以后')+' '+add(m.later):''].filter(Boolean);
+  return '<div class="future"><p class="future-big">未来 12 个月大约收回 <b>'+pevcNear(m.total)+'</b>美元'+(m.pevc===null?'（不含 PE/VC）':'')+'</p><p class="future-sub">'+a.slice(0,4)+' 年 '+mo(a)+' 月到 '+(a.slice(0,4)===b.slice(0,4)?'':b.slice(0,4)+' 年 ')+mo(b)+' 月'+(main&&m.total?'，一半以上集中在 '+name(main):'')+'。</p>'
+    +'<div class="future-tiles">'+tile('filed','已申请赎回',pevcNear(m.filed),'有日期')+tile('planned','计划赎回',pevcNear(m.planned),'还没申请')+(m.pevc===null?tile('pevc','PE/VC','-','还没有公司资料'):tile('pevc','PE/VC','约 '+pevcNear(m.pevc),span?'多半 '+span:'粗略估计'))+'</div>'
+    +m.parts.map(part).join('')
+    +'<p class="evergreen-meta">点开一段看每一笔，赎回的日期和金额同「已申请」。'+(m.pevc===null?'':'PE/VC 没有确切日期，先平均摊到每一段，实际常常集中在一两笔。')+'不含基金平时的派息。</p>'
+    +(out.length||m.blank||m.missing.length?'<p class="evergreen-meta">'+(out.length?'另有 '+(m.undated.length+m.held.length+m.later.length)+' 笔不在里面：'+e(out.join('，'))+'。':'')+(m.blank?m.blank+' 笔金额未填，没有算进合计。':'')+(m.missing.length?e(m.missing.join('、'))+' 标了在赎回，但还没有登记，也不在里面。':'')+'</p>':'')+'</div>';
+}
+if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('toggle',event=>{
+  const el=event.target;if(!el?.classList?.contains('future-part'))return;
+  const part=el.getAttribute('data-future-part')||'';if(el.open)_futureOpen.add(part);else _futureOpen.delete(part);
+},true);
+/* future-cash:v1:end */
 /* sides-view:v1:start */
 // sides-view:v1 (owner request 2026-12-24) — 两面看 made to be seen rather than read. First one short line for each side;
 // then one picture with a column for every fund, the furthest ahead of the S&P 500 at the left, so one fund can be
@@ -5609,7 +5697,7 @@ const EVERGREEN_STATES=[['hold','持有'],['watch','观察'],['prepare','准备�
 const EVERGREEN_TABS=[['status','状态'],['position','持仓'],['terms','条款'],['profile','概况'],['mix','分布'],['news','动态'],['assessment','评估']];
 const EVERGREEN_KEY='feeConsole.evergreen.labels.v1';
 let _evergreenStateAsk=null;
-let _ratioView='all',_evergreenFilter='all',_evergreenKind='all',_evergreenTab='status',_evergreenSection='funds',_evergreenCompareKind='',_evergreenOverviewTab='terms',_evergreenOverviewOpen=false,_evergreenLessonsOpen=false,_evergreenFlow='ahead',_evergreenAheadMonth=null,_evergreenAheadOnly='';const _evergreenOpen=new Set();
+let _ratioView='all',_evergreenFilter='all',_evergreenKind='all',_evergreenTab='status',_evergreenSection='funds',_evergreenCompareKind='',_evergreenOverviewTab='terms',_evergreenOverviewOpen=false,_evergreenLessonsOpen=false,_evergreenFlow='future',_evergreenAheadMonth=null,_evergreenAheadOnly='';const _evergreenOpen=new Set();
 function setRatioView(view){
   _ratioView=view==='evergreen'?'evergreen':'all';
   const pane=typeof document!=='undefined'&&document.getElementById('p-ratio');if(pane)pane.setAttribute('data-view',_ratioView);
@@ -5647,10 +5735,12 @@ function evergreenSectionView(section,cashHtml,soon){
 // filed (the schedule of notice deadlines) and what has been filed (the arrival forecast), one on show at a time. The
 // part's button carries the number of funds whose deadline is within 14 days, so the reminder is not a tap away.
 // pevc-desk:v1 — a third view beside them: the PE/VC funds' money paid in, money back and what may come back.
-function evergreenFlowView(part,aheadHtml,cashHtml,pevcHtml){
-  const now=part==='filed'||part==='pevc'?part:'ahead';
-  return '<div class="evergreen-filter evergreen-flow" role="group" aria-label="回款的哪一段">'+[['ahead','可申请'],['filed','已申请'],['pevc','PE/VC 分配']].map(([id,name])=>'<button type="button" data-evergreen-flow="'+id+'" aria-pressed="'+String(id===now)+'">'+name+'</button>').join('')+'</div>'
-    +(now==='pevc'?(pevcHtml||'<p class="evergreen-meta">还没有 PE/VC 的出资与分配资料，资料包下次写入后显示。</p>'):now==='ahead'?(aheadHtml||'<p class="evergreen-meta">没有可推算的截止日：基金的赎回条款还没有填。</p>'):(cashHtml||'<p class="evergreen-meta">还没有赎回登记。在“基金管理”里打开一只基金，把状态设为“赎回中”或“部分赎回”并登记申请后，这里显示到账预测。</p>'));
+// future-cash:v1 — and, first of the four, all of it on one line of time. The number on the part's own button is the number of
+// deadlines within 14 days, so it is repeated on the view they are listed in.
+function evergreenFlowView(part,aheadHtml,cashHtml,pevcHtml,futureHtml,soon){
+  const now=part==='ahead'||part==='filed'||part==='pevc'?part:'future';
+  return '<div class="evergreen-filter evergreen-flow" role="group" aria-label="回款的哪一段">'+[['future','未来回款'],['ahead','可申请'+(soon>0?' · '+soon:'')],['filed','已申请'],['pevc','PE/VC 分配']].map(([id,name])=>'<button type="button" data-evergreen-flow="'+id+'" aria-pressed="'+String(id===now)+'">'+name+'</button>').join('')+'</div>'
+    +(now==='future'?(futureHtml||'<p class="evergreen-meta">还没有可估的回款：没有赎回登记，也没有 PE/VC 的公司资料。</p>'):now==='pevc'?(pevcHtml||'<p class="evergreen-meta">还没有 PE/VC 的出资与分配资料，资料包下次写入后显示。</p>'):now==='ahead'?(aheadHtml||'<p class="evergreen-meta">没有可推算的截止日：基金的赎回条款还没有填。</p>'):(cashHtml||'<p class="evergreen-meta">还没有赎回登记。在“基金管理”里打开一只基金，把状态设为“赎回中”或“部分赎回”并登记申请后，这里显示到账预测。</p>'));
 }
 // class-strip:v1 (owner request 2026-12-14) — the class's own line of the six-class table, with what it becomes once the
 // recorded redemptions have arrived, at the top of the fund page. The table's latest rows are moved as they stand:
@@ -5969,7 +6059,8 @@ function renderEvergreenDesk(root){
   // ahead-states:v1 — the schedule names each fund's own label, can be narrowed to one label, and lists the funds left out because they are already being redeemed.
   const aheadPicks=[['prepare','准备赎回'],['partial','部分赎回']].filter(([id])=>aheadBy[id].length).map(([id,name])=>[id,name,String(aheadBy[id].length)]),aheadPick=aheadBy[_evergreenAheadOnly]?.length?_evergreenAheadOnly:'';
   const aheadMarks=Object.fromEntries(aheadPool.filter(f=>f.label?.state==='prepare'||f.label?.state==='partial').map(f=>[f.name,f.label.state==='prepare'?'准备赎回':'部分赎回'])),aheadOut=model.funds.filter(f=>f.label?.state==='redeeming').map(f=>f.name);
-  const flowHtml=evergreenFlowView(_evergreenFlow,evergreenAheadView(aheadPick?evergreenAhead(aheadBy[aheadPick],terms,today,12):aheadAll,{open:true,month:_evergreenAheadMonth,only:aheadPick,picks:aheadPicks,marks:aheadMarks,out:aheadOut}),cashHtml,_evergreenFlow==='pevc'&&typeof pevcDesk==='function'?pevcDesk(today):'');
+  const flowHtml=evergreenFlowView(_evergreenFlow,evergreenAheadView(aheadPick?evergreenAhead(aheadBy[aheadPick],terms,today,12):aheadAll,{open:true,month:_evergreenAheadMonth,only:aheadPick,picks:aheadPicks,marks:aheadMarks,out:aheadOut}),cashHtml,_evergreenFlow==='pevc'&&typeof pevcDesk==='function'?pevcDesk(today):'',
+    _evergreenFlow==='future'&&typeof futureCashView==='function'?futureCashView(futureCashModel(cash,typeof pevcModel==='function'?pevcModel(pevcStored(),today)?.look:null,today),_futureOpen):'',aheadAll.soon);
   // brief-top:v1 (owner request 2026-12-19) — 今日要点 sits above the section switch and shows on every part of the page.
   const brief=evergreenBriefView(evergreenBriefItems({funds:model.funds,cash,soon:aheadAll.soon,today}),today);
   const head=evergreenSectionView(_evergreenSection,flowHtml,aheadAll.soon);desk.setAttribute('data-evergreen-part',head.section);
@@ -6065,7 +6156,7 @@ async function evergreenRemoteOpen(text,privateKey,recipient,cryptoImpl=globalTh
 // merged, and a failure of any kind leaves everything as it was.
 // pack-reads:v1 (2026-12-25) — a page drops the parts of a pack it does not know. Raise this number when the page learns a
 // new part: a device whose earlier page took the pack without it then takes the same pack once more, whichever came first.
-const EVERGREEN_PACK_READS=3;
+const EVERGREEN_PACK_READS=4;
 async function evergreenRemoteTake(file,privateKey,recipient){
   if(_evergreenRemoteBusy||!file||file.truncated||typeof file.content!=='string'||typeof store==='undefined'||!store)return false;
   _evergreenRemoteBusy=true;
