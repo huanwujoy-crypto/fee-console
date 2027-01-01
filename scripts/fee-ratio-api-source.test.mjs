@@ -581,9 +581,9 @@ test('further accounts join the first as rows of one table with their sum, and a
     // The accounts together are the amounts added, kept beside the list; a test that edits the list keeps them in step unless it sets them itself.
     if(Array.isArray(a.accountShadows)&&a.accountShadow&&!Object.hasOwn(a,'accountShadowSum')){const all=[a.accountShadow,...a.accountShadows];a.accountShadowSum=Object.fromEntries(['valueCents','netCents','shadowCents','planCents'].map(k=>[k,all.reduce((n,x)=>n+x[k],0)]));}return m;};
   const model=build();await f.ratio.validateModel(model);const html=f.ratio.render(model);
-  const only=build(a=>{delete a.accountShadows;});await f.ratio.validateModel(only);const before=f.ratio.render(only);
-  // It follows the first account's block in the stock card and nothing else changes.
-  assert.equal(html.split('<details class="ratio-shadow ratio-whole-shadow">').length,2);assert.equal(html.replace(/<details class="ratio-shadow ratio-whole-shadow">.*?<\/details><\/details>/,''),before);assert.doesNotMatch(before,/ratio-whole-shadow/);
+  const only=build(a=>{delete a.accountShadows;});await f.ratio.validateModel(only);const before=f.ratio.render(only),unnamed=h=>h.replace(/<p class="ratio-shadow-sum ratio-shadow-missing">.*?<\/p>/,'');
+  // It follows the first account's block in the stock card and nothing else changes, but for the line that names who is missing.
+  assert.equal(html.split('<details class="ratio-shadow ratio-whole-shadow">').length,2);assert.equal(unnamed(html.replace(/<details class="ratio-shadow ratio-whole-shadow">.*?<\/details><\/details>/,'')),unnamed(before));assert.doesNotMatch(before,/ratio-whole-shadow/);
   const block=html.slice(html.indexOf('<details class="ratio-shadow ratio-whole-shadow">'));
   assert.ok(block.startsWith('<details class="ratio-shadow ratio-whole-shadow"><summary>影子账户 · 3 个账户合计（模拟）</summary><p class="ratio-shadow-sum">净投入 USD 8,200，现值 USD 9,000；同样的钱放在标普 500 为 USD 9,700。</p>'));
   assert.ok(block.includes('<tbody><tr><td>IB-HK</td><td>4,000</td><td class="risk-bad">−500<small>4,500</small></td></tr><tr><td>ANTARCTICA</td><td>2,000</td><td class="risk-ok">+100<small>1,900</small></td></tr><tr><td>UBS</td><td>3,000</td><td class="risk-bad">−300<small>3,300</small></td></tr></tbody>'));
@@ -638,14 +638,32 @@ test('the comparison is a card of its own after the stock card, and accounts sho
   // One card, right after the stock card and before the fund cards; the stock card itself is as it was.
   assert.equal(html.split('<section class="card ratio-compare">').length,2);assert.equal(html.replace(/<section class="card ratio-compare">.*?<\/section>/,''),plainHtml);
   const card=html.slice(html.indexOf('<section class="card ratio-compare">'));
-  assert.ok(card.startsWith('<section class="card ratio-compare"><h2>机会成本对照</h2><p>模拟 · 截至 '+asOf+' · 同样的钱若放在标普 500</p><details class="ratio-shadow ratio-account-shadow">'));
+  assert.ok(card.startsWith('<section class="card ratio-compare"><h2>机会成本对照</h2><p>模拟 · 截至 '+asOf+' · 同样的钱若放在标普 500</p><p class="ratio-shadow-sum ratio-shadow-missing"><b>缺 ANTARCTICA、UBS、NOAH-US</b>：这次没有算出来，各账户的表和合计里都没有。</p><details class="ratio-shadow ratio-account-shadow">'));
   assert.ok(html.indexOf('ratio-stock-allocation')<html.indexOf('ratio-compare'));assert.ok(html.indexOf('ratio-compare')<html.indexOf('ratio-fund-distribution'));
   const block=card.slice(card.indexOf('<details class="ratio-shadow ratio-apart-shadow">'));
   assert.ok(block.startsWith('<details class="ratio-shadow ratio-apart-shadow"><summary>另列 · NOAH-HK（模拟）</summary><p class="ratio-shadow-sum">以 PE/VC 为主，估值滞后；只比金额，不计入上面的合计和风险指标。</p><p class="ratio-shadow-sum ratio-idle-cash">等着付款（例如 CALL 款）的现金，两边都没算：标普那边也是付款当天才买进。</p><table'));
   assert.ok(block.includes('<tbody><tr><td>NOAH-HK<small>净投入 5,000</small></td><td>9,000</td><td class="risk-bad">−3,000<small>12,000</small></td></tr></tbody></table>'));
-  assert.doesNotMatch(block.slice(0,block.indexOf('</table>')),/<tfoot>/);assert.match(block,/另列怎么读（6 条）/);assert.doesNotMatch(html,/ratio-whole-shadow|NaN|undefined|Infinity/);
+  assert.doesNotMatch(block.slice(0,block.indexOf('</table>')),/<tfoot>/);assert.match(block,/另列怎么读（6 条）/);
+  // What comes back from a fund and what is still called are both said, and no longer that nothing more goes in.
+  assert.ok(block.includes('只跟随每天的净买卖额；基金退回的本金按卖出算。')&&block.includes('不再投新产品；已承诺的 CALL 款，付出去当天计入。'));assert.doesNotMatch(block,/不再新增投入/);assert.doesNotMatch(html,/ratio-whole-shadow|NaN|undefined|Infinity/);
   // Refused: without the first account, an account of the other list, twice, an empty list, a figure that is not whole.
   for(const edit of [a=>{delete a.accountShadow;},a=>{a.accountShadowsApart[0].account='IB-HK';},a=>{a.accountShadowsApart.push({...a.accountShadowsApart[0]});},a=>{a.accountShadowsApart=[];},a=>{a.accountShadowsApart[0].shadowCents=0.5;},a=>{a.accountShadowsApart[0].extra=1;}])await assert.rejects(f.ratio.validateModel(build(edit)));
+});
+
+// account-missing:v1 (owner request 2027-01-01). Synthetic figures only.
+test('an account that could not be worked out is named at the top of its card, and nothing is said when every one is there',async()=>{
+  const ALL=['ANTARCTICA','UBS','NOAH-HK','NOAH-US'],f=await apiSnapshot(c=>{for(const [from,to]of [['Synthetic 5','NOAH-US'],['Synthetic 6','ANTARCTICA'],['Synthetic 7','UBS']])c.accounts.find(x=>x.name===from).name=to;}),result=await f.snapshot.verify(f.signed,f.manager,{now:NOW});
+  const row=(account,n)=>({account,valueCents:n*1000,netCents:n*900,shadowCents:n*1100,planCents:n*1000});
+  const card=async(...gone)=>{const m=structuredClone(result.model),a=m.classificationSummary.assetAllocation,there=ALL.filter(n=>!gone.includes(n)),more=there.filter(n=>!n.startsWith('NOAH')).map(n=>row(n,2)),apart=there.filter(n=>n.startsWith('NOAH')).map(n=>row(n,3));
+    a.accountShadow=row('IB-HK',4);if(more.length){a.accountShadows=more;a.accountShadowSum=Object.fromEntries(['valueCents','netCents','shadowCents','planCents'].map(k=>[k,[a.accountShadow,...more].reduce((n,x)=>n+x[k],0)]));}if(apart.length)a.accountShadowsApart=apart;
+    await f.ratio.validateModel(m);const html=f.ratio.render(m),at=html.indexOf('<section class="card ratio-compare">');return html.slice(at,html.indexOf('</section>',at));};
+  {const whole=await card();assert.doesNotMatch(whole,/ratio-shadow-missing|缺 /);for(const name of ALL)assert.ok(whole.includes('<td>'+name));}
+  for(const gone of [['NOAH-HK'],['UBS'],['NOAH-HK','NOAH-US'],['ANTARCTICA','UBS'],ALL]){
+    const html=await card(...gone);
+    assert.ok(html.includes('同样的钱若放在标普 500</p><p class="ratio-shadow-sum ratio-shadow-missing"><b>缺 '+gone.join('、')+'</b>：这次没有算出来，各账户的表和合计里都没有。</p><details'),gone.join());
+    // Named there and nowhere else: no row, no heading.
+    for(const name of ALL)assert.equal(html.split(name).length===2&&!html.includes('<td>'+name),gone.includes(name),name);
+  }
 });
 
 // rate:v1 (owner question 2026-11-30). Synthetic figures only.

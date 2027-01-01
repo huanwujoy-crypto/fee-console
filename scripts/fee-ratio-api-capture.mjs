@@ -60,8 +60,13 @@ export const RATIO_RISK_BUDGET=Object.freeze({minMonths:13,maxMonths:240,paralle
 export const RATIO_ACCOUNT_SHADOW_MORE=Object.freeze(['ANTARCTICA','UBS']);
 // account-shadow-apart:v1 (owner request 2026-11-30) — accounts shown beside the others but apart from them: mostly
 // private holdings priced late, so only the amounts are set side by side; they join neither the sum nor the monthly
-// measures. They are read from the library alone and never cost a window.
+// measures. The library answers their days; the few after its last day join the recent windows (apart-recent-days:v1).
 export const RATIO_ACCOUNT_SHADOW_APART=Object.freeze(['NOAH-HK','NOAH-US']);
+// capital-moves:v1 (owner request 2027-01-01) — besides buys and sales the provider keeps a record of its own for capital a
+// fund calls (its amount above nought) and for capital a fund hands back without taking units away (below nought, in the
+// provider's own description). Both are money moved on a day, as a buy and a sale are. One used to drop its whole account.
+const MONEY_IN=['BUY','OPENING_BALANCE','CAPITAL_CALL'],MONEY_OUT=['SELL','CAPITAL_RETURN'];
+const moves=(kind,cents,out=MONEY_OUT)=>MONEY_IN.includes(kind)&&cents>0||out.includes(kind)&&cents<0;
 export const RATIO_CAPTURE_BUDGET=Object.freeze({requests:1100,cashAccounts:24,overallMs:540000,requestMs:30000,reportBytes:8*1024*1024,objectBytes:5*1024*1024});
 // set-aside:v1 (owner decision 2026-12-16) — an account that stays a member of the reviewed ten-account view and is read
 // with the others, but whose rows are not counted anywhere: a one-off immigration investment that is to come back at its
@@ -339,7 +344,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         if(t.kind==='SPLIT'&&t.state==='confirmed')continue;
         if(t.state==='confirmed'&&['BUY','SELL'].includes(t.kind)&&t.value===0&&date(t.date)&&t.date<=d)continue;
         const cents=typeof t.value==='number'&&Number.isFinite(t.value)?Math.round(t.value*100):null;
-        if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!(['BUY','OPENING_BALANCE'].includes(t.kind)&&cents>0||['SELL','TRANSFER_OUT'].includes(t.kind)&&cents<0))fail('SHAPE');
+        if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!moves(t.kind,cents,[...MONEY_OUT,'TRANSFER_OUT']))fail('SHAPE');
         net.set(t.date,(net.get(t.date)||0)+cents);
       }
       const flows=[...net].filter(([,cents])=>cents!==0).map(([day,cents])=>({date:day,cents})).sort((a,b)=>a.date.localeCompare(b.date));
@@ -350,8 +355,6 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
       const flows=netOf(RATIO_ACCOUNT_SHADOW,n=>{shadowNote.accountDays=n;});
       const more=[];
       for(const name of RATIO_ACCOUNT_SHADOW_MORE)try{more.push({account:name,flows:netOf(name)});}catch{shadowNote.accountSkip??='FLOWS';}
-      const asideAccounts=[];
-      for(const name of RATIO_ACCOUNT_SHADOW_APART)try{const list=netOf(name);if(list.every(x=>x.date===d||inLibrary(x.date)))asideAccounts.push({account:name,flows:list});else shadowNote.accountSkip??='COST';}catch{shadowNote.accountSkip??='FLOWS';}
       const shift=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString().slice(0,10),apart=(a,b)=>Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/86400000);
       // A flow on the report date itself grows by nothing and needs no line.
       const L=RATIO_ACCOUNT_BUDGET.tileDays;
@@ -363,13 +366,23 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         if(tiled.length)for(let s=shift(tiled[0],-2);s<d;){const e=shift(s,L)<d?shift(s,L):d;tiles.push([s,e]);s=e;}
         return {single,tiled,tiles,cost:split.cost};
       };
-      const own=flows.map(f=>f.date).filter(x=>x!==d&&!inLibrary(x));
-      let {single,tiled,tiles,cost}=layout(own);
-      // The further accounts' days join the same windows when that costs little more; otherwise they are left out.
-      if(more.length){
-        const all=[...new Set([...own,...more.flatMap(m=>m.flows.map(f=>f.date))])].filter(x=>x!==d&&!inLibrary(x)).sort(),wider=layout(all);
-        if(wider.cost<=cost+RATIO_ACCOUNT_BUDGET.moreWindows)({single,tiled,tiles}=wider);else{more.length=0;shadowNote.accountSkip??='COST';}
-      }
+      const asked=list=>list.map(f=>f.date).filter(x=>x!==d&&!inLibrary(x));
+      let wanted=asked(flows),{single,tiled,tiles,cost}=layout(wanted);
+      // Further days join the same windows when that costs little more; otherwise the accounts they come from are left out.
+      const join=days=>{
+        const all=[...new Set([...wanted,...days])].sort(),wider=layout(all);
+        if(wider.cost>cost+RATIO_ACCOUNT_BUDGET.moreWindows)return false;
+        wanted=all;({single,tiled,tiles}=wider);return true;
+      };
+      if(more.length&&!join(more.flatMap(m=>asked(m.flows)))){more.length=0;shadowNote.accountSkip??='COST';}
+      // apart-recent-days:v1 (owner request 2027-01-01) — the accounts shown apart were once answered by the library alone, so a
+      // single payment after its last day left the whole account out, and nothing said so. Such days now join the recent
+      // windows too, one account at a time and within the same limit. A day before the library begins is still not asked.
+      const asideAccounts=[];
+      for(const name of RATIO_ACCOUNT_SHADOW_APART)try{
+        const item={account:name,flows:netOf(name)},late=asked(item.flows);
+        if(!late.length||libraryThrough&&late[0]>libraryThrough&&join(late))asideAccounts.push(item);else shadowNote.accountSkip??='COST';
+      }catch{shadowNote.accountSkip??='FLOWS';}
       const codes=[RATIO_SHADOW_BENCHMARK,...RATIO_SHADOW_PLAN.map(p=>p[0])];
       const room=n=>{
         if(clock()-started>RATIO_SHADOW_BUDGET.latestStartMs){stick('TIME');fail('SHAPE');}
@@ -491,7 +504,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
         const own=[];
         for(const t of list){
           const cents=typeof t.value==='number'&&Number.isFinite(t.value)?Math.round(t.value*100):null;
-          if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!(['BUY','OPENING_BALANCE'].includes(t.kind)&&cents>0||t.kind==='SELL'&&cents<0)){own.length=0;break;}
+          if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!moves(t.kind,cents)){own.length=0;break;}
           own.push({sourceRow:fundRows.get(hid),date:t.date,cents});
         }
         for(const f of own){flows.push(f);days.add(f.date);}
@@ -792,7 +805,7 @@ async function captureWork({env,event,now=new Date(),fetchImpl=globalThis.fetch,
             // A record that moved no money (units cancelled for a fee, say) is not a flow and no reason to drop the fund.
             if(t.state==='confirmed'&&['BUY','SELL'].includes(t.kind)&&t.value===0&&date(t.date)&&t.date<=d)continue;
             const cents=typeof t.value==='number'&&Number.isFinite(t.value)?Math.round(t.value*100):null;
-            if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!(['BUY','OPENING_BALANCE'].includes(t.kind)&&cents>0||t.kind==='SELL'&&cents<0)){flows.length=0;break;}
+            if(t.state!=='confirmed'||!date(t.date)||t.date>d||cents===null||!Number.isSafeInteger(cents)||cents===0||!moves(t.kind,cents)){flows.length=0;break;}
             flows.push({date:t.date,cents});
           }
           if(!flows.length)continue;
