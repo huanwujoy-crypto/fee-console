@@ -1504,7 +1504,7 @@ test("a sealed evergreen pack opens only with the device key, merges field by fi
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.profile.v1"))["P|A"], { summary: "原有简介", manager: "新管理人" });
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.terms.v1"))["P|A"], { frequency: "quarterly", noticeDays: 30 });
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.labels.v1")), { "P|A": { state: "watch" } });
-  assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.remote.v1")), { generatedAt: "2026-11-22T02:00:00.000Z", reads: 3 });
+  assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.remote.v1")), { generatedAt: "2026-11-22T02:00:00.000Z", reads: 4 });
   assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), false, "the same pack is not taken twice");
   // pack-reads:v1 — a device whose earlier page took this pack, and dropped what it did not know, takes it once more; an older pack still waits outside.
   for (const mark of [{}, { reads: 1 }, { reads: 2 }]) { memory.set("feeConsole.evergreen.remote.v1", JSON.stringify({ generatedAt: "2026-11-22T02:00:00.000Z", ...mark })); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), true); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), false); }
@@ -2066,11 +2066,16 @@ test("a fund marked 赎回中 or 部分赎回 gets the request form in its 状�
     // redeem-section:v1 — the part is named 赎回 and holds both ends: what can be filed first, what has been filed second; its button counts the near deadlines.
     assert.ok(view('funds','x',3).html.includes('data-evergreen-section="cash" aria-pressed="false">回款 · 3</button>')&&!view('funds','x',0).html.includes(' · '));
     {const flow=new Function(html.match(/function evergreenFlowView[\s\S]*?\n}\n/)[0]+';return evergreenFlowView')();
-      assert.ok(flow('ahead','<i id=a></i>','<i id=c></i>').startsWith('<div class="evergreen-filter evergreen-flow" role="group" aria-label="回款的哪一段"><button type="button" data-evergreen-flow="ahead" aria-pressed="true">可申请</button><button type="button" data-evergreen-flow="filed" aria-pressed="false">已申请</button><button type="button" data-evergreen-flow="pevc" aria-pressed="false">PE/VC 分配</button></div><i id=a></i>'));
-      assert.ok(flow('filed','<i id=a></i>','<i id=c></i>').endsWith('aria-pressed="false">PE/VC 分配</button></div><i id=c></i>')&&flow('filed','A','C').includes('aria-pressed="true">已申请</button>')&&flow('zzz','A','C').endsWith('A'));
+      const four='<button type="button" data-evergreen-flow="future" aria-pressed="false">未来回款</button><button type="button" data-evergreen-flow="ahead" aria-pressed="true">可申请</button><button type="button" data-evergreen-flow="filed" aria-pressed="false">已申请</button><button type="button" data-evergreen-flow="pevc" aria-pressed="false">PE/VC 分配</button></div>';
+      assert.ok(flow('ahead','<i id=a></i>','<i id=c></i>').startsWith('<div class="evergreen-filter evergreen-flow" role="group" aria-label="回款的哪一段">'+four+'<i id=a></i>'));
+      assert.ok(flow('filed','<i id=a></i>','<i id=c></i>').endsWith('aria-pressed="false">PE/VC 分配</button></div><i id=c></i>')&&flow('filed','A','C').includes('aria-pressed="true">已申请</button>'));
+      // future-cash:v1 — all of it together comes first and is what the part opens on; the near deadlines are counted on the view that lists them.
+      for(const part of ['future','zzz',undefined])assert.ok(flow(part,'A','C','P','<i id=f></i>').includes('data-evergreen-flow="future" aria-pressed="true">未来回款</button>')&&flow(part,'A','C','P','<i id=f></i>').endsWith('</div><i id=f></i>'));
+      assert.ok(flow('future','A','C','P','').includes('还没有可估的回款')&&html.includes(",_evergreenFlow='future',"));
+      assert.ok(flow('ahead','A','C','P','F',2).includes('aria-pressed="true">可申请 · 2</button>')&&!flow('ahead','A','C','P','F',0).includes(' · ')&&html.includes("today),_futureOpen):'',aheadAll.soon);"));
       // pevc-desk:v1 — the third view shows what it is given, or says the figures have not arrived yet.
       assert.ok(flow('pevc','A','C','<i id=p></i>').endsWith('aria-pressed="true">PE/VC 分配</button></div><i id=p></i>')&&flow('pevc','A','C','').includes('还没有 PE/VC 的出资与分配资料'));
-      assert.ok(html.includes("cashHtml,_evergreenFlow==='pevc'&&typeof pevcDesk==='function'?pevcDesk(today):'');"));
+      assert.ok(html.includes("cashHtml,_evergreenFlow==='pevc'&&typeof pevcDesk==='function'?pevcDesk(today):'',\n    _evergreenFlow==='future'&&typeof futureCashView==='function'?futureCashView(futureCashModel(cash,typeof pevcModel==='function'?pevcModel(pevcStored(),today)?.look:null,today),_futureOpen):'',"));
       assert.ok(flow('filed','A','').includes('还没有赎回登记')&&flow('ahead','','C').includes('没有可推算的截止日'));
       assert.ok(html.includes("if(flow){_evergreenFlow=flow.getAttribute('data-evergreen-flow');again();return;}")&&html.includes("const flowHtml=evergreenFlowView(_evergreenFlow,evergreenAheadView("));}
     assert.ok(html.includes("if(part){_evergreenSection=part.getAttribute('data-evergreen-section');again();return;}"));
@@ -2295,15 +2300,15 @@ test('a PE/VC exit is shared among the classes below their reference target, in 
   const folded=box.V(box.P(rows,1200));assert.match(folded,/^<details class="pe-exit-fold"><summary><span>PE\/VC 退出后，钱分到哪<\/span><b>演算<\/b><\/summary>/);assert.match(folded,/<\/details><\/details>$/);assert.doesNotMatch(folded,/<details[^>]* open/);
 });
 
-// pevc-desk:v1 (owner request 2026-12-09) — the PE/VC funds' money paid in and back, their multiples and rate, a forecast
-// of distributions paced to the owner's own last three years, and four views. Every figure here is made up.
-test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast and four views", async () => {
+// pevc-desk:v1 (owner request 2026-12-09) — the PE/VC funds' money paid in and back, their multiples and rate, and four
+// views. Every figure here is made up.
+test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate and four views", async () => {
   const vm = await import("node:vm");
   const block = html.slice(html.indexOf("/* pevc-desk:v1:start */"), html.indexOf("/* pevc-desk:v1:end */"));
   assert.ok(block.length > 3000, "index.html carries the pevc-desk block");
   assert.doesNotMatch(block, /fetch\(|ghApi|localStorage|XMLHttpRequest|publish|gist|innerHTML/i, "the block only reads what the pack left and draws it");
   const box = {}; vm.createContext(box);
-  vm.runInContext(block + ";globalThis.p={pevcClean,pevcModel,pevcView,pevcXirr,pevcWan,pevcCompareModel,PEVC_MODEL};", box);
+  vm.runInContext(block + ";globalThis.p={pevcClean,pevcModel,pevcView,pevcXirr,pevcWan,pevcCompareModel};", box);
   const p = box.p;
   const raw = { asOf: "2026-12-09", funds: [
     { key: "A", name: "2018-01-Alpha<b>", account: "ACC", flows: [["2018-01-10", 10000000, "c"], ["2022-06-30", 6000000, "d"], ["2024-06-30", 5000000, "r"], ["2025-01-01", -5, "d"], ["bad", 1, "c"], ["2025-02-01", 100, "x"]], nav: [["2025-12-31", 4000000], ["2018-01-10", 10000000], ["2023-12-01", 9000000]] },
@@ -2317,30 +2322,21 @@ test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast an
   assert.equal(p.pevcClean({ asOf: "x", funds: [] }), null); assert.equal(p.pevcClean([]), null); assert.equal(p.pevcClean({ asOf: "2026-12-09", funds: [] }), null);
   // The rate: 100 in and 121 back two years later is 10% a year; all in, or all out, has none.
   assert.ok(Math.abs(p.pevcXirr([["2020-01-01", -10000], ["2022-01-01", 12100]]) - 0.1) < 0.002); assert.equal(p.pevcXirr([["2020-01-01", -1]]), null);
-  const m = p.pevcModel(data, "2026-12-09", "own");
+  const m = p.pevcModel(data, "2026-12-09");
   assert.deepEqual([m.paid, m.back, m.nav], [28950000, 11000000, 24000000]);
   const [a, b, c] = m.funds; assert.ok(Math.abs(a.dpi - 1.1) < 1e-9 && Math.abs(a.tvpi - 1.5) < 1e-9 && Math.abs(b.tvpi - 1.2) < 1e-9 && b.dpi === 0);
   assert.equal(a.short, "Alphab"); assert.equal(c.short, "EB-5"); assert.equal(a.end, "2025-12-31", "the value counts on the day it was read");
-  assert.deepEqual(plain(m.returned), ["Alphab"]); assert.deepEqual([m.some, m.none], [0, 2]); assert.deepEqual(plain(m.fixed), ["EB-5"]);
+  assert.deepEqual(plain(m.returned), ["Alphab"]); assert.deepEqual([m.some, m.none], [0, 2]); assert.equal(m.look, null, "no list, nothing expected");
   assert.deepEqual(plain(m.years.map(r => [r.y, r.calls, r.back])), [["2018", 10000000, 0], ["2019", 0, 0], ["2020", 0, 0], ["2021", 0, 0], ["2022", 0, 6000000], ["2023", 5000000, 0], ["2024", 13950000, 5000000], ["2025", 0, 0], ["2026", 0, 0]]);
-  // The pace: the model's expectation over the last three years from each fund's value at each year's start, beside what came back.
-  const Y = (x, y) => (Date.parse(y + "T00:00:00Z") - Date.parse(x + "T00:00:00Z")) / (365.25 * 864e5), pace = (age, k) => Math.min(1, k * Math.pow(age / 12, 2.5));
-  const want = [["2026-12-09", 9000000], ["2025-12-09", 9000000], ["2024-12-09", 9000000]].reduce((n, [to, v]) => n + pace(Y("2018-01-10", to), 1) * v * 1.08, 0)
-    + [["2026-12-09", 10000000], ["2025-12-09", 10000000]].reduce((n, [to, v]) => n + pace(Y("2023-05-01", to), 1) * v * 1.08, 0);
-  assert.equal(m.want, Math.round(want)); assert.equal(m.got, 5000000); assert.ok(Math.abs(m.k - 5000000 / want) < 1e-9);
-  const next = (k, g) => pace(Y("2018-01-10", "2026-12-09") + 1, k) * 4000000 * (1 + g) + pace(Y("2023-05-01", "2026-12-09") + 1, k) * 12000000 * (1 + g);
-  assert.equal(m.scen.own.next, Math.round(next(m.k, 0.08))); assert.equal(m.scen.market.next, Math.round(next(1, 0.08))); assert.equal(m.scen.low.next, Math.round(next(m.k, 0)));
-  assert.equal(m.scen.own.years.length, 5); assert.ok(m.scen.own.payback > 0 && m.scen.market.payback <= m.scen.own.payback && (m.scen.low.payback === null || m.scen.own.payback <= m.scen.low.payback));
-  assert.deepEqual(plain(m.scen.own.by.map(x => x.key)), ["A", "B"], "largest expected first; the fixed-term one is left out");
   // pevc-rate:v1 — without the index line every fund is counted to the latest day any of them has; with it, the funds page
   // shows the comparison's own rates; a value read on the day of the only call is no change, not a near-total loss.
   assert.equal(m.rateOn, "2026-06-30"); assert.ok(Math.abs(a.irr - p.pevcXirr([["2018-01-10", -10000000], ["2022-06-30", 6000000], ["2024-06-30", 5000000], ["2026-06-30", 4000000]])) < 1e-12);
   assert.equal(p.pevcXirr([["2020-03-01", -100], ["2020-03-01", 100]]), null);
   const lined = p.pevcClean({ ...raw, bench: [["2017-12-31", 1000000], ["2024-12-31", 1800000], ["2026-12-04", 2000000]], funds: [...raw.funds.slice(0, 3), { key: "E", name: "still at cost", flows: [["2020-03-01", 7000000, "c"]], nav: [["2020-03-01", 7000000]] }, { key: "F", name: "after the line", flows: [["2026-12-08", 5000000, "c"]], nav: [["2026-12-08", 5000000]] }] });
-  const one = p.pevcModel(lined, "2026-12-09", "own"), two = p.pevcCompareModel(lined);
+  const one = p.pevcModel(lined, "2026-12-09"), two = p.pevcCompareModel(lined);
   assert.equal(one.irr, two.own); assert.equal(one.rateOn, "2026-12-04"); for (const f of two.funds) assert.equal(one.funds.find(x => x.key === f.key).irr, f.own);
   assert.ok(Math.abs(one.funds.find(x => x.key === "E").irr) < 1e-9); assert.equal(one.funds.find(x => x.key === "F").irr, null);
-  assert.ok(p.pevcView(one, { tab: "forecast" }).includes("都算到 2026-12-04，和「业绩对照」是同一个数") && !p.pevcView(one, { tab: "funds" }).includes("-99.0%"));
+  assert.ok(p.pevcView(one, { tab: "funds" }).includes("都算到 2026-12-04，和「业绩对照」是同一个数") && !p.pevcView(one, { tab: "funds" }).includes("-99.0%"));
   // A rate that rounds to nothing has no sign; any other loss keeps its own.
   const rated = irr => p.pevcView({ ...one, funds: one.funds.map(f => f.key === "E" ? { ...f, irr } : f) }, { tab: "funds" });
   assert.ok(rated(-0.0004).includes("年化 0.0%") && !rated(-0.0004).includes("-0.0%") && rated(-0.0123).includes("年化 -1.2%"));
@@ -2353,21 +2349,21 @@ test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast an
   assert.ok(html.includes("if(typeof pevcRateNoteMount==='function')pevcRateNoteMount(root);"));
   // Four views, one at a time; nothing it was given is drawn unescaped.
   assert.ok(p.pevcView(null).includes("还没有 PE/VC 的出资与分配资料"));
-  const pace0 = p.pevcView(m, { tab: "pace", how: "own" });
-  assert.ok(pace0.includes('<div class="ratio-gap-trend pevc-trend">') && (pace0.match(/data-trend-words=/g) || []).length === 14 && pace0.includes('data-pevc-how="own" aria-pressed="true">按你的节奏</button>'));
+  // Without a list of holdings: the years gone by as they were, nothing about the months ahead, and no pace to choose.
+  const pace0 = p.pevcView(m, { tab: "pace" });
+  assert.ok(pace0.includes('<div class="ratio-gap-trend pevc-trend">') && (pace0.match(/data-trend-words=/g) || []).length === 8 && (pace0.match(/<rect class="up" x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" rx="2"/g) || []).length === 8, "eight years; the one just begun has no money in it yet");
+  assert.ok(!/data-pevc-how|class="sure"|class="may"|预测（|回本第|年回本/.test(pace0) && pace0.includes("<b>未来 12 个月</b>：还没有公司资料，先不估。还差 18 万回本。"));
   assert.ok(pace0.includes("<span>已收回</span><b>11 万</b>") && pace0.includes("<span>现值</span><b>24 万</b>") && pace0.includes("DPI 0.38x · TVPI 1.21x") && pace0.includes('data-pevc-tab="pace" aria-pressed="true">节奏</button>'));
-  const funds = p.pevcView(m, { tab: "funds", how: "own", open: new Set(["B"]) });
+  const funds = p.pevcView(m, { tab: "funds", open: new Set(["B"]) });
   assert.equal((funds.match(/<details class="pevc-fund"/g) || []).length, 3); assert.ok(funds.includes('data-pevc-fund="B" open>') && !funds.includes('data-pevc-fund="A" open'));
   assert.ok(funds.indexOf('data-pevc-fund="A"') < funds.indexOf('data-pevc-fund="B"') && funds.indexOf('data-pevc-fund="B"') < funds.indexOf('data-pevc-fund="C"'), "by year of first call");
-  assert.ok(funds.includes("<b>1.50x</b>") && funds.includes("不参与预测") && funds.includes("<span>本金返还</span>") && funds.includes("+USD 50,000"));
+  assert.ok(funds.includes("<b>1.50x</b>") && !funds.includes("未来 12 个月约") && funds.includes("<span>本金返还</span>") && funds.includes("+USD 50,000"));
   const byMultiple = p.pevcView(m, { tab: "funds", sort: "tvpi" }); assert.ok(byMultiple.indexOf('data-pevc-fund="A"') < byMultiple.indexOf('data-pevc-fund="B"') && byMultiple.includes('data-pevc-sort="tvpi" aria-pressed="true"'));
-  const fore = p.pevcView(m, { tab: "forecast", how: "market" });
-  assert.equal((fore.match(/<tr><td>第 /g) || []).length, 5); assert.ok(fore.includes("怎么算的（5 条）") && fore.includes('data-pevc-how="market" aria-pressed="true"') && fore.includes("EB-5 不参与预测"));
-  // pevc-said:v1 — the manager's own line about money coming back: cleaned, dated when the date is one, shown with the fund and listed under the forecast.
+  const fore = p.pevcView(m, { tab: "forecast" });
+  assert.ok(fore.includes("还没有每只基金的公司资料") && !fore.includes("<table") && !fore.includes("怎么算的"));
+  // pevc-said:v1 — the manager's own line about money coming back: cleaned, dated when the date is one, shown with the fund.
   assert.ok(!Object.hasOwn(data.funds[0], "said") && data.funds[1].said === "明年上半年i分配" && data.funds[1].saidOn === "2026-12-04" && data.funds[2].saidOn === "");
   assert.equal((funds.match(/class="pevc-line pevc-said"/g) || []).length, 2); assert.ok(funds.includes('<p class="pevc-line pevc-said"><b>管理人口径</b>（2026-12-04）：明年上半年i分配</p>') && funds.includes("<b>管理人口径</b>：到期还本</p>"));
-  assert.ok(fore.includes('管理人提到的回款（模型未计入）：</p><ul class="pevc-log pevc-said-list"><li><span>2026-12</span><span>Beta：明年上半年i分配</span></li><li><span></span><span>EB-5：到期还本</span></li></ul><details class="fold-note pevc-method">'));
-  assert.ok(!p.pevcView(p.pevcModel(p.pevcClean({ asOf: "2026-12-09", funds: [raw.funds[0]] }), "2026-12-09", "own"), { tab: "forecast" }).includes("管理人提到的回款"));
   const log = p.pevcView(m, { tab: "log", year: null });
   assert.ok(log.includes('data-pevc-year="2024" open>') && !log.includes('data-pevc-year="2022" open') && log.indexOf('"2024"') < log.indexOf('"2018"'));
   assert.ok(!p.pevcView(m, { tab: "log", year: "" }).includes(" open>"), "a year closed by hand stays closed");
@@ -2382,6 +2378,108 @@ test("pevc-desk:v1 — PE/VC paid in, back, multiples, rate, a paced forecast an
   assert.equal(pbox.q.evergreenPackApply(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [] })), "文本里没有可导入的内容。"); assert.equal(pbox.q.pevcStored().funds.length, 3, "a pack without the figures leaves them");
   assert.equal(pbox.q.evergreenPackRead(JSON.stringify({ schema: "fee-console.evergreen-pack.v1", funds: [], pevc: { asOf: "2026-12-09", funds: [{ key: "X", name: "x", flows: [] }] } })).pevc, null);
 });
+// pevc-look:v1 (owner request 2027-01-01) — the funds read down to what they hold: five steps towards cash, and what may come
+// back within twelve months. Every name and figure here is made up.
+const lookBox = async () => {
+  const vm = await import("node:vm"), block = html.slice(html.indexOf("/* pevc-desk:v1:start */"), html.indexOf("/* future-cash:v1:end */")), box = {}; vm.createContext(box);
+  vm.runInContext(block + ";globalThis.p={pevcClean,pevcModel,pevcView,pevcNear,pevcSpan,futureCashModel,futureCashView,PEVC_STEPS};", box);
+  return box.p;
+};
+const W = 1e6, lookRaw = () => ({ asOf: "2030-01-05", funds: [
+  { key: "A", name: "2022-03-Alpha", flows: [["2022-03-01", 500 * W, "c"], ["2027-06-30", 15 * W, "d"], ["2029-06-30", 120 * W, "d"], ["2030-01-01", 7 * W, "d"], ["2030-01-08", 30 * W, "d"]], nav: [["2029-12-31", 600 * W]] },
+  { key: "B", name: "2023-05-Beta", flows: [["2023-05-01", 300 * W, "c"], ["2028-05-01", 20 * W, "i"]], nav: [["2029-12-31", 200 * W]] },
+  { key: "C", name: "2024-01-Gamma", flows: [["2024-01-01", 100 * W, "c"]], nav: [["2029-12-31", 100 * W]] },
+  { key: "Z", name: "2024-02-Zero", flows: [["2024-02-01", 100 * W, "c"]], nav: [["2029-12-31", 0]] }],
+  look: { on: "2030-01-01", priced: "2029-12-31", range: [40 * W, 160 * W], test: { year: "2029", est: 90 * W, old: 50 * W }, notes: [["Acme", "2029 年 11 月已卖出"], ["bad"], 5], when: [["2030-02", "Acme 2 月分"], ["2030-13-1", "坏日期"]],
+    funds: [{ key: "A", short: "甲", on: "2029-09-30", rows: [["其余", 5, null, 8 * W, "没有计划"], ["Crux", 4, 100 * W, 10 * W, "要上市"], ["Bolt", 2, 40 * W, 20 * W, "已上市"], ["Acme", 1, 60 * W, 42 * W, "已卖出"]] },
+      { key: "B", short: "乙", on: "2029-06-30", rows: [["Dune、Echo 等", 3, null, 20 * W, "每季派钱"]] }] } });
+test("pevc-look:v1 — every fund's value stands on one of five steps, and only the twelve months ahead are estimated", async () => {
+  const p = await lookBox(), today = "2030-01-10", raw = lookRaw(), data = p.pevcClean(raw), m = p.pevcModel(data, today), L = m.look, sum = (l, k) => l.reduce((n, x) => n + x[k], 0);
+  // The steps add up to what the funds are worth, whatever the list names: the row without a share is what is left, and a fund without a list stands on the last step.
+  assert.deepEqual(plain(L.steps.map(s => [s.nav / W, s.soon / W])), [[60, 42], [40, 20], [200, 20], [100, 10], [500, 8]]); assert.equal(sum(L.steps, "nav"), m.nav); assert.deepEqual(plain(L.blank), ["Gamma"]);
+  assert.deepEqual([L.est / W, L.got / W, L.rest / W], [100, 30, 70], "what came back after the list's own day is taken off; what came that day was known to it"); assert.deepEqual([L.from, L.to, L.days], ["2029-06-30", "2029-09-30", 9]);
+  assert.deepEqual(plain(L.own.A.rows.map(r => [r.name, r.step, r.nav / W, r.soon / W])), [["Acme", 1, 60, 42], ["Bolt", 2, 40, 20], ["Crux", 4, 100, 10], ["其余", 5, 400, 8]], "nearest to cash first"); assert.equal(L.own.A.soon / W, 80); assert.ok(!Object.hasOwn(L.own, "Z") && !Object.hasOwn(L.own, "C"));
+  // A list that names more than the fund is now worth is scaled down to it, and still adds up to the cent.
+  for (const worth of [100 * W, 33333333, 1]) { const less = lookRaw(); less.funds[0].nav = [["2029-12-31", worth]]; const own = p.pevcModel(p.pevcClean(less), today).look.own.A; assert.equal(sum(own.rows, "nav"), worth); assert.ok(own.rows.every(r => r.nav >= 0 && r.soon >= 0 && r.soon <= r.nav), String(worth)); assert.equal(own.soon, sum(own.rows, "soon")); }
+  assert.equal(p.pevcModel(p.pevcClean((() => { const less = lookRaw(); less.funds[0].nav = [["2029-12-31", 100 * W]]; return less; })()), today).look.own.A.rows[0].nav, 30 * W, "60 of 200 named, now worth 100");
+  // One holding in several funds is one line, the largest fund first; the longer sentence wins over the fund's own few words, else the largest fund's.
+  const two = lookRaw(); two.look.funds[1].rows = [["Crux", 4, 150 * W, 30 * W, "大的那只说的"], ["Dune、Echo 等", 3, null, 2 * W, ""]];
+  const crux = p.pevcModel(p.pevcClean(two), today).look.steps[3].rows; assert.deepEqual(plain(crux.map(r => [r.name, r.nav / W, r.soon / W, r.note, r.funds.map(x => x[0])])), [["Crux", 250, 40, "大的那只说的", ["乙", "甲"]]]); assert.equal(L.steps[0].rows[0].note, "2029 年 11 月已卖出"); assert.equal(L.steps[2].rows[0].name, "乙", "a fund that pays out every quarter stands under its own name");
+  // A list out of shape is no list: the fund goes to the last step and is named; without a day, or a year old, nothing is estimated at all.
+  const A = raw.look.funds[0].rows, broken = [A.slice(1), [...A, ["再一行", 5, null, 0, ""]], [["Acme", 0, 1, 1, ""], A[0]], [["Acme", 6, 1, 1, ""], A[0]], [["Acme", 1.5, 1, 1, ""], A[0]], [["Acme", 1, -1, 1, ""], A[0]], [["Acme", 1, 1, -1, ""], A[0]], [["Acme", 1, 1, null, ""], A[0]], [["", 1, 1, 1, ""], A[0]], [["Acme", 1, "1", 1, ""], A[0]], [null, A[0]], [], "x", Array.from({ length: 21 }, (_, i) => ["第" + i, 1, i ? 1 : null, 0, ""])];
+  for (const rows of broken) { const bad = lookRaw(); bad.look.funds[0].rows = rows; const l = p.pevcModel(p.pevcClean(bad), today).look; assert.deepEqual([plain(l.blank), l.est / W, sum(l.steps, "nav") / W], [["Alpha", "Gamma"], 20, 900], JSON.stringify(rows)?.slice(0, 60)); }
+  const not = patch => { const bad = lookRaw(); Object.assign(bad.look, patch); return p.pevcClean(bad); };
+  for (const patch of [{ on: "x" }, { on: undefined }, { funds: [] }, { funds: {} }, { funds: [{ key: "没有这只", rows: A }] }]) assert.equal(Object.hasOwn(not(patch), "look"), false, JSON.stringify(patch)?.slice(0, 60));
+  assert.equal(not({ funds: [raw.look.funds[0], { ...raw.look.funds[0], short: "再来" }] }).look.funds.length, 1, "one list a fund");
+  for (const patch of [{ range: [2, 1] }, { range: [1] }, { range: "x" }, { range: [-1, 2] }]) assert.equal(not(patch).look.range, null); for (const patch of [{ test: { year: "29", est: 1, old: 1 } }, { test: { year: "2029", est: -1, old: 1 } }, { test: null }]) assert.equal(not(patch).look.test, null);
+  assert.deepEqual(plain(data.look.notes), [["Acme", "2029 年 11 月已卖出"]]); assert.deepEqual(plain(data.look.when), [["2030-02", "Acme 2 月分"]]); assert.equal(p.pevcClean({ ...raw, look: undefined }).look, undefined);
+  const at = day => p.pevcModel(data, day); assert.equal(at("2031-01-01").look.days, 365); assert.equal(at("2031-01-02").look, null); assert.ok(p.pevcView(at("2031-01-02"), { tab: "forecast" }).includes("超过一年没更新"));
+  const foot = day => p.pevcView(at(day), { tab: "log" }); assert.ok(!foot("2030-05-01").includes("清单已") && foot("2030-05-02").includes('（<b class="risk-bad">清单已 121 天没更新</b>）'));
+  // Estimates in round figures, and the range to the nearest ten with what has come taken off.
+  assert.deepEqual([0, 49999, 50000, 940000, 9949999, 9950000, 10 * W, 1234 * W].map(c => p.pevcNear(c)), ["0 万", "0 万", "0.1 万", "0.9 万", "9.9 万", "10 万", "10 万", "1,234 万"]); assert.equal(p.pevcNear(5 * W, ""), "5.0");
+  assert.deepEqual([p.pevcSpan([44 * W, 156 * W]), p.pevcSpan([44 * W, 156 * W], 30 * W), p.pevcSpan([44 * W, 156 * W], 100 * W), p.pevcSpan([44 * W, 156 * W], 200 * W), p.pevcSpan(null)], ["40–160 万", "10–130 万", "0–60 万", "", ""]);
+});
+test("pevc-look:v1 — the steps, the years and each fund's own holdings as they are drawn", async () => {
+  const p = await lookBox(), today = "2030-01-10", raw = lookRaw(), m = p.pevcModel(p.pevcClean(raw), today), view = (tab, more) => p.pevcView(m, { tab, ...more }), count = (s, r) => (s.match(r) || []).length;
+  assert.ok(view("pace").includes('<b>未来 12 个月</b>（2030-01-01 起）：约 100 万，多半在 <span class="whole-day">40–160 万</span>之间，已收到 30 万。还差 808 万回本。'));
+  const fore = view("forecast", { steps: new Set(["1", "5"]) });
+  assert.equal(count(fore, /<details class="pevc-step s\d" data-pevc-step="\d"/g), 5); assert.equal(count(fore, /data-pevc-step="\d" open>/g), 2); assert.ok(/data-pevc-step="1" open>/.test(fore) && /data-pevc-step="5" open>/.test(fore) && !/data-pevc-step="\d" open>/.test(view("forecast")));
+  assert.ok(fore.includes("已卖出，等基金分<small>Acme</small></span><span>60 万</span><b>42 万</b>") && fore.includes("还没有计划<small>没上市，也没说何时退出</small></span><span>500 万</span><b>8.0 万</b>") && fore.includes("<span>合计</span><span>900 万</span><span>100 万</span>"));
+  assert.ok(fore.includes("<b>Acme</b><small>甲</small><em>2029 年 11 月已卖出</em></span><i>60 万</i><i class=\"soon\">42 万</i>") && fore.includes("<b>乙</b><em>按过去 12 个月的派法</em>") && fore.includes("其中 Gamma 还没有公司资料，先放在这里，12 个月内按 0 算。"));
+  assert.equal(count(fore, /<span class="s\d" style="flex:[\d.]+"><\/span>/g), 5); assert.ok(!/NaN|undefined|null|Infinity/.test(fore));
+  // How it is worked out: each step's own share, and the one check against a year that has happened — read from the flows, not from the pack.
+  assert.ok(fore.includes("怎么算的（5 条）") && fore.includes("已卖出 70%，已上市 50%，每季派钱 10%，可能 10%，没有计划 2%") && fore.includes("只用 2028 年的资料倒算 2029 年，估 90 万，真实 120 万；原来的算法是 50 万。") && fore.includes("按 2029-12-31 股价") && fore.includes("这份清单的日期是 2030-01-01。"));
+  const bare = lookRaw(); delete bare.look.test; delete bare.look.range; delete bare.look.priced; const less = p.pevcModel(p.pevcClean(bare), today), plainFore = p.pevcView(less, { tab: "forecast" }); assert.ok(plainFore.includes("怎么算的（4 条）") && !plainFore.includes("验证过一次") && !plainFore.includes("范围是") && plainFore.includes("按最近股价") && p.pevcView(less, { tab: "pace" }).includes("约 100 万，已收到 30 万。"));
+  // A step with many holdings shows the first five and adds up the rest; six are all shown. Its own line names the two largest short names.
+  const many = n => { const l = lookRaw(); l.look.funds[0].rows = [["其余", 5, null, 0, ""], ...Array.from({ length: n }, (_, i) => [i ? "公司" + i : "名字特别特别长的一家公司呀", 4, (20 - i) * W, W, "标签" + i])]; return p.pevcView(p.pevcModel(p.pevcClean(l), today), { tab: "forecast" }); }, part = s => s.slice(s.indexOf('data-pevc-step="4"'), s.indexOf('data-pevc-step="5"'));
+  assert.equal(count(part(many(6)), /<li>/g), 6); assert.ok(!part(many(6)).includes("另外")); assert.equal(count(part(many(7)), /<li>/g), 5); assert.ok(part(many(7)).includes('<li class="rest"><span>另外 2 项</span><i>29 万</i><i class="soon">2.0 万</i></li>') && part(many(7)).includes("<small>公司1、公司2 等 7 项</small>") && part(many(3)).includes("<small>公司1、公司2 等 3 项</small>"));
+  // The years: what came back, then one bar for the months ahead with its range; a year just begun only once money has moved in it.
+  const pace = view("pace"), years = pace.slice(pace.indexOf('<div class="pevc-years">'), pace.indexOf("</svg>"));
+  assert.equal(count(years, /<rect class="up"/g), 9); assert.ok(years.includes(">至今</text>") && years.includes('<rect class="sure"') && years.includes('<rect class="may"') && years.includes('<path class="wh"') && years.includes('>40–160</text>') && years.includes(">120</text>"));
+  assert.ok(pace.includes("已卖出、已上市、每季派的，约 82 万") && pace.includes("其余，约 18 万") && pace.includes("2027 年以来最少 15 万（2027），最多 120 万（2029）。"), "the year begun is in no extreme");
+  const tiny = lookRaw(); tiny.funds[0].flows[3][1] = tiny.funds[0].flows[4][1] = W; assert.ok(p.pevcView(p.pevcModel(p.pevcClean(tiny), today), { tab: "pace" }).includes("2027 年以来最少 15 万（2027），最多 120 万（2029）。"), "nor when it has the least so far");
+  const before = lookRaw(); before.funds[0].flows = before.funds[0].flows.filter(f => f[0] < "2030"); const quiet = p.pevcView(p.pevcModel(p.pevcClean(before), today), { tab: "pace" }); assert.ok(!quiet.includes("至今") && (quiet.match(/<rect class="up" x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" rx="2"/g) || []).length === 8 && (quiet.match(/data-trend-words=/g) || []).length === 8);
+  assert.ok(!pace.includes("预测") || !pace.slice(pace.indexOf("pevc-trend")).includes("预测"), "the picture of calls and returns only shows what has happened");
+  // Each fund: what it holds, nearest to cash first, green where it is sold or listed; a fund without a list says so, one worth nothing does not.
+  const funds = view("funds", { open: new Set(["A"]) }), one = funds.slice(funds.indexOf('data-pevc-fund="A"'), funds.indexOf('data-pevc-fund="B"')); assert.ok(one.includes("<b>未来 12 个月约 80 万</b>") && one.includes('<b>Acme</b><em class="pevc-tag" data-near="true">已卖出</em>') && one.includes('<b>Crux</b><em class="pevc-tag">要上市</em>') && one.includes("<b>其余</b>") && one.includes("公司资料：2029-09-30 的基金报告。") && one.indexOf("Acme") < one.indexOf("Bolt") && one.indexOf("Bolt") < one.indexOf("Crux"));
+  assert.equal(count(funds, /还没有公司资料/g), 1); assert.ok(funds.slice(funds.indexOf('data-pevc-fund="C"'), funds.indexOf('data-pevc-fund="Z"')).includes("还没有公司资料") && funds.includes("DPI、TVPI、年化怎么算（2 条）") && view("log").includes("公司资料来自 2029-06-30 到 2029-09-30 的基金报告"));
+  // Nothing it was given is drawn unescaped, and what the owner opened stays open when the page is drawn again.
+  const odd = lookRaw(); odd.look.funds[0].rows[3] = ['A&B "x"', 1, 60 * W, 42 * W, "<i>签</i>"]; const safe = p.pevcView(p.pevcModel(p.pevcClean(odd), today), { tab: "forecast" }); assert.ok(safe.includes("<b>A&amp;B &quot;x&quot;</b>") && !safe.includes("<i>签"));
+  assert.ok(html.includes("if(el.open)_pevcSteps.add(step);else _pevcSteps.delete(step);") && html.includes("open:_pevcOpen,steps:_pevcSteps,year:_pevcYear"));
+});
+// future-cash:v1 (owner request 2027-01-01) — redemptions asked for, redemptions planned and the PE/VC estimate on one line of
+// time. Every name and figure here is made up.
+test("future-cash:v1 — twelve months of money coming back in four stretches, each kind apart", async () => {
+  const p = await lookBox(), item = (date, cents, more) => ({ name: "Fund", label: "首笔", date, cents, late: date, overdue: false, ...more }), sum = (l, k) => l.reduce((n, x) => n + x[k], 0);
+  const cash = { items: [item("2030-10-02", 3 * W, { name: "旧的", overdue: true }), item("2031-01-31", 5 * W, { name: "A<b>&" }), item("2031-02-01", 40 * W, { planned: true, label: "尾款" }), item("2031-04-30", 60 * W), item("2031-07-31", null), item("2031-10-31", 2 * W), item("2031-11-01", 9 * W)], undated: [{ name: "U", label: "首笔", cents: 7 * W, date: "" }], held: [{ name: "H", cents: null }], missing: ["没登记的"] };
+  const look = { rest: 100 * W + 3, range: [40 * W, 160 * W], got: 30 * W, when: [["2030-11", "本月的事"], ["2030-11-19", "昨天的事"], ["2030-11-20", "当天的事"], ["2031-05", "<i>五月</i>"], ["2032-01", "太远"]] }, m = p.futureCashModel(cash, look, "2030-11-20");
+  // Four stretches of three calendar months from this one, over the new year; a payment past its day waits in the first, one after the twelve months is only named.
+  assert.deepEqual(plain(m.parts.map(x => [x.from, x.to])), [["2030-11", "2031-01"], ["2031-02", "2031-04"], ["2031-05", "2031-07"], ["2031-08", "2031-10"]]);
+  assert.deepEqual(plain(m.parts.map(x => [x.filed / W, x.planned / W, x.blank])), [[8, 0, 0], [60, 40, 0], [0, 0, 1], [2, 0, 0]]); assert.deepEqual(plain(m.later.map(x => x.date)), ["2031-11-01"]);
+  // The estimate is spread evenly and to the cent; the three kinds and the stretches come to the same total.
+  assert.deepEqual(plain(m.parts.map(x => x.pevc)), [25 * W, 25 * W, 25 * W, 25 * W + 3]); assert.equal(m.pevc, look.rest); assert.equal(m.total, m.filed + m.planned + m.pevc); assert.equal(m.total, sum(m.parts, "total")); assert.equal(m.parts[3].running, m.total);
+  assert.deepEqual(plain(m.parts.map(x => x.when)), [["本月的事", "当天的事"], [], ["<i>五月</i>"], []], "a day gone by is not worth watching for any more");
+  for (const [today, want] of [["2030-01-31", ["2030-01", "2030-03", "2030-10", "2030-12"]], ["2030-12-01", ["2030-12", "2031-02", "2031-09", "2031-11"]], ["2030-10-15", ["2030-10", "2030-12", "2031-07", "2031-09"]]]) { const q = p.futureCashModel(null, null, today).parts; assert.deepEqual([q[0].from, q[0].to, q[3].from, q[3].to], want); }
+  const shown = p.futureCashView(m, new Set(["2031-02"]));
+  assert.ok(shown.includes("未来 12 个月大约收回 <b>210 万</b>美元</p>") && shown.includes("2030 年 11 月到 2031 年 10 月，一半以上集中在 2–4 月。"));
+  assert.equal((shown.match(/<details class="future-part"/g) || []).length, 4); assert.ok(shown.includes('data-future-part="2031-02" open>') && !shown.includes('data-future-part="2030-11" open') && shown.includes("<span>11–1 月<small>2030/31 年</small></span>") && shown.includes("<span>2–4 月<small>2031 年</small></span>"));
+  assert.ok(shown.includes('data-evergreen-flow="filed"><span><i class="filed"></i>已申请赎回</span><b>70 万</b><small>有日期</small>') && shown.includes('<i class="planned"></i>计划赎回</span><b>40 万</b><small>还没申请</small>') && shown.includes('data-evergreen-flow="pevc" data-pevc-tab="forecast"><span><i class="pevc"></i>PE/VC</span><b>约 100 万</b><small>多半 10–130 万</small>'));
+  assert.ok(shown.includes("<span>02-01</span><span>Fund · 尾款<em>计划</em></span><b>40</b>") && shown.includes("旧的<em>已过最晚日期，请核对</em>") && shown.includes("<b>金额未填</b>") && shown.includes("A&lt;b&gt;&amp;") && shown.includes("留意：&lt;i&gt;五月&lt;/i&gt;"));
+  assert.ok(shown.includes("另有 3 笔不在里面：日期待定 7.0 万，待处理 金额未填，2031 年 11 月 9.0 万。1 笔金额未填，没有算进合计。没登记的 标了在赎回，但还没有登记，也不在里面。")); assert.ok(!/NaN|undefined|null|Infinity/.test(shown));
+  const wide = [...shown.matchAll(/<span class="future-track" aria-hidden="true">(.*?)<\/span>/g)].map(x => [...x[1].matchAll(/width:([\d.]+)%/g)].reduce((n, w) => n + Number(w[1]), 0)); assert.ok(Math.abs(Math.max(...wide) - 100) < 0.2 && wide.every(w => w <= 100.2), "the longest stretch fills the line");
+  // Without the PE/VC list the page says so; with nothing at all it leaves the words to the caller. An even year has no stretch to point at.
+  const none = p.futureCashView(p.futureCashModel(cash, null, "2030-11-20"), new Set()); assert.ok(none.includes("<b>110 万</b>美元（不含 PE/VC）") && none.includes("<b>-</b><small>还没有公司资料</small>") && !none.includes("PE/VC，按平均摊") && none.includes("这三个月没有登记的回款。") === false);
+  assert.ok(p.futureCashView(p.futureCashModel({ items: [item("2031-04-30", W)] }, null, "2030-11-20")).includes("这三个月没有登记的回款。")); assert.equal(p.futureCashView(p.futureCashModel({ items: [], undated: [], held: [], missing: [] }, null, "2030-11-20")), ""); assert.ok(!p.futureCashView(p.futureCashModel({ items: [] }, look, "2030-11-20")).includes("一半以上"));
+  const split = (...c) => p.futureCashView(p.futureCashModel({ items: c.map((v, i) => item(["2030-11-25", "2031-02-10", "2031-05-10"][i], v * W)) }, null, "2030-11-20")); assert.ok(!split(40, 30, 30).includes("一半以上") && !split(50, 50).includes("一半以上") && split(20, 51, 29).includes("，一半以上集中在 2–4 月。"));
+  assert.ok(html.includes("if(el.open)_futureOpen.add(part);else _futureOpen.delete(part);"));
+});
+test("future-cash:v1 — the same days and amounts as 已申请, from the page's own forecast", async () => {
+  const vm = await import("node:vm"), p = await lookBox(), box = { URL, todayStr: () => "2030-01-10" }; vm.createContext(box); vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + redeemBlock + "\n" + evergreenBlock + ";globalThis.r={evergreenCashModel};", box);
+  const fund = (key, state) => ({ key, name: key, kind: "hedge", amount: "USD 90,000.00", label: { state }, lotList: [] }), redeems = { A: [{ id: "a", cents: 4000000, requested: "2030-01-02", dealing: "2030-03-31", cashBy: "2030-04-30", tailPct: 5, tailBy: "2032-04-30" }], B: [{ id: "b", estCents: 2500000, dealing: "2030-06-30", cashBy: "2030-08-15" }], C: [{ id: "c", cents: 1000000, requested: "2030-01-02" }] };
+  const cash = box.r.evergreenCashModel([fund("A", "partial"), fund("B", "prepare"), fund("C", "partial")], redeems, {}, "2030-01-10"), m = p.futureCashModel(cash, null, "2030-01-10");
+  assert.deepEqual([m.filed, m.planned, sumCents(m.later), sumCents(m.undated)], [3800000, 2500000, 200000, 1000000]); assert.equal(m.total + sumCents(m.later), cash.total, "nothing is lost or counted twice"); assert.deepEqual(plain(m.parts.map(x => x.total)), [0, 3800000, 2500000, 0]);
+});
+const sumCents = l => l.reduce((n, x) => n + (x.cents || 0), 0);
 test("plan-line:v1 — everything held beside the same money kept to the plan, from 100 and year by year", async () => {
   const vm = await import("node:vm");
   const block = html.slice(html.indexOf("/* pevc-desk:v1:start */"), html.indexOf("/* pevc-desk:v1:end */"));
@@ -2558,8 +2656,8 @@ test("stale-note:v1, sides-live:v1 — a comparison names its day and says when 
   const months = Array.from({ length: 14 }, (_, i) => new Date(Date.UTC(2029, i + 1, 0)).toISOString().slice(0, 10)), flat = v => months.map(() => v), part = v => ({ value: flat(v), gain: flat(0), payout: flat(0) });
   const data = c.pevcClean({ asOf: months.at(-1), bench: months.map((d, i) => [d, 1000000 + i * 10000]), whole: { months, ...part(50000000), hedge: part(1000000), evergreen: part(1000000) }, funds: [{ key: "A", name: "2029-01-Aa", flows: [[months[0], 5000000, "c"]], nav: [[months.at(-1), 6000000]] }] });
   assert.equal(months.at(-1), "2030-02-28"); assert.deepEqual([c.pevcCompareSource(data).asOf, c.pevcCompareSource(data).weekly], ["2030-02-28", true]);
-  const plan = () => c.pevcPlanView(data), money = () => c.pevcView(c.pevcModel(data, today, "own"), { tab: "pace" });
-  assert.ok(plan().includes("自 2029-01 起，算到 " + day("2030-02-28") + "，" + old + "。同样的钱同月进出。") && money().includes("截至 2030-02-28（" + old + "） · 来自")); today = "2030-03-10"; assert.ok(!plan().includes("没更新") && !money().includes("没更新") && money().includes("截至 2030-02-28 · 来自"));
+  const plan = () => c.pevcPlanView(data), money = () => c.pevcView(c.pevcModel(data, today), { tab: "pace" });
+  assert.ok(plan().includes("自 2029-01 起，算到 " + day("2030-02-28") + "，" + old + "。同样的钱同月进出。") && money().includes("截至 2030-02-28（" + old + "） · 出资、收回和现值来自")); today = "2030-03-10"; assert.ok(!plan().includes("没更新") && !money().includes("没更新") && money().includes("截至 2030-02-28 · 出资、收回和现值来自"));
   // Which words stand for a figure, and what must hold: optional, and a list with one entry out of shape is no list.
   const clean = q => plain(c.evergreenLessonsClean([{ cls: "对冲基金", good: "好", bad: "坏", lead: "句", points: [{ claim: "高吗", mark: "half", general: "g", ...q }] }])[0].points[0]), live = [["10 笔", "count"], ["5.0%", "own"], ["10.0%", "same"]], holds = [["own", "<", "same"], ["own", ">", "cash", 1.2], ["low", "<", 0]];
   assert.deepEqual([clean({ live, holds }).live, clean({ live, holds }).holds], [live, holds]); assert.ok(!Object.hasOwn(clean({}), "live") && !Object.hasOwn(clean({}), "holds"));
