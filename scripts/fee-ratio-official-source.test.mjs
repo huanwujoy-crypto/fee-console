@@ -310,15 +310,45 @@ test('fund detail rows preserve every source holding/account and strategy before
   const holdings=fund.groups.flatMap(g=>g.holdings),source=raw.classification.positions.filter(p=>p.sharesightCategory===fund.name);
   assert.equal(holdings.length,source.length);assert.equal(new Set(holdings.map(h=>h.sourceRow)).size,source.length);
   for(const group of fund.groups){assert.equal(group.holdings.reduce((n,h)=>n+h.valueCents,0),group.valueCents);assert.ok(group.holdings.every((h,i)=>i===0||group.holdings[i-1].valueCents>=h.valueCents));}
-  for(const h of holdings){const r=source.find(p=>p.sourceRow===h.sourceRow);assert.deepEqual(h,{sourceRow:r.sourceRow,account:r.account,name:r.name,securityCode:r.securityCode,market:r.market,valueCents:Math.round(r.valueUSD*100)});}
+  for(const h of holdings){const r=source.find(p=>p.sourceRow===h.sourceRow);assert.deepEqual(h,{sourceRow:r.sourceRow,account:r.account,name:r.name,securityCode:r.securityCode,market:r.market,valueCents:Math.round(r.valueUSD*100),units:r.quantity});assert.ok(r.quantity>0);}
   assert.equal(fund.groups.length,2);assert.equal(fund.groups.find(g=>g.name==='策略甲').holdings.length,3);
   assert.equal(new Set(holdings.map(h=>h.account)).size,2);
  }
  assert.equal(JSON.stringify(raw),before);
- for(const edit of [h=>h.account=raw.accounts[7],h=>h.name='Invented label',h=>h.securityCode='Invented code',h=>h.valueCents++]){const bad=structuredClone(f.built.input);edit(bad.classification.fundDistributions[0].groups[0].holdings[0]);assert.throws(()=>f.source.verifyBrowserSourceAssociations(raw,bad,{scopeHash:f.scope,now:f.now}));}
+ for(const edit of [h=>h.account=raw.accounts[7],h=>h.name='Invented label',h=>h.securityCode='Invented code',h=>h.valueCents++,h=>h.units++,h=>{delete h.units;}]){const bad=structuredClone(f.built.input);edit(bad.classification.fundDistributions[0].groups[0].holdings[0]);assert.throws(()=>f.source.verifyBrowserSourceAssociations(raw,bad,{scopeHash:f.scope,now:f.now}));}
  const old=createOfficialRatioSourceCore().build(raw,{sourceSha256:f.sha,sourceBytes:f.bytes.length,includeFundHoldings:false});
  assert.doesNotThrow(()=>f.source.verifyBrowserSourceAssociations(raw,old.input,{scopeHash:f.scope,now:f.now}));
  const stripped=structuredClone(f.built.input);for(const fund of stripped.classification.fundDistributions)for(const group of fund.groups)delete group.holdings;assert.deepEqual(stripped,old.input);
+});
+// nav-priced:v1 (owner request 2027-01-02) — a fund's row also says how many units it is, for the fund page to price a request made in shares.
+test('nav-priced:v1 — a row says its units where the source does; a snapshot from before it is rebuilt without and still stands',async t=>{
+ const raw=fundDetailFixture(),rows=raw.classification.positions.filter(p=>p.sharesightCategory==='对冲基金');rows[0].quantity=null;rows[1].quantity=0;rows[2].quantity=1234.5678;
+ const f=projected(raw),held=f.built.input.classification.fundDistributions.flatMap(d=>d.groups.flatMap(g=>g.holdings)),of=r=>held.find(h=>h.sourceRow===r.sourceRow);
+ assert.equal(Object.hasOwn(of(rows[0]),'units'),false);assert.equal(Object.hasOwn(of(rows[1]),'units'),false);assert.equal(of(rows[2]).units,1234.5678);assert.equal(held.filter(h=>h.units>0).length,held.length-2);
+ const check=input=>f.source.verifyBrowserSourceAssociations(raw,input,{scopeHash:f.scope,now:f.now});assert.doesNotThrow(()=>check(f.built.input));
+ const without=createOfficialRatioSourceCore().build(raw,{sourceSha256:f.sha,sourceBytes:f.bytes.length,includeFundUnits:false});assert.doesNotThrow(()=>check(without.input));
+ const stripped=structuredClone(f.built.input);for(const d of stripped.classification.fundDistributions)for(const g of d.groups)for(const h of g.holdings)delete h.units;assert.deepEqual(stripped,without.input,'nothing else differs');
+ const few=structuredClone(f.built.input);delete few.classification.fundDistributions[0].groups[0].holdings[0].units;assert.throws(()=>check(few),undefined,'some rows with and some without is neither of the two');
+ assert.throws(()=>createOfficialRatioSourceCore().build(raw,{sourceSha256:f.sha,sourceBytes:f.bytes.length,includeFundUnits:1}));
+ // No source says so much as one unit: the same snapshot either way.
+ {const none=fundDetailFixture();for(const p of none.classification.positions)p.quantity=null;const g=projected(none);assert.ok(g.built.input.classification.fundDistributions.every(d=>d.groups.every(x=>x.holdings.every(h=>!Object.hasOwn(h,'units')))));assert.doesNotThrow(()=>g.source.verifyBrowserSourceAssociations(none,g.built.input,{scopeHash:g.scope,now:g.now}));}
+ // Signed, sealed and read back, both kinds; the line on the page carries the units, and only where there are any.
+ const now=await authenticated(t,raw),read=await now.snapshot.verify(now.signed,now.manager,{now:now.now}),html=now.ratio.render(read.model),lines=html.match(/<li class="ratio-fund-holding"[^>]*>/g);
+ assert.equal(lines.filter(x=>/ data-units="[\d.]+"/.test(x)).length,lines.length-2);assert.ok(lines.includes('<li class="ratio-fund-holding" data-source-count="1" data-units="1234.5678">'));assert.doesNotMatch(html,/data-priced|data-units="(?:0|NaN|undefined|null)"/);
+ const before=await authenticated(t,raw,{includeFundUnits:false}),old=await before.snapshot.verify(before.signed,before.manager,{now:before.now}),was=before.ratio.render(old.model);assert.doesNotMatch(was,/data-units/);assert.equal(html.replace(/ data-units="[\d.]+"/g,''),was,'nothing else on the page differs');
+ for(const units of [0,-1,NaN,Infinity,1e13,'2',null,undefined,[2]]){const bad=structuredClone(now.model);bad.classificationSummary.fundDistributions[0].groups[0].holdings[0].units=units;await assert.rejects(now.ratio.validateModel(bad),undefined,String(units));}
+});
+// Several lots under one line: their units are added up only where all have them at one price; at two, a share of the line would be priced at neither.
+test('nav-priced:v1 — lots of one product are counted together at one price and not at two',async t=>{
+ const f=await authenticated(t,fundDetailFixture()),line=edit=>{
+  const m=structuredClone(f.model),h=m.classificationSummary.fundDistributions[1].groups.find(g=>g.holdings.length>2).holdings,a=h[0],b=h.slice(1).find(x=>x.account===a.account);
+  Object.assign(b,{name:a.name,securityCode:a.securityCode});a.units=a.valueCents/50;b.units=b.valueCents/50;edit?.(a,b);
+  const two=f.ratio.render(m).match(/<li class="ratio-fund-holding" data-source-count="2"[^>]*>/g);assert.equal(two.length,1);return [two[0].match(/ data-units="([^"]*)"/)?.[1]??null,a.units+b.units];
+ };
+ const [said,sum]=line();assert.equal(Number(said),sum);assert.ok(sum>0);
+ // What rounding to the cent leaves is still one price.
+ {const [near,both]=line((a,b)=>{b.units*=1.0004;});assert.ok(Math.abs(Number(near)-both)<1e-6);}
+ for(const edit of [(a,b)=>{b.units*=1.0006;},(a,b)=>{a.units*=1.0006;},(a,b)=>{b.units/=2;},(a,b)=>{delete b.units;},a=>{delete a.units;}])assert.equal(line(edit)[0],null);
 });
 test('fund detail snapshot binds accounts and sums, renders collapsed mobile lists and honest target denominators',async t=>{
  const f=await authenticated(t,fundDetailFixture()),read=await f.snapshot.verify(f.signed,f.manager,{now:f.now}),html=f.ratio.render(read.model);

@@ -181,7 +181,9 @@ export function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
                 if(Object.hasOwn(h||{},'planCents')&&!(Object.hasOwn(h,'shadowCents')&&Number.isSafeInteger(h.planCents)&&Math.abs(h.planCents)<=1e14))fail();
                 // shadow-scope:v1 — and, only beside it, the day the fund's own value was last priced.
                 if(Object.hasOwn(h||{},'pricedOn')&&!(Object.hasOwn(h,'shadowCents')&&date(h.pricedOn)&&h.pricedOn<=c.asOf))fail();
-                if(!exact(h,['sourceRow','account','name','securityCode','market','valueCents',...(Object.hasOwn(h||{},'shadowCents')?['shadowCents']:[]),...(Object.hasOwn(h||{},'planCents')?['planCents']:[]),...(Object.hasOwn(h||{},'pricedOn')?['pricedOn']:[])])||!Number.isSafeInteger(h.sourceRow)||h.sourceRow<1||sourceRows.has(h.sourceRow)||!accounts.has(h.account)||![h.name,h.securityCode,h.market].every(sourceText)||!cents(h.valueCents)||h.valueCents>previous)fail();
+                // nav-priced:v1 — and how many units the row is. Optional: a snapshot made before this has none.
+                if(Object.hasOwn(h||{},'units')&&!(typeof h.units==='number'&&Number.isFinite(h.units)&&h.units>0&&h.units<=1e12))fail();
+                if(!exact(h,['sourceRow','account','name','securityCode','market','valueCents',...(Object.hasOwn(h||{},'shadowCents')?['shadowCents']:[]),...(Object.hasOwn(h||{},'planCents')?['planCents']:[]),...(Object.hasOwn(h||{},'pricedOn')?['pricedOn']:[]),...(Object.hasOwn(h||{},'units')?['units']:[])])||!Number.isSafeInteger(h.sourceRow)||h.sourceRow<1||sourceRows.has(h.sourceRow)||!accounts.has(h.account)||![h.name,h.securityCode,h.market].every(sourceText)||!cents(h.valueCents)||h.valueCents>previous)fail();
                 sourceRows.add(h.sourceRow);held+=h.valueCents;previous=h.valueCents;
               }
               if(!Number.isSafeInteger(held)||held!==g.valueCents)fail();
@@ -521,9 +523,16 @@ export function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
       // valued-on:v1 (owner request 2026-12-12) — beside the day a fund was first bought, the day of its latest value: the
       // returns run to the report's day, the value does not. Read from the comparison's own items; absent, nothing is added.
       const valuedIn=asset&&Object.hasOwn(asset,'fundCompare')?asset.fundCompare.classes.find(k=>k.name===f.name):null;
-      const valued=(html,lot)=>{
+      const valuedOn=lot=>{
         const hit=valuedIn&&lot?valuedIn.items.filter(x=>x.held&&x.account===lot.account&&x.securityCode===lot.securityCode&&x.name===lot.name):[];
-        return hit.length&&hit.every(x=>x.to===hit[0].to)&&html.includes('ratio-holding-yield-since')&&html.endsWith('</span></span>')?html.slice(0,-14)+' · 估值 '+esc(hit[0].to)+'</span></span>':html;
+        return hit.length&&hit.every(x=>x.to===hit[0].to)?hit[0].to:'';
+      };
+      const valued=(html,lot)=>{const on=valuedOn(lot);return on&&html.includes('ratio-holding-yield-since')&&html.endsWith('</span></span>')?html.slice(0,-14)+' · 估值 '+esc(on)+'</span></span>':html;};
+      // nav-priced:v1 (owner request 2027-01-02) — for the fund page to price a request made in shares: how many units a line
+      // stands for, where every lot under it has them and all at one price, and the day of that price, where it is one day.
+      const counted=h=>{
+        const lots=h.lots,one=lots[0];if(!lots.every(l=>l.units>0&&l.valueCents>0&&Math.abs(l.valueCents*one.units/(l.units*one.valueCents)-1)<5e-4))return '';
+        const on=valuedOn(one);return ' data-units="'+Number(lots.reduce((n,l)=>n+l.units,0).toFixed(6))+'"'+(on&&lots.every(l=>valuedOn(l)===on)?' data-priced="'+esc(on)+'"':'');
       };
       const fundYield=h=>{
         if(!perFund)return '';
@@ -541,7 +550,7 @@ export function createFeeRatioCore(exposureCore,cryptoImpl=globalThis.crypto){
           else a.holdings.set(name,{...h,name,sourceCount:1,lots:[h]});
           accounts.set(h.account,a);
         }
-        return '<section class="ratio-distribution-category"><h3>'+esc(g.name)+' · '+(weights[i].bp/100).toFixed(2)+'%</h3>'+[...accounts.values()].sort((a,b)=>b.valueCents-a.valueCents||a.name.localeCompare(b.name)).map(a=>'<section class="ratio-distribution-account"><h4><span>'+esc(a.name)+'</span><span>'+money(a.valueCents)+'</span></h4><ul>'+[...a.holdings.values()].sort((a,b)=>b.valueCents-a.valueCents||a.name.localeCompare(b.name)).map(h=>'<li class="ratio-fund-holding" data-source-count="'+h.sourceCount+'"><span class="ratio-fund-holding-name" data-security-code="'+esc(h.securityCode)+'" title="'+esc(h.name)+'">'+esc(h.name)+'</span><span>'+money(h.valueCents)+'</span>'+fundYield(h)+'</li>').join('')+'</ul></section>').join('')+'</section>';
+        return '<section class="ratio-distribution-category"><h3>'+esc(g.name)+' · '+(weights[i].bp/100).toFixed(2)+'%</h3>'+[...accounts.values()].sort((a,b)=>b.valueCents-a.valueCents||a.name.localeCompare(b.name)).map(a=>'<section class="ratio-distribution-account"><h4><span>'+esc(a.name)+'</span><span>'+money(a.valueCents)+'</span></h4><ul>'+[...a.holdings.values()].sort((a,b)=>b.valueCents-a.valueCents||a.name.localeCompare(b.name)).map(h=>'<li class="ratio-fund-holding" data-source-count="'+h.sourceCount+'"'+counted(h)+'><span class="ratio-fund-holding-name" data-security-code="'+esc(h.securityCode)+'" title="'+esc(h.name)+'">'+esc(h.name)+'</span><span>'+money(h.valueCents)+'</span>'+fundYield(h)+'</li>').join('')+'</ul></section>').join('')+'</section>';
       }).join('');
       // shadow:v1 — the simulation as its own folded table: each compared fund, what it is worth, what the same money
       // would be worth in the benchmark, and the difference; then the class totals over the compared funds only.

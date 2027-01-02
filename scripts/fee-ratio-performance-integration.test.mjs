@@ -608,6 +608,14 @@ test('fund holdings show each position\'s own two returns and first-buy date; lo
   const twin=rows.filter(r=>r.includes(' · 首次买入 2022-01-10</small>')||r.includes(' · 首次买入 2020-07-08</small>'));assert.equal(twin.length,2);assert.equal(twin[0].split('<small>')[0],twin[1].split('<small>')[0],'one name, two dates');}
  assert.match(line('F14'),/<span class="ratio-holding-yield ratio-holding-yield-none">收益率 —<\/span><\/li>$/);assert.match(line('F20'),/收益率 —/);
  assert.equal((html.match(/各基金的收益率取自 Sharesight 对该笔持仓的原值/g)||[]).length,2);assert.doesNotMatch(html,/此快照未包含各基金的收益率/);
+ // valued-on:v1, nav-priced:v1 (owner request 2027-01-02) — the day a holding was last priced closes the line that says when it was first
+ // bought. Its units go with that day; two lots of one product are counted together, and name a day only where both were priced on it.
+ {const v=structuredClone(m),h=v.classificationSummary.fundDistributions[1].groups[0].holdings,item=(x,to)=>({held:true,account:x.account,name:x.name,securityCode:x.securityCode,from:'2024-01-02',to,rateBp:[1,2,3]}),count={count:3,rateBp:[1,2,3]};for(const x of h)x.units=x.valueCents/50;
+  const show=(a,b)=>{v.classificationSummary.assetAllocation.fundCompare={classes:[{name:'对冲基金',all:count,held:count,items:[item(h[0],'2026-09-30'),item(h[2],a),item(h[3],b)]}]};const all=f.ratio.render(v).match(/<li class="ratio-fund-holding"[^]*?<\/li>(?=<li class="ratio-fund-holding"|<\/ul><\/section>)/g);return code=>all.find(x=>x.includes('data-security-code="'+code+'"'));};
+  const same=show('2026-08-31','2026-08-31'),two=show('2026-08-31','2026-07-31'),days=x=>[...x.matchAll(/首次买入 ([\d-]+) · 估值 ([\d-]+)<\/span><\/span>/g)].map(y=>y[1]+' '+y[2]);
+  assert.ok(same('F10').startsWith('<li class="ratio-fund-holding" data-source-count="1" data-units="200" data-priced="2026-09-30">'));assert.deepEqual(days(same('F10')),['2021-05-06 2026-09-30']);
+  assert.ok(same('F12').startsWith('<li class="ratio-fund-holding" data-source-count="2" data-units="390" data-priced="2026-08-31">'));assert.deepEqual(days(same('F12')),['2020-07-08 2026-08-31','2022-01-10 2026-08-31']);
+  assert.ok(two('F12').startsWith('<li class="ratio-fund-holding" data-source-count="2" data-units="390">'));assert.deepEqual(days(two('F12')),['2020-07-08 2026-07-31','2022-01-10 2026-08-31']);assert.ok(!same('F11').includes('估值')&&!same('F11').includes('data-priced'),'a fund the comparison does not carry');}
  // Amounts, shares and strategy returns are what they were.
  const strip=s=>s.replace(/<span class="ratio-holding-yield[^]*?<\/span><\/span>|<span class="ratio-holding-yield ratio-holding-yield-none">收益率 —<\/span>/g,'');
  assert.equal((html.match(/class="ratio-fund-holding"/g)||[]).length,9);assert.match(strip(line('F10')),/<span>USD 100\.00<\/span><\/li>$/);
