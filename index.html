@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABzUlEQVR42u3bsQ2AMAwAwczDhEzKOqGlCBIgBdnxRT+BfU0Kt20/pGHNCASH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BITgEh+AQHIJDcAgOCQ7BITgEh+AQHIJDcOi2/vjBwUQyJXAEkhHNBxyxZITyAQcccMABxwIy4viAAw444IADDjjggAMOOOCAAw444IBDcAgOwQEHHHDAAQcccMABBxxwwAEHHHAIDudocDDxeWFwOEeDg4z3a4MDDjjggKMOjh82BwcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGHQ1Y4HLLCERPH1IHCkRjH7JnCAQcccMBRB8cam4MDDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAAw444IADDjjggAMOOOCAQxWDQ3AIDsEhOFQNR/eSfG7hgAMOOOCAAw444PCq4ZCvrOAQHIJDgkNwCA7BITgEh+AQHIJDcEhwCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4pEsnhtvC417hqCsAAAAASUVORK5CYII=">
-<meta name="fee-console-build" content="4.10.182">
+<meta name="fee-console-build" content="4.10.183">
 <title>投资管理费</title>
 <style>
 :root{color-scheme:light;--surface-1:#fcfcfb;--plane:#f9f9f7;--ink-1:#0b0b0b;--ink-2:#52514e;--ink-muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--series-1:#2a78d6;--series-2:#eb6834;--good-text:#006300;--critical:#d03b3b;--chip:#f0efec;--lockbg:rgba(11,11,11,.035)}
@@ -1235,7 +1235,7 @@ const DATA_URL="data.json";
 const GH_FILE="fee-console-db.json",GH_LEGACY_BACKUP_FILE="fee-console-db-v3-backup.json";
 const TOKEN_URL="https://github.com/settings/tokens/new?scopes=gist&description=fee-console";
 const SHELL_BUILD=document.querySelector('meta[name="fee-console-build"]')?.content||"";
-const UI_VERSION_LABEL=" · v4.10.182";
+const UI_VERSION_LABEL=" · v4.10.183";
 const freshFetch=(url,opt)=>fetch(url,opt);
 
 /* ============ 链接参数 ============ */
@@ -4724,7 +4724,10 @@ function pevcClean(raw){
       met.add(key);list.push({key,short:text(f.short,20),on:day(f.on)?f.on:'',rows});
     }
     const r=w.range,t=w.test,range=Array.isArray(r)&&r.length===2&&r.every(cents)&&r[0]<=r[1]?[r[0],r[1]]:null,test=t&&typeof t==='object'&&typeof t.year==='string'&&/^\d{4}$/.test(t.year)&&cents(t.est)&&cents(t.old)?{year:t.year,est:t.est,old:t.old}:null;
-    return list.length?{on:w.on,priced:day(w.priced)?w.priced:'',range,test,notes:lines(w.notes,v=>text(v,40)),when:lines(w.when,v=>/^\d{4}-\d{2}(-\d{2})?$/.test(v)),funds:list}:null;
+    // pevc-pace:v1 (owner request 2027-01-02) — the estimate month by month, twelve figures from the month the list was made; and
+    // the day the way of estimating was last changed, when it has not been set against a real year since.
+    const pace=Array.isArray(w.pace)&&w.pace.length===12&&w.pace.every(cents)&&w.pace.some(v=>v>0)?[...w.pace]:null;
+    return list.length?{on:w.on,priced:day(w.priced)?w.priced:'',range,test,pace,changed:day(w.changed)?w.changed:'',notes:lines(w.notes,v=>text(v,40)),when:lines(w.when,v=>/^\d{4}-\d{2}(-\d{2})?$/.test(v)),funds:list}:null;
   })(raw.look);
   return funds.length?{asOf:raw.asOf,funds,...(bench.length>1?{bench}:{}),...(whole?{whole}:{}),...(look?{look}:{})}:null;
 }
@@ -4805,7 +4808,7 @@ function pevcLook(look,funds,today){
   }
   for(const s of steps){s.rows.sort((a,b)=>b.nav-a.nav);for(const r of s.rows)r.funds.sort((a,b)=>b[1]-a[1]);}
   const est=steps.reduce((n,s)=>n+s.soon,0),got=funds.reduce((n,f)=>n+f.flows.reduce((a,[d,c,t])=>a+(t!=='c'&&d>look.on&&d<=today?c:0),0),0);dates.sort();
-  return {on:look.on,priced:look.priced,days,range:look.range,test:look.test,when:look.when,steps,own,blank,est,got,rest:Math.max(0,est-got),from:dates[0]||'',to:dates[dates.length-1]||''};
+  return {on:look.on,priced:look.priced,days,range:look.range,test:look.test,pace:look.pace,changed:look.changed,when:look.when,steps,own,blank,est,got,rest:Math.max(0,est-got),from:dates[0]||'',to:dates[dates.length-1]||''};
 }
 function pevcWan(c){const w=c/1e6,a=Math.abs(w);return (w<0?'−':'')+(a>=100?Math.round(a).toLocaleString('en-US'):a>=10?(Math.round(a*10)/10).toString():(Math.round(a*100)/100).toString())+' 万';}
 function pevcUsd(c){return 'USD '+Math.round(c/100).toLocaleString('en-US');}
@@ -4867,8 +4870,8 @@ function pevcForeView(m,open){
   const body=(s,i)=>{if(i===end)return '<p class="pevc-line">没上市，也没说过什么时候退出。上市或有买家后，会移到上面。</p>'+(L.blank.length?'<p class="pevc-line">其中 '+e(L.blank.join('、'))+' 还没有公司资料，先放在这里，12 个月内按 0 算。</p>':'');const show=s.rows.length>6?5:6;return '<ul class="pevc-co">'+s.rows.slice(0,show).map(r=>line(r,i)).join('')+rest(s.rows.slice(show))+'</ul>';};
   const t=L.test,real=t?m.years.find(r=>r.y===t.year):null,span=pevcSpan(L.range);
   const how=[['我的份额','基金报告里每家公司的估值 ×（你的现值 ÷ 基金净值）；基金自己拿着的上市公司，按'+(L.priced?' '+L.priced+' ':'最近')+'股价。「还没有计划」＝现值减去前面几步。'],
-    ['12 个月内','份额乘以「走到这一步的钱，一年内分到手」的比例。平均下来：已卖出 '+rate(L.steps[0])+'，已上市 '+rate(L.steps[1])+'，每季派钱 '+rate(L.steps[2])+'，可能 '+rate(L.steps[3])+'，没有计划 '+rate(L.steps[4])+'；隔一层基金的多打一次折。'+(span?'范围是把每家「分或不分」试算几万次，八成结果落在里面。':'')],
-    ...(real?[['验证过一次','只用 '+(Number(t.year)-1)+' 年的资料倒算 '+t.year+' 年，估 '+near(t.est)+'，真实 '+near(real.back)+'；原来的算法是 '+near(t.old)+'。只有这一年可以检验，不能当成以后都这么准。']]:[]),
+    ['12 个月内','份额乘以「走到这一步的钱，一年内分到手」的比例。刚上市的按最新股价，再看何时解禁、管理人以往上市后多久才分。平均下来：已卖出 '+rate(L.steps[0])+'，已上市 '+rate(L.steps[1])+'，每季派钱 '+rate(L.steps[2])+'，可能 '+rate(L.steps[3])+'，没有计划 '+rate(L.steps[4])+'；隔一层基金的多打一次折。'+(span?'范围是把每家「分或不分」和股价涨跌试算几万次，八成结果落在里面。':'')],
+    ...(real?[['验证过一次','只用 '+(Number(t.year)-1)+' 年的资料倒算 '+t.year+' 年，估 '+near(t.est)+'，真实 '+near(real.back)+'；原来的算法是 '+near(t.old)+'。'+(L.changed?L.changed+' 又改过算法，改的部分还没有检验。':'')+'只有这一年可以检验，不能当成以后都这么准。']]:[]),
     ['猜不到的','基金突然退还本金、把收回的钱留着再投。'],['更新','新的季报、分配通知、上市消息到了就改。这份清单的日期是 '+L.on+'。']];
   return '<p class="pevc-title">PE/VC 里的钱，走到哪一步了</p><div class="pevc-step-bar" aria-hidden="true">'+L.steps.map((s,i)=>s.nav?'<span class="s'+(i+1)+'" style="flex:'+(s.nav/1e6).toFixed(1)+'"></span>':'').join('')+'</div>'
     +'<div class="pevc-step-head"><span></span><span>我的份额</span><span>12 个月内</span></div>'
@@ -5112,21 +5115,27 @@ if(typeof document!=='undefined'&&typeof document.addEventListener==='function')
 /* future-cash:v1:start */
 // future-cash:v1 (owner request 2027-01-01) — how money is likely to come back over the next twelve months, in one place:
 // redemptions asked for and redemptions only planned, each on the day and for the amount 已申请 gives it, and the estimate for
-// the PE/VC funds, which has no day and is spread evenly over the four stretches of three months. The three are drawn and named
-// apart: the first is nearly sure, the second waits for the owner, the third is a rough reading. Nothing is worked out again
-// here. A payment past its day stays in the first stretch until it arrives; what has no day, or falls later, is only named.
+// the PE/VC funds, which has no day: it is laid out by the months the list gives it, or evenly where the list gives none. The
+// three are drawn and named apart: the first is nearly sure, the second waits for the owner, the third is a rough reading.
+// Nothing is worked out again here. A payment past its day stays in the first stretch until it arrives; what has no day, or
+// falls later, is only named.
 let _futureOpen=new Set();
 function futureCashModel(cash,look,today){
   const start=Number(today.slice(0,4))*12+Number(today.slice(5,7))-1,month=n=>Math.floor((start+n)/12)+'-'+String((start+n)%12+1).padStart(2,'0');
-  const parts=[0,3,6,9].map(n=>({from:month(n),to:month(n+2),filed:0,planned:0,pevc:0,blank:0,items:[],when:[]})),later=[],at=d=>parts.find(p=>d.slice(0,7)<=p.to);
+  const parts=[0,3,6,9].map(n=>({from:month(n),to:month(n+2),filed:0,planned:0,pevc:0,blank:0,items:[],when:[]})),later=[];let paced=false,until='';const at=d=>parts.find(p=>d.slice(0,7)<=p.to);
   for(const x of cash?.items||[]){const p=at(x.date);if(!p){later.push(x);continue;}p.items.push(x);if(x.cents===null)p.blank++;else p[x.planned?'planned':'filed']+=x.cents;}
   if(look){
-    const each=Math.floor(look.rest/4);parts.forEach((p,i)=>{p.pevc=i<3?each:look.rest-each*3;});
+    // pevc-pace:v1 — what is still to come goes to each stretch by the months in it; months gone by, and months after the
+    // list's own twelve, count for nothing. The cents left over go to the largest stretch.
+    const first=look.pace?Number(look.on.slice(0,4))*12+Number(look.on.slice(5,7))-1:0,due=parts.map((_,i)=>[0,1,2].reduce((n,k)=>n+(look.pace?.[start+i*3+k-first]||0),0)),all=due.reduce((n,v)=>n+v,0);
+    paced=all>0;const weight=paced?due:[1,1,1,1],whole=paced?all:4;let left=look.rest;
+    parts.forEach((p,i)=>{p.pevc=Math.floor(look.rest*(weight[i]/whole));left-=p.pevc;});parts[weight.lastIndexOf(Math.max(...weight))].pevc+=left;
+    if(paced&&start>first)until=month(first+11-start);
     for(const [d,words] of look.when)if(d>=today.slice(0,d.length))at(d)?.when.push(words);
   }
   let running=0;for(const p of parts){p.total=p.filed+p.planned+p.pevc;running+=p.total;p.running=running;}
   const sum=k=>parts.reduce((n,p)=>n+p[k],0);
-  return {parts,filed:sum('filed'),planned:sum('planned'),blank:sum('blank'),pevc:look?look.rest:null,range:look?look.range:null,got:look?look.got:0,total:running,later,undated:cash?.undated||[],held:cash?.held||[],missing:cash?.missing||[]};
+  return {parts,filed:sum('filed'),planned:sum('planned'),blank:sum('blank'),pevc:look?look.rest:null,range:look?look.range:null,got:look?look.got:0,paced,until,total:running,later,undated:cash?.undated||[],held:cash?.held||[],missing:cash?.missing||[]};
 }
 function futureCashView(m,open){
   const e=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -5137,13 +5146,13 @@ function futureCashView(m,open){
   const row=x=>'<li><span>'+e(x.date.slice(5))+'</span><span>'+e(x.name)+(x.label==='首笔'?'':' · '+e(x.label))+(x.planned?'<em>计划</em>':'')+(x.overdue?'<em>已过最晚日期，请核对</em>':'')+'</span><b>'+(x.cents===null?'金额未填':pevcNear(x.cents,''))+'</b></li>';
   const part=p=>'<details class="future-part" data-future-part="'+p.from+'"'+(open&&open.has(p.from)?' open':'')+'><summary><span>'+name(p)+'<small>'+year(p)+'</small></span><span class="future-track" aria-hidden="true">'
     +['filed','planned','pevc'].map(k=>p[k]>0?'<i class="'+k+'" style="width:'+(p[k]*100/top).toFixed(1)+'%"></i>':'').join('')+'</span><span class="future-worth"><b>'+pevcNear(p.total)+'</b><small>累计 '+pevcNear(p.running,'')+'</small></span></summary><ul class="future-list">'+p.items.map(row).join('')
-    +(p.pevc||p.when.length?'<li><span>不定</span><span>PE/VC，按平均摊'+(p.when.length?'<small>留意：'+e(p.when.join('；'))+'</small>':'')+'</span><b>约 '+pevcNear(p.pevc,'')+'</b></li>':'')+(p.items.length||p.pevc||p.when.length?'':'<li><span></span><span>这三个月没有登记的回款。</span></li>')+'</ul></details>';
+    +(p.pevc||p.when.length?'<li><span>不定</span><span>PE/VC，'+(m.paced?'估计':'按平均摊')+(p.when.length?'<small>留意：'+e(p.when.join('；'))+'</small>':'')+'</span><b>约 '+pevcNear(p.pevc,'')+'</b></li>':'')+(p.items.length||p.pevc||p.when.length?'':'<li><span></span><span>这三个月没有登记的回款。</span></li>')+'</ul></details>';
   const add=l=>l.every(x=>x.cents===null)?'金额未填':pevcNear(l.reduce((n,x)=>n+(x.cents||0),0)),months=new Set(m.later.map(x=>x.date.slice(0,7))),far=[...months][0];
   const out=[m.undated.length?'日期待定 '+add(m.undated):'',m.held.length?'待处理 '+add(m.held):'',m.later.length?(months.size===1?far.slice(0,4)+' 年 '+mo(far)+' 月':'一年以后')+' '+add(m.later):''].filter(Boolean);
   return '<div class="future"><p class="future-big">未来 12 个月大约收回 <b>'+pevcNear(m.total)+'</b>美元'+(m.pevc===null?'（不含 PE/VC）':'')+'</p><p class="future-sub">'+a.slice(0,4)+' 年 '+mo(a)+' 月到 '+(a.slice(0,4)===b.slice(0,4)?'':b.slice(0,4)+' 年 ')+mo(b)+' 月'+(main&&m.total?'，一半以上集中在 '+name(main):'')+'。</p>'
     +'<div class="future-tiles">'+tile('filed','已申请赎回',pevcNear(m.filed),'有日期')+tile('planned','计划赎回',pevcNear(m.planned),'还没申请')+(m.pevc===null?tile('pevc','PE/VC','-','还没有公司资料'):tile('pevc','PE/VC','约 '+pevcNear(m.pevc),span?'多半 '+span:'粗略估计'))+'</div>'
     +m.parts.map(part).join('')
-    +'<p class="evergreen-meta">点开一段看每一笔，赎回的日期和金额同「已申请」。'+(m.pevc===null?'':'PE/VC 没有确切日期，先平均摊到每一段，实际常常集中在一两笔。')+'不含基金平时的派息。</p>'
+    +'<p class="evergreen-meta">点开一段看每一笔，赎回的日期和金额同「已申请」。'+(m.pevc===null?'':'PE/VC 没有确切日期，'+(m.paced?'按每家大概几月能分来放，说不准的平均摊':'先平均摊到每一段')+'，实际常常集中在一两笔。'+(m.until?'这份估计只到 '+m.until.slice(0,4)+' 年 '+mo(m.until)+' 月。':''))+'不含基金平时的派息。</p>'
     +(out.length||m.blank||m.missing.length?'<p class="evergreen-meta">'+(out.length?'另有 '+(m.undated.length+m.held.length+m.later.length)+' 笔不在里面：'+e(out.join('，'))+'。':'')+(m.blank?m.blank+' 笔金额未填，没有算进合计。':'')+(m.missing.length?e(m.missing.join('、'))+' 标了在赎回，但还没有登记，也不在里面。':'')+'</p>':'')+'</div>';
 }
 if(typeof document!=='undefined'&&typeof document.addEventListener==='function')document.addEventListener('toggle',event=>{
