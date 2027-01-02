@@ -2473,6 +2473,32 @@ test("future-cash:v1 — twelve months of money coming back in four stretches, e
   const split = (...c) => p.futureCashView(p.futureCashModel({ items: c.map((v, i) => item(["2030-11-25", "2031-02-10", "2031-05-10"][i], v * W)) }, null, "2030-11-20")); assert.ok(!split(40, 30, 30).includes("一半以上") && !split(50, 50).includes("一半以上") && split(20, 51, 29).includes("，一半以上集中在 2–4 月。"));
   assert.ok(html.includes("if(el.open)_futureOpen.add(part);else _futureOpen.delete(part);"));
 });
+// pevc-pace:v1 (owner request 2027-01-02) — the PE/VC estimate laid out by the months the list gives it. Every figure here is made up.
+test("pevc-pace:v1 — what is still to come goes to the months it is expected in, and the total stays the same", async () => {
+  const p = await lookBox(), twelve = [0, 0, 3, 3, 0, 3, 10, 10, 10, 20, 20, 21].map(v => v * W), sum = (l, k) => l.reduce((n, x) => n + x[k], 0);
+  const look = more => ({ on: "2030-02-14", rest: 100 * W, range: [40 * W, 160 * W], got: 0, when: [], pace: twelve, ...more }), at = (day, more) => p.futureCashModel(null, look(more), day), each = m => plain(m.parts.map(x => x.pevc / W));
+  // From the list's own month the four stretches are the list's own quarters.
+  assert.deepEqual(each(at("2030-02-14")), [3, 6, 30, 61]); assert.deepEqual([at("2030-02-28").paced, at("2030-02-28").until], [true, ""]);
+  // Later on, months gone by drop out and what is still to come moves to the months ahead; months after the list's twelve have nothing, and the page says how far the list goes.
+  const april = at("2030-04-01"); assert.deepEqual(each(april), [6, 23, 50, 21]); assert.deepEqual(each(at("2030-04-01", { rest: 50 * W, got: 50 * W })), [3, 11.5, 25, 10.5], "what has come is taken off everywhere alike"); assert.equal(april.until, "2031-01");
+  const august = at("2030-08-20", { rest: 91 * W }); assert.deepEqual(each(august), [30, 61, 0, 0]);
+  assert.deepEqual(each(at("2031-01-31", { rest: 21 * W })), [21, 0, 0, 0], "the last of the twelve months"); assert.equal(at("2031-01-31").until, "2031-01");
+  // Nothing is gained or lost by laying it out, whatever the cents; the odd ones go to the largest stretch.
+  for (const rest of [0, 1, 7, 100 * W + 3, 99999999, 12345678901]) for (const day of ["2030-02-14", "2030-03-31", "2030-06-15", "2030-11-20"]) { const m = at(day, { rest }); assert.equal(sum(m.parts, "pevc"), rest, day + " " + rest); assert.ok(m.parts.every(x => Number.isSafeInteger(x.pevc) && x.pevc >= 0)); assert.equal(m.total, rest); }
+  const odd = at("2030-02-14", { rest: 10, pace: [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0] }); assert.deepEqual(plain(odd.parts.map(x => x.pevc)), [3, 3, 4, 0], "none of it in a stretch where nothing is expected");
+  // Without the months, or once they are all gone by, it is spread evenly as before, and said so.
+  for (const [day, more] of [["2030-02-14", { pace: null }], ["2030-02-14", { pace: undefined }], ["2031-02-01", {}]]) { const m = at(day, more); assert.deepEqual(each(m), [25, 25, 25, 25]); assert.deepEqual([m.paced, m.until], [false, ""]); assert.ok(p.futureCashView(m, new Set()).includes("PE/VC，按平均摊") && p.futureCashView(m, new Set()).includes("PE/VC 没有确切日期，先平均摊到每一段，实际常常集中在一两笔。不含")); }
+  const now = p.futureCashView(at("2030-02-14"), new Set()), later = p.futureCashView(august, new Set()); assert.ok(now.includes("PE/VC，估计</span><b>约 61</b>") && !now.includes("平均摊到每一段") && now.includes("按每家大概几月能分来放，说不准的平均摊，实际常常集中在一两笔。不含") && later.includes("集中在一两笔。这份估计只到 2031 年 1 月。不含") && (later.match(/PE\/VC，估计/g) || []).length === 2 && !/NaN|undefined|null|Infinity/.test(now + later));
+  // What the pack may give: twelve whole amounts, not all nothing. Anything else is as if it had given none.
+  const given = patch => { const raw = lookRaw(); Object.assign(raw.look, patch); return p.pevcClean(raw).look; }; assert.deepEqual(plain(given({ pace: twelve }).pace), twelve);
+  for (const pace of [undefined, null, "x", {}, twelve.slice(1), [...twelve, 1], Array(12).fill(0), [...twelve.slice(1), -1], [...twelve.slice(1), 1.5], [...twelve.slice(1), "1"], [...twelve.slice(1), null]]) assert.equal(given({ pace }).pace, null, JSON.stringify(pace)?.slice(0, 50));
+  // From the pack to the page: the list's months reach the four stretches, less what has come since.
+  const whole = lookRaw(); whole.look.pace = [40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60].map(v => v * W); const L = p.pevcModel(p.pevcClean(whole), "2030-01-10").look; assert.deepEqual(each(p.futureCashModel(null, L, "2030-01-10")), [28, 0, 0, 42]);
+  // The day the way of estimating was changed is named beside the one check it has had, and only there.
+  const how = patch => { const raw = lookRaw(); Object.assign(raw.look, patch); return p.pevcView(p.pevcModel(p.pevcClean(raw), "2030-01-10"), { tab: "forecast" }); };
+  assert.ok(how({ changed: "2030-01-01" }).includes("原来的算法是 50 万。2030-01-01 又改过算法，改的部分还没有检验。只有这一年可以检验")); for (const changed of [undefined, "", "x", 5, "<b>"]) assert.ok(how({ changed }).includes("原来的算法是 50 万。只有这一年可以检验"), String(changed)); assert.ok(!how({ changed: "2030-01-01", test: null }).includes("又改过算法"));
+  assert.ok(how({}).includes("的比例。刚上市的按最新股价，再看何时解禁、管理人以往上市后多久才分。平均下来："));
+});
 test("future-cash:v1 — the same days and amounts as 已申请, from the page's own forecast", async () => {
   const vm = await import("node:vm"), p = await lookBox(), box = { URL, todayStr: () => "2030-01-10" }; vm.createContext(box); vm.runInContext(profileBlock + "\n" + calendarBlock + "\n" + redeemBlock + "\n" + evergreenBlock + ";globalThis.r={evergreenCashModel};", box);
   const fund = (key, state) => ({ key, name: key, kind: "hedge", amount: "USD 90,000.00", label: { state }, lotList: [] }), redeems = { A: [{ id: "a", cents: 4000000, requested: "2030-01-02", dealing: "2030-03-31", cashBy: "2030-04-30", tailPct: 5, tailBy: "2032-04-30" }], B: [{ id: "b", estCents: 2500000, dealing: "2030-06-30", cashBy: "2030-08-15" }], C: [{ id: "c", cents: 1000000, requested: "2030-01-02" }] };
