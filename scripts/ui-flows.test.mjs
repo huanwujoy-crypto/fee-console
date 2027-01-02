@@ -2771,6 +2771,59 @@ test("pevc-compare:v1 — the PE/VC funds beside the same money in the S&P 500, 
   assert.ok(html.includes("const third=parts.length&&typeof pevcCompareSource==='function'&&typeof pevcStored==='function'?pevcCompareSource(pevcStored()):null;if(third)parts.push(third);"), "the comparison part takes it as one more class");
 });
 
+// pevc-valued:v1 (owner request 2027-01-02) — made-up funds and figures only.
+test("pevc-valued:v1 — a price moved along with money paid in or back is not a new valuation", async () => {
+  const vm = await import("node:vm");
+  const block = html.slice(html.indexOf("/* pevc-desk:v1:start */"), html.indexOf("/* pevc-desk:v1:end */")), box = {}; vm.createContext(box);
+  vm.runInContext(block + ";globalThis.p={pevcClean,pevcModel,pevcView,pevcCompareModel,pevcCompareSource,pevcValued};", box);
+  const p = box.p, W = 1e6, at = (flows, navs) => plain(p.pevcValued(flows, navs)), put = (on, put = 0, back = 0, cost = false) => ({ on, put, back, cost });
+  // Money in on top of an older valuation; money back taken off one; two in a row, both kinds of money back.
+  assert.deepEqual(at([["2030-10-22", 9 * W, "c"]], [["2030-06-30", 50 * W], ["2030-10-22", 59 * W]]), put("2030-06-30", 9 * W));
+  assert.deepEqual(at([["2030-11-15", 3 * W, "d"]], [["2030-09-30", 50 * W], ["2030-11-15", 47 * W]]), put("2030-09-30", 0, 3 * W));
+  assert.deepEqual(at([["2030-08-05", 2 * W, "r"], ["2030-09-09", 5 * W, "i"], ["2030-10-02", W, "c"]], [["2030-06-30", 50 * W], ["2030-08-05", 48 * W], ["2030-09-09", 43 * W], ["2030-10-02", 44 * W]]), put("2030-06-30", W, 7 * W));
+  // In and back on one day by the same amount: the value stands still, and it is still not a valuation.
+  assert.deepEqual(at([["2030-08-01", 2 * W, "c"], ["2030-08-01", 2 * W, "r"]], [["2030-06-30", 50 * W], ["2030-08-01", 50 * W]]), put("2030-06-30", 2 * W, 2 * W));
+  // A real valuation ends the walk back, also one that falls on a day money moved, and one that says what the last one said.
+  assert.deepEqual(at([["2030-12-31", 7 * W, "c"]], [["2030-06-30", 50 * W], ["2030-12-31", 60 * W]]), put("2030-12-31"));
+  assert.deepEqual(at([], [["2030-06-30", 50 * W], ["2030-09-30", 50 * W]]), put("2030-09-30"));
+  assert.deepEqual(at([["2030-08-01", 2 * W, "c"], ["2030-10-22", 9 * W, "c"]], [["2030-06-30", 50 * W], ["2030-08-01", 52 * W], ["2030-09-30", 55 * W], ["2030-10-22", 64 * W]]), put("2030-09-30", 9 * W), "only what moved since that valuation");
+  // Money on the very day of the older valuation is already in it. Units times price are out by cents; a dollar is the limit.
+  assert.deepEqual(at([["2030-06-30", 4 * W, "c"], ["2030-10-22", 9 * W, "c"]], [["2030-03-31", 40 * W], ["2030-06-30", 50 * W], ["2030-10-22", 59 * W]]), put("2030-06-30", 9 * W));
+  for (const [off, on] of [[100, "2030-06-30"], [-100, "2030-06-30"], [101, "2030-10-22"], [-101, "2030-10-22"]]) assert.equal(at([["2030-10-22", 9 * W, "c"]], [["2030-06-30", 50 * W], ["2030-10-22", 59 * W + off]]).on, on, String(off));
+  // Still at what was paid in, over one payment or more, less what came back: never valued, and no day is named. Sold or paid out to nothing there is no valuation to name; written down to nothing there is.
+  assert.deepEqual(at([["2030-02-01", 5 * W, "c"]], [["2030-02-01", 5 * W]]), put("", 0, 0, true)); assert.deepEqual(at([["2030-02-01", 5 * W, "c"]], []), put(""));
+  assert.deepEqual(at([["2030-02-01", 5 * W, "c"], ["2030-02-01", W, "r"], ["2030-05-01", 3 * W, "c"], ["2030-08-01", 2 * W, "d"]], [["2030-02-01", 4 * W], ["2030-05-01", 7 * W], ["2030-08-01", 5 * W]]), put("", 0, 3 * W, true));
+  for (const [off, cost] of [[100, true], [-100, true], [101, false], [-101, false]]) assert.deepEqual(at([["2030-02-01", 5 * W, "c"]], [["2030-02-01", 5 * W + off]]), put(cost ? "" : "2030-02-01", 0, 0, cost), String(off));
+  assert.deepEqual(at([["2030-02-01", 5 * W, "c"]], [["2030-02-01", 5 * W], ["2030-06-30", 5 * W]]), put("2030-06-30"), "a valuation that says the cost is one");
+  for (const [paid, kind] of [[6 * W, "d"], [8 * W, "s"]]) assert.deepEqual(at([["2030-02-01", 5 * W, "c"], ["2030-11-15", paid, kind]], [["2030-09-30", 6 * W], ["2030-11-15", 0]]), put(""));
+  assert.deepEqual(at([["2030-02-01", 5 * W, "c"], ["2030-03-01", W, "d"]], [["2030-09-30", 6 * W], ["2030-12-31", 0]]), put("2030-12-31")); assert.deepEqual(at([["2030-02-01", 5 * W, "c"], ["2030-02-01", 5 * W, "s"]], [["2030-02-01", 0]]), put(""));
+  // Both places that name the day say the real one; nothing else about the funds moves.
+  const raw = { asOf: "2030-12-31", bench: [["2028-12-31", 1000000], ["2030-12-31", 1500000]], funds: [
+    { key: "A", name: "2029-01-Alpha", account: "ACC", flows: [["2029-01-05", 50 * W, "c"], ["2030-10-22", 9.5 * W, "c"]], nav: [["2030-06-30", 55 * W], ["2030-10-22", 64.5 * W]] },
+    { key: "B", name: "2029-02-Beta", flows: [["2029-02-05", 40 * W, "c"], ["2030-11-15", 6 * W, "d"]], nav: [["2030-09-30", 44 * W], ["2030-11-15", 38 * W]] },
+    { key: "C", name: "2029-03-Gamma", flows: [["2029-03-05", 30 * W, "c"], ["2030-10-10", 4 * W, "c"], ["2030-11-11", W, "d"]], nav: [["2030-09-30", 33 * W], ["2030-10-10", 37 * W], ["2030-11-11", 36 * W]] },
+    { key: "D", name: "2029-04-Delta", flows: [["2029-04-05", 20 * W, "c"]], nav: [["2030-09-30", 21 * W]] },
+    { key: "E", name: "2029-05-Epsilon", flows: [["2029-05-05", 10 * W, "c"]], nav: [] },
+    { key: "F", name: "2029-06-Zeta", flows: [["2029-06-05", 10 * W, "c"], ["2030-10-28", 12 * W, "s"]], nav: [["2030-09-30", 11 * W], ["2030-10-28", 0]] },
+    { key: "G", name: "2029-07-Eta", flows: [["2029-07-05", 10 * W, "c"], ["2030-10-29", W, "d"]], nav: [["2029-07-05", 10 * W], ["2030-10-29", 9 * W]] },
+    { key: "H", name: "2029-08-Theta", flows: [["2029-08-05", 10 * W, "c"]], nav: [["2029-08-05", 10 * W]] }] };
+  const m = p.pevcModel(p.pevcClean(raw), "2030-12-31"), funds = p.pevcView(m, { tab: "funds" }), line = (name, until) => funds.slice(funds.indexOf("<strong>" + name), until ? funds.indexOf("<strong>" + until) : undefined).replace(/<[^>]+>/g, "");
+  assert.match(line("Alpha", "Beta"), /现值 64\.5 万 · 年化 [\d.-]+%现值按 2030-06-30 的估值，加上之后投入的 9\.5 万还没有收回/);
+  assert.match(line("Beta", "Gamma"), /现值 38 万 · 年化 [\d.-]+%现值按 2030-09-30 的估值，减去之后收回的 6 万收回 1 笔/);
+  assert.match(line("Gamma", "Delta"), /现值 36 万 · 年化 [\d.-]+%现值按 2030-09-30 的估值，加上之后投入的 4 万，减去之后收回的 1 万收回 1 笔/);
+  assert.match(line("Delta", "Epsilon"), /现值 21 万 · 年化 [\d.-]+%现值按 2030-09-30 的估值还没有收回/);
+  assert.match(line("Eta", "Theta"), /现值 9 万 · 年化 [\d.-]+%现值按成本，减去之后收回的 1 万，还没有估值记录收回 1 笔/); assert.match(line("Theta"), /现值 10 万 · 年化 [\d.-]+%现值按成本，还没有估值记录还没有收回/);
+  for (const [name, next] of [["Epsilon", "Zeta"], ["Zeta", "Eta"]]) assert.ok(line(name, next).includes("现值 0 万 · 年化 ") && !line(name, next).includes("现值按"), name);
+  assert.ok(funds.includes('<p class="pevc-line">现值按 <span class="whole-day">2030-06-30</span> 的估值，加上之后投入的 <span class="whole-day">9.5 万</span></p>') && (funds.match(/<span class="whole-day">年化 /g) || []).length === 8, "a day or an amount is never split over two lines");
+  assert.deepEqual([m.nav, m.rateOn, plain(m.funds.map(f => f.end))], [178.5 * W, "2030-12-31", ["2030-10-22", "2030-11-15", "2030-11-11", "2030-09-30", "2029-05-05", "2030-10-28", "2030-10-29", "2029-08-05"]], "the value, and the day the rate runs to, are as they were");
+  assert.ok(funds.includes("现值＝最近一次估值，加减之后投入、收回的钱。所以 DPI"));
+  const two = p.pevcCompareModel(p.pevcClean(raw)); assert.deepEqual(plain(two.funds.map(f => f.valued)), ["2030-06-30", "2030-09-30", "2030-09-30", "2030-09-30", "", "", "", ""]);
+  const table = p.pevcCompareSource(p.pevcClean(raw)).gapHtml, row = name => table.slice(table.indexOf("<td>" + name), table.indexOf("</tr>", table.indexOf("<td>" + name))).replace(/<\/?span[^>]*>/g, "");
+  assert.ok(row("Alpha").includes("投入 595,000 · 收回 0 · 估值 2030-06</small>") && row("Beta").includes("收回 60,000 · 估值 2030-09</small>") && row("Delta").includes("· 估值 2030-09</small>") && !row("Epsilon").includes("估值") && !row("Zeta").includes("估值"));
+  assert.equal((table.match(/ · <span class="whole-day">估值 2030-\d\d<\/span><\/small>/g) || []).length, 4, "the month stays on one line");
+  for (const name of ["Eta", "Theta"]) assert.ok(row(name).includes(" · 按成本</small>") && !row(name).includes("估值"), name); assert.equal((table.match(/按成本/g) || []).length, 2);
+});
+
 // between-days:v1 (owner request 2026-12-31) — made-up figures only.
 test("the PE/VC chart keeps the index's dividends as cash: a month long over does not move with today's market", async () => {
   const vm = await import("node:vm");
