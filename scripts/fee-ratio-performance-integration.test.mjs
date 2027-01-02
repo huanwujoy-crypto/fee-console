@@ -148,6 +148,8 @@ test('overview numbers its evidence and shares one control row without adding IB
  const numbered=html.match(/<ol class="ratio-return-note-list">([^]*?)<\/ol>/);assert.ok(numbered);
  assert.match(numbered[1],/官方原值，含已平仓/);assert.match(numbered[1],/不平均百分比、不按当前市值加权重算/);assert.match(numbered[1],/仅凭官方证据标注年化、期间收益或未满一年/);assert.match(numbered[1],/不代表0%/);assert.match(numbered[1],/直接持仓收益，不含 ETF 穿透敞口，也不乘杠杆倍数/);
  assert.equal((numbered[1].match(/含已平仓/g)||[]).length,1,'common closed-holding rule appears once');
+ // The total's all-time figure carries no mark, so the notes say in words what it is, once.
+ assert.equal((html.match(/<li>总资产的“全部”也是年化，按资金加权：钱多的年份分量重，不能和指数涨幅直接比。<\/li>/g)||[]).length,1);assert.ok(numbered[1].includes('总资产的“全部”也是年化'));
  assert.match(html,/<div class="ratio-overview-disclosures"><details class="ratio-overview-return-notes">/);
  const start=html.indexOf('class="ratio-overview-disclosures"'),end=html.indexOf("<section class=\"card sharesight-exposure\"",start),overview=html.slice(start,end);
  assert.match(overview,/<details class="ratio-asset-notes">/);assert.doesNotMatch(overview,/<details[^>]*open/);
