@@ -64,14 +64,16 @@ export function createOfficialRatioSourceCore(){
     }
     return '未分类';
   }
-  function fundDistributions(positions,includeFundHoldings){
+  // nav-priced:v1 (owner request 2027-01-02) — a fund's row also says how many units it is, where the source does, so that a
+  // request made in shares can be priced at the latest value. A snapshot made before this has none and is rebuilt without.
+  function fundDistributions(positions,includeFundHoldings,includeFundUnits){
     return ['常青基金','对冲基金'].map(name=>{
       const grouped=new Map();let totalCents=0;
       for(const r of positions.filter(p=>p.fourClass===name)){
         const category=strategyName(r),valueCents=cents(r.valueUSD);
         const group=grouped.get(category)||{name:category,valueCents:0,...(includeFundHoldings?{holdings:[]}: {})};
         totalCents+=valueCents;group.valueCents+=valueCents;
-        if(includeFundHoldings)group.holdings.push({sourceRow:r.sourceRow,account:r.account,name:r.name,securityCode:r.securityCode,market:r.market,valueCents});
+        if(includeFundHoldings)group.holdings.push({sourceRow:r.sourceRow,account:r.account,name:r.name,securityCode:r.securityCode,market:r.market,valueCents,...(includeFundUnits&&r.quantity>0?{units:r.quantity}:{})});
         grouped.set(category,group);
       }
       if(!Number.isSafeInteger(totalCents))fail();
@@ -108,16 +110,16 @@ export function createOfficialRatioSourceCore(){
     const observed=[...s.dateEvidence.matchAll(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b/g)].map(m=>m[3]+'-'+String(months.indexOf(m[2])+1).padStart(2,'0')+'-'+m[1].padStart(2,'0'));
     if(!observed.length||observed.some(d=>d!==s.asOf)||s.asOf>new Date(Date.parse(s.capturedAt)+8*3600000).toISOString().slice(0,10))fail();
   }
-  function overview(positions,cash,asOf,includeFundDistributions,includeAssetAllocation,excludeBenchmarkOnly,includeFundHoldings){
+  function overview(positions,cash,asOf,includeFundDistributions,includeAssetAllocation,excludeBenchmarkOnly,includeFundHoldings,includeFundUnits){
     const all=positions.concat(cash),classes=names.map(name=>({name,totalValueUSD:sum(all.filter(r=>r.fourClass===name))}));
     // Venue-scoped GLD is the previously confirmed physical-gold ETF. Mining
     // companies and unrelated ETF names are not inferred to be gold.
     const goldRows=positions.filter(r=>r.securityCode==='GLD'&&r.market==='NYSE');
     const gold={rule:'physical-gold-etf.GLD.NYSE.v1',valueUSD:sum(goldRows),secondaryIncluded:goldRows.every(r=>r.fourClass==='二级市场')};
-    return {schema:'fee-console.classification-overview.v1',asOf,currency:'USD',basis:excludeBenchmarkOnly?BENCHMARK_EXCLUDED_BASIS:'complete-official-classification-row-sum',totalValueUSD:sum(all),classes,gold,...(includeFundDistributions?{fundDistributions:fundDistributions(positions,includeFundHoldings)}:{}),...(includeAssetAllocation?{assetAllocation:assetAllocation(positions,cash)}:{})};
+    return {schema:'fee-console.classification-overview.v1',asOf,currency:'USD',basis:excludeBenchmarkOnly?BENCHMARK_EXCLUDED_BASIS:'complete-official-classification-row-sum',totalValueUSD:sum(all),classes,gold,...(includeFundDistributions?{fundDistributions:fundDistributions(positions,includeFundHoldings,includeFundUnits)}:{}),...(includeAssetAllocation?{assetAllocation:assetAllocation(positions,cash)}:{})};
   }
-  function build(raw,{sourceSha256,sourceBytes,includeFundDistributions=true,includeAssetAllocation=true,excludeBenchmarkOnly=true,includeFundHoldings=true,directSecondary=true}={}){
-    if(typeof includeFundDistributions!=='boolean'||typeof includeAssetAllocation!=='boolean'||typeof excludeBenchmarkOnly!=='boolean'||typeof includeFundHoldings!=='boolean'||typeof directSecondary!=='boolean')fail();
+  function build(raw,{sourceSha256,sourceBytes,includeFundDistributions=true,includeAssetAllocation=true,excludeBenchmarkOnly=true,includeFundHoldings=true,includeFundUnits=true,directSecondary=true}={}){
+    if(typeof includeFundDistributions!=='boolean'||typeof includeAssetAllocation!=='boolean'||typeof excludeBenchmarkOnly!=='boolean'||typeof includeFundHoldings!=='boolean'||typeof includeFundUnits!=='boolean'||typeof directSecondary!=='boolean')fail();
     // The same projection serves two honestly distinct sources. An API source
     // is one consolidated classification report: it has no Exposure export, so
     // its direct and cash rows are the report's own rows at the same date, and
@@ -168,7 +170,7 @@ export function createOfficialRatioSourceCore(){
       if(!exact(r,['sourceRow','account','name','valueUSD','sharesightCategory']))fail();common(r);if(r.sharesightCategory!=='Cash Accounts')fail();
       const k=key(r.account,r.name,'cash');if(cashByKey.has(k))fail();const p={...r,fourClass:'二级市场'};cashByKey.set(k,p);cash.push(p);
     }
-    const sourceDates={classification:c.asOf,exposure:e.asOf},assetPositions=excludeBenchmarkOnly?positions.filter(r=>!benchmarkOnly(r)):positions,classification=overview(assetPositions,cash,c.asOf,includeFundDistributions,includeAssetAllocation,excludeBenchmarkOnly,includeFundHoldings),allRows=[],cash30=[],direct30=new Map(),parents=new Map(),ids=new Set(),benchmarkRows=new Set();
+    const sourceDates={classification:c.asOf,exposure:e.asOf},assetPositions=excludeBenchmarkOnly?positions.filter(r=>!benchmarkOnly(r)):positions,classification=overview(assetPositions,cash,c.asOf,includeFundDistributions,includeAssetAllocation,excludeBenchmarkOnly,includeFundHoldings,includeFundUnits),allRows=[],cash30=[],direct30=new Map(),parents=new Map(),ids=new Set(),benchmarkRows=new Set();
     // plan-rebalance:v1 (owner request 2026-11-30) — the planned mix is put back to its fixed parts at the start of each
     // year. Besides each flow's own growth that takes each part's growth from every 1 January to the report date; growth
     // between two days is the quotient of two such figures. Without them the mix is bought and held, as before.
