@@ -1504,10 +1504,10 @@ test("a sealed evergreen pack opens only with the device key, merges field by fi
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.profile.v1"))["P|A"], { summary: "原有简介", manager: "新管理人" });
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.terms.v1"))["P|A"], { frequency: "quarterly", noticeDays: 30 });
   assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.labels.v1")), { "P|A": { state: "watch" } });
-  assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.remote.v1")), { generatedAt: "2026-11-22T02:00:00.000Z", reads: 4 });
+  assert.deepEqual(JSON.parse(memory.get("feeConsole.evergreen.remote.v1")), { generatedAt: "2026-11-22T02:00:00.000Z", reads: 5 });
   assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), false, "the same pack is not taken twice");
   // pack-reads:v1 — a device whose earlier page took this pack, and dropped what it did not know, takes it once more; an older pack still waits outside.
-  for (const mark of [{}, { reads: 1 }, { reads: 2 }]) { memory.set("feeConsole.evergreen.remote.v1", JSON.stringify({ generatedAt: "2026-11-22T02:00:00.000Z", ...mark })); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), true); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), false); }
+  for (const mark of [{}, { reads: 1 }, { reads: 2 }, { reads: 4 }]) { memory.set("feeConsole.evergreen.remote.v1", JSON.stringify({ generatedAt: "2026-11-22T02:00:00.000Z", ...mark })); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), true); assert.equal(await box.r.evergreenRemoteTake({ content: sealed }, pair.privateKey, recipient), false); }
   assert.equal(await box.r.evergreenRemoteTake({ content: await sealEvergreenPack(pack, recipient, "2026-11-21T02:00:00.000Z") }, pair.privateKey, recipient), false, "an older pack is ignored");
   for (const bad of [null, { truncated: true, content: sealed }, { content: 5 }, { content: "{broken" }]) assert.equal(await box.r.evergreenRemoteTake(bad, pair.privateKey, recipient), false);
   assert.ok(box.r.evergreenRemoteView({ generatedAt: "2026-11-22T02:00:00.000Z" }).includes("基金资料自动更新于 2026-11-22")); assert.equal(box.r.evergreenRemoteView({}), ""); assert.equal(box.r.evergreenRemoteView({ generatedAt: "<b>" }), "");
@@ -1522,6 +1522,20 @@ test("a sealed evergreen pack opens only with the device key, merges field by fi
   assert.ok(html.includes("try{evergreenRemoteTake(gist.files[EVERGREEN_REMOTE_FILE],manager.privateKey,manager.recipient).catch(()=>{});}catch{}"));
 });
 
+// pack-reads:v2 (2027-01-02) — a page drops what it does not know of a pack and does not read the same pack twice. A page that
+// has learnt a new part therefore has to ask for the pack again, or the part stays away on every device that had read it: that
+// happened once. What is kept is decided by the functions named here. When one of them changes, raise EVERGREEN_PACK_READS and
+// ADD a line with the new mark; a line that is here already is never rewritten, because devices have read packs under it.
+test("pack-reads:v2 — a page that keeps something else of a pack asks for the same pack once more", () => {
+  const kept = ["evergreenPackRead", "evergreenTermsClean", "evergreenProfileClean", "evergreenMix", "evergreenReadingClean", "evergreenLessonsClean", "evergreenLessonsPic", "evergreenLessonsLive", "pevcClean", "marketClean"];
+  const cut = name => { const i = html.indexOf("\nfunction " + name + "("), j = html.indexOf("\n}\n", i); assert.ok(i > 0 && j > i, name); return html.slice(i + 1, j + 2); };
+  const code = kept.map(cut).join("\n").replace(/^\s*\/\/.*$/gm, ""), now = createHash("sha256").update(code).digest("hex").slice(0, 16), reads = Number(html.match(/const EVERGREEN_PACK_READS=(\d+);/)[1]);
+  const known = { 5: "ebf8f9cbe79d5bf7" };
+  assert.equal(Math.max(...Object.keys(known).map(Number)), reads, "the newest mark has its line"); assert.equal(new Set(Object.values(known)).size, Object.keys(known).length);
+  assert.equal(known[reads], now, "what the page keeps of a pack has changed: raise EVERGREEN_PACK_READS and add a line for the new mark");
+  // Every function that cleans a part of the pack is among them.
+  for (const [, name] of cut("evergreenPackRead").matchAll(/\b(\w+Clean)\(/g)) assert.ok(kept.includes(name) || name === "evergreenLabelClean", name);
+});
 // own-figures:v1 (owner request 2026-11-21): the page works out each fund's share of the evergreen total from the
 // printed amounts, and where a fund has published no return the owner's own Sharesight figure stands in, marked.
 test("each fund shows its share of the evergreen total, and the owner's own return fills an unpublished one", async () => {
@@ -2543,7 +2557,7 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   const view = p.pevcPlanView(data);
   assert.ok(view.startsWith('<details class="ratio-shadow ratio-plan-line" open><summary>全部资产 对 计划组合（模拟）</summary>'));
   assert.equal((view.match(/data-trend-words=/g) || []).length, 26); assert.equal((view.match(/<polyline /g) || []).length, 2);
-  assert.ok(view.includes("现金类 5%（年 3%）＋对冲基金 5%＋常青基金 5%（各年 8%）＋标普 500 85%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（10 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
+  assert.ok(view.includes("现金类 5%（年 3%）＋对冲基金 5%＋常青基金 5%（各年 8%）＋标普 500 85%，不调回（新钱按比例投入）。自 2022-12 起") && view.includes("<span>最大回撤</span>") && view.includes("<td>2025<small>不满一年</small></td>") && view.includes("怎么读（11 条）") && view.includes("对冲 25 个月、常青 0 个月有数") && view.includes("不是投资建议"));
   assert.doesNotMatch(view, /NaN|undefined|Infinity/);
   // plan-read:v2 — the reading under the chart: four short lines, amounts in 万.
   assert.ok(view.includes('<p class="ratio-gap-trend-read" data-trend-read>2025-01-31（起点 100）\n涨到　实际 ') && view.includes('\n当月　实际 ') && /\n金额　实际 [\d,]+ 万 · 计划 [\d,]+ 万 · 90\/10 [\d,]+ 万\n差额　对计划 [+−]?[\d.,]+ 万（当月 [+−]?[\d.,]+ 万）\n　　　对 90\/10 [+−]?[\d.,]+ 万<\/p>/.test(view) && view.includes('绿柱＝实际多，红柱＝实际少') && view.includes('<span>2022-12</span><span><i class="key-actual"></i>实际　<i class="key-plan"></i>按计划　下：累计差额</span><span>2025-01-31</span>') && view.includes('<li><b>下方柱子</b>'));
@@ -2560,12 +2574,12 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   assert.ok(idle / (idle + invested) < 0.1, "the tenth is not set back"); assert.equal(m.gapT, m.actual[25] - m.tenth[25]);
   assert.ok(m.fallS < m.fallT && m.fallT < 0 && m.swingT < m.swingS && m.tenth[25] < m.spx[25], "with a tenth in cash it falls less, swings less and, in a rising market, ends lower");
   // It stands beside the plan; the index alone is one line of the notes, worked out from the same months.
-  const shown = view.slice(0, view.indexOf("怎么读（10 条）")), told = view.slice(shown.length), signed = v => (v >= 0 ? "+" : "−") + (Math.abs(v) * 100).toFixed(1) + "%";
+  const shown = view.slice(0, view.indexOf("怎么读（11 条）")), told = view.slice(shown.length), signed = v => (v >= 0 ? "+" : "−") + (Math.abs(v) * 100).toFixed(1) + "%";
   assert.ok(shown.includes('<p class="ratio-shadow-sum">小字 90/10：九成标普 500＋一成现金，算法同上。</p>'));
   assert.equal((shown.match(/<small>90\/10 [+−]?[\d.,]+(?:%| 万)<\/small>/g) || []).length, 4); assert.doesNotMatch(shown, /对标普|标普 [+−]?[\d.,]+(?:%| 万| ·)/);
-  assert.equal((told.match(/<li>/g) || []).length, 10); assert.ok(told.includes("<li><b>标普 90/10</b>") && told.includes("「巴菲特遗嘱」") && told.includes("短期国债") && told.includes("<li><b>CSPX</b>") && told.includes("2018 至 2026 年"));
-  assert.ok(told.includes("<li><b>全放标普</b><span>一分现金不留的话：年化 " + signed(m.rateS) + "，最大回撤 " + signed(m.fallS) + "，金额差额 " + (m.gapS < 0 ? "−" : "+")));
-  assert.ok(html.includes(".ratio-plan-line .ratio-gap-trend-chips>div{flex:1 1 auto;padding:5px 2px}"), "a long amount widens its own box instead of being cut");
+  assert.equal((told.match(/<li>/g) || []).length, 11); assert.ok(told.includes("<li><b>标普 90/10</b>") && told.includes("「巴菲特遗嘱」") && told.includes("短期国债") && told.includes("<li><b>CSPX</b>") && told.includes("2018 至 2026 年"));
+  assert.ok(told.includes("<li><b>全放标普</b><span>一分现金不留的话：资金加权年化 " + signed(m.moneyS) + "，最大回撤 " + signed(m.fallS) + "，金额差额 " + (m.gapS < 0 ? "−" : "+")));
+  assert.ok(html.includes(".ratio-plan-line .ratio-gap-trend-chips{flex-wrap:wrap}.ratio-plan-line .ratio-gap-trend-chips>div{flex:1 1 auto;padding:5px 1px}"), "a long amount widens its own box, and a box that does not fit goes to the next row, instead of being cut");
   // plan-cspx:v1 — with the fund's own line in the pack the plan, 90/10 and the index share follow it, under its name.
   const line2 = months.map((_, i) => Math.round(1e8 * Math.pow(1.0104, i) * (i === 5 ? 0.9 : 1))), pack2 = { ...raw, whole: { ...whole, cspx: line2 } }, data2 = p.pevcClean(pack2);
   assert.deepEqual(plain(data2.whole.cspx), line2); assert.ok(!Object.hasOwn(data.whole, "cspx"));
@@ -2576,13 +2590,31 @@ test("plan-line:v1 — everything held beside the same money kept to the plan, f
   assert.ok(m2.gap < m.gap && m2.gapT < m.gapT && m2.gapS < m.gapS, "dividends put back in: the same money would have come further");
   // The figures of the PE/VC funds stay beside the index as the other pages have it, and the chart needs no such line any more.
   assert.deepEqual(plain(p.pevcCompareModel(data2)), plain(p.pevcCompareModel(data))); assert.deepEqual(plain(p.pevcPlanModel(p.pevcClean({ ...pack2, bench: undefined }))), plain(m2));
-  const view2 = p.pevcPlanView(data2), shown2 = view2.slice(0, view2.indexOf("怎么读（11 条）")), told2 = view2.slice(shown2.length); assert.doesNotMatch(view2, /NaN|undefined|Infinity/);
+  const view2 = p.pevcPlanView(data2), shown2 = view2.slice(0, view2.indexOf("怎么读（12 条）")), told2 = view2.slice(shown2.length); assert.doesNotMatch(view2, /NaN|undefined|Infinity/);
   assert.ok(shown2.includes("（各年 8%）＋CSPX 85%，不调回") && shown2.includes("小字 90/10：九成 CSPX＋一成现金，算法同上。</p>") && !shown2.includes("标普"), "one name in the picture");
-  assert.deepEqual([...told2.matchAll(/<li><b>([^<]+)<\/b>/g)].map(x => x[1]), ["两条线", "实际", "按计划", "同样的钱", "90/10", "全放 CSPX", "CSPX", "别处的标普", "下方柱子", "假设", "注意"]);
-  assert.ok(told2.includes("股息扣 15% 税后自动再投资") && told2.includes("没有用它在伦敦的价格") && told2.includes("每年约低 0.5 个百分点") && told2.includes("年化 " + signed(m2.rateS) + "，最大回撤 " + signed(m2.fallS)) && told2.includes("「巴菲特遗嘱」（2013 年致股东信），原文是九成标普 500 基金、一成短期国债。"));
+  assert.deepEqual([...told2.matchAll(/<li><b>([^<]+)<\/b>/g)].map(x => x[1]), ["资金加权年化", "两条线", "实际", "按计划", "同样的钱", "90/10", "全放 CSPX", "CSPX", "别处的标普", "下方柱子", "假设", "注意"]);
+  assert.ok(told2.includes("股息扣 15% 税后自动再投资") && told2.includes("没有用它在伦敦的价格") && told2.includes("每年约低 0.5 个百分点") && told2.includes("资金加权年化 " + signed(m2.moneyS) + "，最大回撤 " + signed(m2.fallS)) && told2.includes("「巴菲特遗嘱」（2013 年致股东信），原文是九成标普 500 基金、一成短期国债。"));
   // From 1,000 万 on an amount has no tenth, or the fourth box would not fit a narrow phone; below that it keeps it.
   const times = (x, k) => ({ value: x.value.map(v => v * k), gain: x.gain.map(v => v * k), payout: x.payout.map(v => v * k) }), large = p.pevcPlanView(p.pevcClean({ ...pack2, whole: { ...pack2.whole, ...times(whole, 200), hedge: times(whole.hedge, 200), evergreen: times(whole.evergreen, 200) } }));
   assert.ok(/<small>90\/10 −\d,\d{3} 万<\/small>/.test(large) && / 对 90\/10 −\d,\d{3} 万/.test(large.replace(/　/g, " ")) && /对计划 [+−]\d{1,3}\.\d 万/.test(large)); assert.doesNotMatch(large, /\d,\d{3}\.\d 万/);
+  // money-rate:v1 — the yearly rate beside the amounts is counted by money. Worked out here on its own: with every sum moved in the
+  // middle of its month and left to grow at that rate, what went in comes to exactly what is there at the end.
+  const at = d => Date.parse(d + "T00:00:00Z") / 864e5, grown = (model, r) => { let all = 0; for (let k = 0; k < n; k++) { const mid = k ? Math.floor((at(months[k]) + at(months[k - 1])) / 2) : at(months[0]), sum = k ? model.put[k] - model.put[k - 1] : model.actual[0]; all += sum * Math.pow(1 + r, (at(months[n - 1]) - mid) / 365.25); } return all; };
+  for (const model of [m, m2]) for (const [rate, end] of [[model.moneyA, model.actual], [model.moneyP, model.plan], [model.moneyT, model.tenth], [model.moneyS, model.spx]]) assert.ok(rate > -1 && Math.abs(grown(model, rate) / end[n - 1] - 1) < 1e-9, rate + "");
+  // A steady gain gives one rate either way; money that came in before the better months makes the one by money the higher, and the lines keep theirs.
+  assert.ok(Math.abs(m.moneyA - m.rateA) < 0.002);
+  const lateData = (() => { const v = [100000000], g = [0]; for (let k = 1; k < n; k++) { const up = Math.round(v[k - 1] * (k > 13 ? 0.01 : 0)); v.push(v[k - 1] + up + (k === 13 ? 900000000 : 0)); g.push(g[k - 1] + up); } return p.pevcClean({ ...pack2, whole: { ...pack2.whole, value: v, gain: g, payout: flat(0), cspx: months.map((_, k) => Math.round(1e8 * (k > 13 ? Math.pow(1.02, k - 13) : 1))) } }); })(), late = p.pevcPlanModel(lateData);
+  assert.ok(late.moneyA > late.rateA + 0.03 && late.moneyA > 0.1 && Math.abs(late.indexA[n - 1] / 100 - Math.pow(1.01, 12)) < 1e-6, late.moneyA + " " + late.rateA);
+  for (const [money, lines] of [[late.moneyA, late.rateA], [late.moneyP, late.rateP], [late.moneyT, late.rateT], [late.moneyS, late.rateS]]) assert.ok(money > lines + 0.02 && signed(money) !== signed(lines), "the two ways are far apart here, so what the page shows can only be one of them");
+  const rateBox = (x, name) => x.match(new RegExp("<div><span>" + name + "</span><b>([^<]*)</b><small>计划 ([^<]*)</small><small>90/10 ([^<]*)</small></div>"))?.slice(1);
+  for (const [v, model] of [[view, m], [view2, m2], [p.pevcPlanView(lateData), late]]) {
+    assert.deepEqual(rateBox(v, "资金加权年化"), [model.moneyA, model.moneyP, model.moneyT].map(signed)); assert.ok(!v.includes("<span>年化</span>"), "one name, one way of counting");
+    assert.ok(v.includes("每年分量一样重。这样算每年：实际 " + signed(model.rateA) + "，计划 " + signed(model.rateP) + "，90/10 " + signed(model.rateT) + "。</span>") && v.includes("不含现金余额、融资和 EB-5。"));
+  }
+  assert.ok(p.pevcPlanView(lateData).includes("一分现金不留的话：资金加权年化 " + signed(late.moneyS) + "，最大回撤 "));
+  // Nothing left at the end has no rate by money: a dash, not a nought.
+  const gone = p.pevcPlanModel(p.pevcClean({ ...pack2, whole: { ...pack2.whole, value: value.map((v, i) => i === n - 1 ? 0 : v), gain: gain.map((v, i) => i === n - 1 ? v - value[n - 1] : v), payout: flat(0) } }));
+  assert.equal(gone.moneyA, null); assert.equal(rateBox(p.pevcPlanView(p.pevcClean({ ...pack2, whole: { ...pack2.whole, value: value.map((v, i) => i === n - 1 ? 0 : v), gain: gain.map((v, i) => i === n - 1 ? v - value[n - 1] : v), payout: flat(0) } })), "资金加权年化")[0], "-");
   // plan-hold:v1 — no year-end reset to the plan's shares.
   assert.ok(!block.includes("part=share.map(v=>v*all)") && block.includes("plan-hold:v1"));
   assert.ok(html.includes("if(typeof planLineMount==='function')planLineMount(root);") && html.includes("const card=root?.querySelector?.('section.ratio-compare');if(!card||card.querySelector('.ratio-plan-line'))return;"));
